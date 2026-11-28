@@ -126,6 +126,7 @@ enum class FurnKind : uint8_t {
     Pine, Fence, WaterTower, PowerPole,                                         // outdoors
     SpiralStair, Bookshelf, SignBoard, Note,                                    // poolrooms, THE END, lore
     Cottage, GlassLift, Arch,                                                   // Motion's hills, the mall's lift, poolroom niches
+    HayBale, Tractor,                                                           // 1.5: Level 10's farmyard
 };
 struct Furn {
     FurnKind kind;
@@ -240,6 +241,9 @@ public:
     bool exit_door(int cx, int cz, ExitDoor* out = nullptr) const; // an exit door opens into this cell
     bool exit_clear(const ExitDoor& d) const;  // 1.5: nothing in the doorway, a wall behind it
     float ceiling_at(float x, float z) const;  // 1.5: the ceiling's height here (sloped roofs and caves aren't flat)
+    // 1.5: Level 10's farm: the barn (4 x 3 cells, its doors to the south), the silo, the yard round them
+    bool barn10(int cx, int cz) const { return id_ == LevelId::L10 && cx >= 3 && cx <= 6 && cz >= -6 && cz <= -4; }
+    bool yard10(int cx, int cz) const { return id_ == LevelId::L10 && ((cx >= 1 && cx <= 9 && cz >= -8 && cz <= -2) || (cx >= 0 && cx <= 1 && cz >= -2 && cz <= 1)); }
     // 1.4: the mall's upper floor. A walkway rings every block of shops at MALL_G, bridges cross the halls,
     // and a staircase in every block climbs from the hall floor to the middle of a bridge.
     static constexpr float MALL_G = 4.6f;

@@ -1107,6 +1107,44 @@ struct Builder {
                 }
                 break;
             }
+            case FurnKind::HayBale: { // 1.5: a straw bale with two bands of twine
+                set_tint(0xd8bc6a);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0, f.y1, FABRIC, FABRIC, FABRIC, fd);
+                set_tint(0x8a6a30);
+                bool ax = (f.x1 - f.x0) > (f.z1 - f.z0);
+                for (int k = 1; k <= 2; k++) {
+                    float t = k / 3.0f;
+                    if (ax) { float x = f.x0 + (f.x1 - f.x0) * t; fbox(M, x - 0.015f, f.z0 - 0.005f, x + 0.015f, f.z1 + 0.005f, f.y0, f.y1 + 0.005f, SHEET, SHEET, SHEET, fd); }
+                    else { float z = f.z0 + (f.z1 - f.z0) * t; fbox(M, f.x0 - 0.005f, z - 0.015f, f.x1 + 0.005f, z + 0.015f, f.y0, f.y1 + 0.005f, SHEET, SHEET, SHEET, fd); }
+                }
+                clear_tint();
+                break;
+            }
+            case FurnKind::Tractor: { // 1.5: an old green tractor: big back wheels, a bonnet, a seat, an exhaust stack
+                const bool ax = fd.x != 0;
+                auto P = [&](float a, float y, float b) { return ax ? Vec3{mx + a * fd.x, y, mz + b} : Vec3{mx + b, y, mz + a * fd.z}; };
+                set_tint(0x2f6a2a);
+                Vec3 c0 = P(0.35f, 0.75f, 0), c1 = P(-0.35f, 1.1f, 0);
+                fbox(M, std::min(c0.x, c1.x) - (ax ? 0.25f : 0.32f), std::min(c0.z, c1.z) - (ax ? 0.32f : 0.25f), std::max(c0.x, c1.x) + (ax ? 0.25f : 0.32f), std::max(c0.z, c1.z) + (ax ? 0.32f : 0.25f), 0.55f, 1.15f, METAL, METAL, METAL, fd); // body + bonnet
+                set_tint(0x1a1a1a);
+                for (int sd = -1; sd <= 1; sd += 2) {
+                    Vec3 rw = P(-0.45f, 0.62f, sd * 0.55f), fw = P(0.6f, 0.38f, sd * 0.45f);
+                    Vec3 axis = ax ? Vec3{0, 0, 1} : Vec3{1, 0, 0};
+                    tube(M, rw - axis * 0.14f, rw + axis * 0.14f, 0.62f, RUBBER, 1.0f);   // big back wheel
+                    tube(M, fw - axis * 0.09f, fw + axis * 0.09f, 0.38f, RUBBER, 0.8f);   // small front wheel
+                }
+                set_tint(0xc8a040);
+                for (int sd = -1; sd <= 1; sd += 2) { Vec3 rw = P(-0.45f, 0.62f, sd * 0.7f); Vec3 axis = ax ? Vec3{0, 0, 1} : Vec3{1, 0, 0}; tube(M, rw - axis * 0.01f, rw + axis * 0.01f, 0.3f, METAL, 0.8f); } // yellow hubs
+                set_tint(0x202020);
+                Vec3 st = P(-0.55f, 1.15f, 0);
+                fbox(M, st.x - 0.18f, st.z - 0.18f, st.x + 0.18f, st.z + 0.18f, 1.15f, 1.3f, RUBBER, RUBBER, RUBBER, fd);     // the seat
+                Vec3 ex = P(0.45f, 1.15f, 0.2f);
+                tube(M, ex, ex + Vec3{0, 0.7f, 0}, 0.04f, METAL, 0.5f);                                                       // exhaust
+                Vec3 sw = P(-0.2f, 1.15f, 0);
+                tube(M, sw, sw + Vec3{0, 0.35f, 0}, 0.02f, METAL, 0.4f);                                                      // steering column
+                clear_tint();
+                break;
+            }
             case FurnKind::Fence: { // a run of white picket fence
                 bool along_x = (f.x1 - f.x0) > (f.z1 - f.z0);
                 float L = along_x ? f.x1 - f.x0 : f.z1 - f.z0;
@@ -1894,6 +1932,16 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                             B.cyl(MAT_ROOF, tx, tz, r, 0.05f, y0, y0 + 3.0f, leaf, true, false, 1.25f);
                         }
                     }
+                } else if (id == LevelId::L10 && cx == 8 && cz == -6) { // 1.5: the silo: a tall ribbed cylinder with a dome
+                    special = true;
+                    Builder::UV sv2{0, 0, 3.0f, 4.0f};
+                    B.set_tint(0xb8b8b4);
+                    B.cyl(MAT_BLOCK, cxm0, czm0, 1.15f, 1.15f, 0, h, sv2, false, false, 1.5f);
+                    B.set_tint(0x8a8a86);
+                    for (int k = 1; k < 6; k++) B.cyl(MAT_BLOCK, cxm0, czm0, 1.19f, 1.19f, h * k / 6.0f, h * k / 6.0f + 0.12f, sv2, false, false, 1.5f);
+                    B.set_tint(0x9a9a96);
+                    B.sphere(MAT_BLOCK, {cxm0, h, czm0}, {1.18f, 0.9f, 1.18f}, sv2, 1.2f);
+                    B.clear_tint();
                 } else if (id == LevelId::L94 && W.hill(cx, cz)) { // the hills: soft, round, overlapping
                     special = true;
                     B.sphere(MAT_FLOOR, {cxm0, 0.0f, czm0}, {CELL * 0.98f, h, CELL * 0.98f}, {0, 0, 2.0f, 2.0f}, 1.5f);
@@ -1937,6 +1985,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 if (id == LevelId::L36 && low) { bmat = MAT_ROOF; tw = CELL; th = 1.0f; }   // seats, desks
                 int sv = (li.outdoor ? (id == LevelId::L9 ? 2 : 1) : 2) * D;
                 int su = (id == LevelId::L11 ? 1 : 2) * D;
+                if (id == LevelId::L8) { su = 4 * D; sv = 3 * D; } // (1.5: enough vertices for the rock to bend)
                 auto side = [&](int nx, int nz, Vec3 o, Vec3 a, Vec3 n) {
                     float nh = W.solid(nx, nz) ? W.block_h(nx, nz) : 0.0f;
                     if (id == LevelId::TSG4 && nh > 0) { // 4Four: leaning buildings pull away from their neighbours: never hide those faces
@@ -2030,6 +2079,59 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         auto uv = [&](Vec3 p) { return std::make_pair(p.z / CELL, 0.02f + (ridge - p.y) / 4.6f * 0.3f); };
                         for (Vec3 p : {A, Bv, C}) { auto t = uv(p); vs.push_back(B.vert(p, t.first, t.second, c, 1)); }
                         is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2)});
+                    }
+                } else if (W.barn10(cx, cz)) {
+                    if (cx == 3 && cz == -6) { // 1.5: the barn, built whole from its north-west cell: a gambrel roof, the gable ends,
+                        // big double doors with white X bracing, a hayloft door and its hoist beam, a cupola with a weathervane
+                        const float X0 = 3 * CELL, X1 = 7 * CELL, Z0 = -6 * CELL, Z1 = -3 * CELL, ov = 0.35f, zm = (Z0 + Z1) * 0.5f;
+                        const float pz[5] = {Z0 - ov, Z0 + 1.3f, zm, Z1 - 1.3f, Z1 + ov}, py[5] = {h - 0.15f, h + 2.1f, h + 3.3f, h + 2.1f, h - 0.15f};
+                        B.set_tint(0x5a3a2a);
+                        for (int k = 0; k < 4; k++) {
+                            Vec3 a{X0 - ov, py[k], pz[k]}, b{X1 + ov, py[k], pz[k]}, c{X1 + ov, py[k + 1], pz[k + 1]}, d{X0 - ov, py[k + 1], pz[k + 1]};
+                            B.quad(MAT_ROOF, a, b, c, d, 200);
+                            B.quad(MAT_ROOF, d, c, b, a, 120); // (its underside)
+                        }
+                        B.set_tint(0xa83a2c);
+                        for (int e2 = 0; e2 < 2; e2++) { // the gable ends: a pentagon of red boards over the end walls
+                            float x = e2 ? X1 : X0;
+                            for (int k = 0; k < 4; k++) {
+                                Vec3 a{x, h, k < 2 ? Z0 : Z1}, b{x, std::max(h, py[k]), std::max(Z0, std::min(Z1, pz[k]))}, c{x, std::max(h, py[k + 1]), std::max(Z0, std::min(Z1, pz[k + 1]))};
+                                Vec3 base{x, h, zm};
+                                B.quad(MAT_BLOCK, base, b, c, base, 200, 0.66f, 0.24f, 0.18f); // (quad takes its colour directly)
+                                B.quad(MAT_BLOCK, base, c, b, base, 200, 0.66f, 0.24f, 0.18f);
+                                (void)a;
+                            }
+                        }
+                        // the doors on the south side
+                        const float dz = Z1 + 0.03f, dx0 = 10.4f, dx1 = 14.6f, dh = 4.1f;
+                        Builder::UV wtrim = Builder::cell(FT_SHEET), boards = Builder::cell(FT_WOOD);
+                        B.set_tint(0x7a3226);
+                        B.fbox(MAT_FURN, dx0, dz - 0.03f, dx1, dz + 0.01f, 0, dh, boards, boards, boards, {0, 1});
+                        B.set_tint(0xf2efe6);
+                        B.fbox(MAT_FURN, dx0 - 0.15f, dz, dx1 + 0.15f, dz + 0.08f, dh, dh + 0.18f, wtrim, wtrim, wtrim, {0, 1});      // header
+                        for (float x : {dx0 - 0.15f, (dx0 + dx1) * 0.5f - 0.06f, dx1}) B.fbox(MAT_FURN, x, dz, x + 0.15f, dz + 0.08f, 0, dh, wtrim, wtrim, wtrim, {0, 1});
+                        for (int dd = 0; dd < 2; dd++) { // an X across each leaf
+                            float a0 = dd ? (dx0 + dx1) * 0.5f : dx0, a1 = dd ? dx1 : (dx0 + dx1) * 0.5f;
+                            B.tube(MAT_FURN, {a0 + 0.1f, 0.15f, dz + 0.05f}, {a1 - 0.1f, dh - 0.15f, dz + 0.05f}, 0.06f, wtrim, 0.4f);
+                            B.tube(MAT_FURN, {a1 - 0.1f, 0.15f, dz + 0.05f}, {a0 + 0.1f, dh - 0.15f, dz + 0.05f}, 0.06f, wtrim, 0.4f);
+                        }
+                        // the hayloft door up in the west gable, and the beam the hoist hangs from
+                        B.set_tint(0x7a3226);
+                        B.fbox(MAT_FURN, X0 - 0.05f, zm - 0.8f, X0 + 0.01f, zm + 0.8f, h + 0.2f, h + 1.9f, boards, boards, boards, {-1, 0});
+                        B.set_tint(0xf2efe6);
+                        B.fbox(MAT_FURN, X0 - 1.1f, zm - 0.1f, X0, zm + 0.1f, h + 2.5f, h + 2.7f, wtrim, wtrim, wtrim, {-1, 0});
+                        B.set_tint(0x303030);
+                        B.tube(MAT_FURN, {X0 - 1.0f, h + 2.5f, zm}, {X0 - 1.0f, h + 1.4f, zm}, 0.015f, wtrim, 0.3f);              // its rope
+                        // the cupola on the ridge, a weathervane on top
+                        B.set_tint(0xf2efe6);
+                        const float cxm = (X0 + X1) * 0.5f, top = h + 3.3f;
+                        B.fbox(MAT_FURN, cxm - 0.6f, zm - 0.6f, cxm + 0.6f, zm + 0.6f, top - 0.2f, top + 0.9f, wtrim, wtrim, wtrim, {0, 1});
+                        B.set_tint(0x4a3028);
+                        B.cyl(MAT_FURN, cxm, zm, 0.95f, 0.02f, top + 0.9f, top + 1.6f, wtrim, false, false, 0.6f);
+                        B.set_tint(0x202020);
+                        B.tube(MAT_FURN, {cxm, top + 1.6f, zm}, {cxm, top + 2.3f, zm}, 0.025f, wtrim, 0.3f);
+                        B.fbox(MAT_FURN, cxm - 0.35f, zm - 0.03f, cxm + 0.35f, zm + 0.03f, top + 2.1f, top + 2.16f, wtrim, wtrim, wtrim, {1, 0}); // the arrow
+                        B.clear_tint();
                     }
                 } else if ((id == LevelId::L9 || id == LevelId::L94) && !W.hill(cx, cz) && std::fabs(h - W.house_h()) < 0.01f) {
                     // 1.5: the odd building between the house lots got a flat lid; it gets a hipped roof like the rest
@@ -2345,6 +2447,18 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 float ox = std::sin(v.y * 1.7f + v.z * 0.9f) * 0.11f, oz = std::cos(v.y * 1.3f + v.x * 0.8f) * 0.11f;
                 v.x += ox * std::min(1.0f, v.y);
                 v.z += oz * std::min(1.0f, v.y);
+            }
+    }
+    if (id == LevelId::L8) { // 1.5: smooth cave walls. The whole cave (walls, floor, roof) bends through one smooth
+        // field, so neighbouring faces move together (no cracks) and the grid of square blocks turns into rock
+        const Material warp[5] = {MAT_WALL, MAT_FLOOR, MAT_CEIL, MAT_BLOCK, MAT_DECAL};
+        for (Material m : warp)
+            for (Vertex& v : B.v[m]) {
+                float dx = (vnoise_world(W.seed(), v.x / 1.7f, v.z / 1.7f, 801) - 0.5f) * 0.8f + (vnoise_world(W.seed(), v.x / 0.8f, v.z / 0.8f, 803) - 0.5f) * 0.16f;
+                float dz = (vnoise_world(W.seed(), v.x / 1.7f, v.z / 1.7f, 802) - 0.5f) * 0.8f + (vnoise_world(W.seed(), v.x / 0.8f, v.z / 0.8f, 804) - 0.5f) * 0.16f;
+                float bulge = 0.75f + 0.25f * std::sin(v.y * 1.6f + v.x * 0.3f);
+                v.x += dx * bulge;
+                v.z += dz * bulge;
             }
     }
     out.verts.clear();

@@ -432,15 +432,8 @@ bool World::solid(int cx, int cz) const {
             if (hash01(seed_, bx, bz, S_LOT) < 0.5f) return true;           // a sealed switch room
             return (mx == 3 || mx == 4) && (mz == 3 || mz == 4);            // a hall around a transformer
         }
-        case LevelId::L10: { // barns, sheds and hay stacks in an endless field
-            if (near_spawn(cx, cz, 2)) return false;
-            int mx = pmod(cx, 12), mz = pmod(cz, 12);
-            if (mx == 0 || mz == 0) return false; // dirt tracks
-            int bx = floor_div(cx, 12), bz = floor_div(cz, 12);
-            if (hash01(seed_, bx, bz, S_LOT) < 0.4f && mx >= 4 && mx <= 6 && mz >= 4 && mz <= 5) return true; // a barn
-            if (hash01(seed_, bx, bz, S_LOT) < 0.4f && mx == 8 && mz == 4) return true;                          // its silo
-            return hash01(seed_, cx, cz, S_SOLID) < 0.03f;                                                       // a shed / hay
-        }
+        case LevelId::L10: // 1.5: one farm (the barn and its silo) in an endless field of wheat
+            return barn10(cx, cz) || (cx == 8 && cz == -6);
         case LevelId::L13: {
             int mx = pmod(cx, HOTEL_GRID), mz = pmod(cz, HOTEL_GRID);
             if (mx == 0 || mz == 0) return false;
@@ -543,13 +536,7 @@ float World::block_h(int cx, int cz) const {
             bool hall = hash01(seed_, floor_div(cx, POWER_GRID), floor_div(cz, POWER_GRID), S_LOT) >= 0.5f;
             return hall && (mx == 3 || mx == 4) && (mz == 3 || mz == 4) ? 2.1f : info().ceil_h;
         }
-        case LevelId::L10: {
-            int mx = pmod(cx, 12), mz = pmod(cz, 12);
-            bool farm = hash01(seed_, floor_div(cx, 12), floor_div(cz, 12), S_LOT) < 0.4f;
-            if (farm && mx >= 4 && mx <= 6 && mz >= 4 && mz <= 5) return 5.5f; // barn
-            if (farm && mx == 8 && mz == 4) return 9.0f;                        // silo
-            return hash01(seed_, cx, cz, S_HEIGHT) < 0.5f ? 2.5f : 3.2f;        // hay stack / shed
-        }
+        case LevelId::L10: return barn10(cx, cz) ? 5.5f : 10.0f; // the barn's walls / the silo
         case LevelId::L19: return pmod(cz, ATTIC_GRID) == 3 ? info().ceil_h : 0.5f + 0.8f * hash01(seed_, cx, cz, S_HEIGHT);
         case LevelId::L22: {
             int mz = pmod(cz, 4);
@@ -943,7 +930,7 @@ int World::floor_mat(int cx, int cz) const {
             return 1;
         }
         case LevelId::L3: return (pmod(cx, POWER_GRID) <= 1 || pmod(cz, POWER_GRID) <= 1) ? 1 : 0; // grates in the corridors
-        case LevelId::L10: return (pmod(cx, 12) == 0 || pmod(cz, 12) == 0) ? 1 : 0;                 // dirt track / field
+        case LevelId::L10: return yard10(cx, cz) ? 1 : 0;                                            // 1.5: the farmyard / the field
         case LevelId::L22: { // painted bays; rubble where the floor gave way
             int mz = pmod(cz, 4);
             if (mz == 1 || mz == 2) return 1;
@@ -1105,6 +1092,7 @@ float World::darkness(float t) const {
 
 ExitStyle World::exit_style() const {
     switch (id_) {
+        case LevelId::L10: return ExitStyle::LoneDoor; // 1.5: a door standing on its own out in the wheat
         case LevelId::TSG0: return ExitStyle::Hole;     // dig ten metres down
         case LevelId::TSG2: return ExitStyle::Angel;    // ask a fallen angel
         case LevelId::TSG3: return ExitStyle::Clock;    // touch an analog clock
@@ -2048,6 +2036,26 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         }
         return n;
     }
+    if (id_ == LevelId::L10 && yard10(cx, cz) && !barn10(cx, cz) && !(cx == 8 && cz == -6)) { // 1.5: the farmyard
+        const float C = CELL;
+        // a picket fence round the yard (a gate where the track comes in from the south-west)
+        if (cz == -8) put(FurnKind::Fence, x0, z0 + 0.05f, x0 + C, z0 + 0.15f, 0, 1.0f, true, {0, 1});
+        if (cx == 9) put(FurnKind::Fence, x0 + C - 0.15f, z0, x0 + C - 0.05f, z0 + C, 0, 1.0f, true, {-1, 0});
+        if (cz == -2 && cx >= 2) put(FurnKind::Fence, x0, z0 + C - 0.15f, x0 + C, z0 + C - 0.05f, 0, 1.0f, true, {0, -1});
+        if (cx == 1 && cz <= -4) put(FurnKind::Fence, x0 + 0.05f, z0, x0 + 0.15f, z0 + C, 0, 1.0f, true, {1, 0});
+        if ((cx == 7 && cz == -3) || (cx == 2 && cz == -7) || (cx == 8 && cz == -8)) {           // hay bales, stacked
+            put(FurnKind::HayBale, x0 + 0.4f, z0 + 0.6f, x0 + 1.6f, z0 + 1.4f, 0, 0.55f, true, {0, 1});
+            put(FurnKind::HayBale, x0 + 1.3f, z0 + 1.0f, x0 + 2.3f, z0 + 1.8f, 0, 0.55f, true, {1, 0});
+            put(FurnKind::HayBale, x0 + 0.7f, z0 + 0.9f, x0 + 1.9f, z0 + 1.7f, 0.55f, 1.1f, true, {0, 1});
+        }
+        if (cx == 4 && cz == -3) put(FurnKind::Tractor, x0 + 0.3f, z0 + 0.5f, x0 + 2.2f, z0 + 2.0f, 0, 2.2f, true, {1, 0}); // left by the doors
+        if (cx == 2 && cz == -3) { put(FurnKind::Barrel, x0 + 0.5f, z0 + 0.5f, x0 + 1.1f, z0 + 1.1f, 0, 0.9f, true, {0, 1});
+                                   put(FurnKind::Barrel, x0 + 1.2f, z0 + 0.6f, x0 + 1.8f, z0 + 1.2f, 0, 0.9f, true, {0, 1}); }
+        if (cx == 9 && cz == -4) put(FurnKind::Car, x0 + 0.3f, z0 + 0.2f, x0 + 2.2f, z0 + 2.3f, 0, 1.6f, true, {0, 1});      // the farm truck
+        if ((cx == 3 || cx == 6) && cz == -3) put(FurnKind::Lantern, x0 + 1.1f, z0 + 0.15f, x0 + 1.4f, z0 + 0.45f, 0, 0.35f, false, {0, 1});
+        if (cx == 7 && cz == -7) put(FurnKind::Scarecrow, x0 + 1.0f, z0 + 1.0f, x0 + 1.5f, z0 + 1.5f, 0, 2.0f, true, {0, 1});
+        return n;
+    }
     if (id_ == LevelId::L33) { // the galleries: fountains and planters at the crossings, escalators, benches, kiosks, a food court
         int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
         if (mx < 3 || mz < 3) {
@@ -2215,7 +2223,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         case LevelId::L1: USE(WAREHOUSE, 0.12f); break;
         case LevelId::L2: USE(TUNNEL, 0.07f); break;
         case LevelId::L3: USE(TUNNEL, 0.08f); break;
-        case LevelId::L10: { static const Pick FIELD[] = {{FurnKind::Scarecrow, 1}}; if (fm == 0) USE(FIELD, 0.006f); else USE(WAREHOUSE, 0.02f); break; }
+        case LevelId::L10: break; // 1.5: the farmyard is furnished above; the field is just wheat
         case LevelId::L13: if (fm == 0) USE(CORRIDOR, 0.05f); break;
         case LevelId::L4: USE(OFFICE, 0.14f); break;
         case LevelId::L5: case LevelId::TSG1:
@@ -2383,6 +2391,7 @@ bool World::wall_face(int cx, int cz, int side, float* offset) const {
 // real wall near a random spot in the region, so it has to be found, not spotted.
 float World::exit_chance() const {
     if (id_ == LevelId::TheEnd) return diff().exits * 0.45f; // the last door is hard to find
+    if (id_ == LevelId::L10) return diff().exits * 0.4f;     // 1.5: nothing out there but wheat (and, somewhere, a door)
     return id_ == LevelId::TSGEnd ? 0.8f : diff().exits;   // TH3 3ND is full of doors (all of them lead to THE END)
 }
 
