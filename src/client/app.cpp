@@ -600,8 +600,8 @@ void App::menu_geom(float& y0, float& row, int& first, int& vis) const {
     row = 13 * s;
     y0 = H * 0.36f;
     if (screen() == Screen::Controls) {
-        float ry = row * 0.72f, top = H * 0.27f;
-        y0 = top + (11 + 2.2f) * ry;
+        float ry = row * 0.62f, top = H * 0.25f;
+        y0 = top + ((IRIS_VOICE ? 16 : 15) + 2.2f) * ry; // (1.5: the number of rows in the list)
     }
     int n = (int)menu_.items.size();
     vis = std::max(3, (int)((H - 22 * s - y0) / row));
@@ -770,17 +770,17 @@ void App::draw_menu() {
         static const Row rows[] = {
             {"MOVE", "W A S D", "LEFT STICK"}, {"LOOK", "MOUSE", "RIGHT STICK"}, {"SPRINT", "SHIFT", "R / R2"},
             {"CROUCH", "CTRL / C", "CIRCLE"}, {"PICK UP / OPEN / SEARCH / READ", "E", "CROSS"},
-            {"USE ITEM / SWING", "LEFT CLICK / Q", "SQUARE / L / D-PAD UP"}, {"PICK ITEM", "WHEEL / 1-9", "D-PAD LEFT RIGHT"},
+            {"USE ITEM / SWING", "LEFT CLICK / Q", "SQUARE"}, {"JUMP", "SPACE", "L"}, {"THROW WHAT YOU HOLD", "X", "D-PAD UP"}, {"PICK ITEM", "WHEEL / 1-9", "D-PAD LEFT RIGHT"},
             {"FLASHLIGHT", "F", "TRIANGLE"}, {"SANDBOX MENU", "TAB", "SELECT"},
-            {"EMOTES (WAVE POINT SIT DANCE)", "G H J K", "D-PAD DOWN: WAVE"},
+            {"EMOTES (WAVE POINT SIT DANCE)", "G H J K", "D-PAD DOWN: DANCE"},
 #if IRIS_VOICE
             {"PUSH TO TALK", "V", "-"},
 #endif
             {"PAUSE", "ESC", "START"}, {"SCREENSHOT", "F12", "-"},
         };
         float cx[3] = {W * 0.10f, W * 0.40f, W * 0.66f};
-        float ry = row * 0.72f;
-        float top = H * 0.27f;
+        float ry = row * 0.62f;
+        float top = H * 0.25f;
         ren_.text(cx[1], top - ry * 1.3f, s, "KEYBOARD + MOUSE", rgba(0.9f, 0.75f, 0.4f));
         ren_.text(cx[2], top - ry * 1.3f, s, platform_is_vita() ? "PS VITA" : "GAMEPAD / PS VITA", rgba(0.9f, 0.75f, 0.4f));
         int n = (int)(sizeof(rows) / sizeof(rows[0]));
