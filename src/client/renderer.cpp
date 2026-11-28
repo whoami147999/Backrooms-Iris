@@ -1678,7 +1678,10 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
         const bool glossy = w.id() == LevelId::L33 || w.id() == LevelId::L36 || w.id() == LevelId::L5 || w.id() == LevelId::TSG1 ||
                             w.id() == LevelId::L13 || w.id() == LevelId::L1 || w.id() == LevelId::Hub || w.id() == LevelId::L22 || w.id() == LevelId::L188;
         const bool wet = w.id() == LevelId::L37 || w.id() == LevelId::L7;
-        if ((s_.reflections || wet) && (glossy || wet)) {
+        // 1.5: no more mirror floors (on high settings the shiny-floor glints read as a mirror): only water
+        // shows a soft glint of the lamps now
+        (void)glossy;
+        if (wet) {
             const float* lc = w.info().light_color;
             Vec3 E = cam.eye;
             for (const GpuChunk* g : visible)
@@ -1698,7 +1701,7 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
                     float rip = water ? std::sin(time * 2.3f + P.x * 1.7f) * 0.04f : 0.0f;
                     // (big skylights and window panels would make huge quads: a reflection is a lamp-sized glint)
                     float hx = std::min(l.sx + 0.25f, 1.1f) * sc * 1.3f + rip, hz = std::min(l.sz + 0.25f, 1.1f) * sc * 1.3f - rip;
-                    float a = (water ? 0.5f : 0.26f) * fog_factor(d) * (l.state == LightState::Flicker ? 0.6f : 1.0f);
+                    float a = (water ? 0.22f : 0.0f) * fog_factor(d) * (l.state == LightState::Flicker ? 0.6f : 1.0f);
                     float y = py + 0.012f;
                     push_quad({P.x - hx, y, P.z + hz}, {P.x + hx, y, P.z + hz}, {P.x + hx, y, P.z - hz}, {P.x - hx, y, P.z - hz}, rgba(lc[0], lc[1], lc[2], a));
                 }
@@ -1837,7 +1840,7 @@ void Renderer::blob_shadow(Vec2 p, float r, float a, float y) { // (batched: the
 void Renderer::draw_atmosphere(const World& w, const std::vector<const GpuChunk*>& visible, float time) {
     const LevelInfo& li = w.info();
     const float* lc = li.light_color;
-    const float bright_level = li.ambient[0] > 0.4f ? 0.25f : (w.id() == LevelId::L37 ? 0.4f : 1.0f); // daylight-ish levels (and the bright poolrooms): halos would wash out
+    const float bright_level = li.ambient[0] > 0.4f ? 0.25f : (w.id() == LevelId::L37 ? 0.4f : (w.id() == LevelId::TheEnd ? 0.15f : 1.0f)); // daylight-ish levels (and the bright poolrooms, the open shop floor of THE END): halos would wash out
     Vec2 eye{cam_.eye.x, cam_.eye.z};
     Vec2 fwd = yaw_forward(cam_.yaw);
     glDisable(GL_ALPHA_TEST);

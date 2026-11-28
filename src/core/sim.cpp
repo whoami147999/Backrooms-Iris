@@ -103,15 +103,60 @@ float turn_toward(float a, float target, float max_step) {
 
 } // namespace
 
-std::string objective_text(const Objective& o) {
-    char buf[64];
+// 1.5: each level words its jobs its own way (the same jobs underneath), a few versions each, picked at random
+static const char* objective_name(const Objective& o) {
+    const LevelId lv = (LevelId)o.level;
+    const int t = o.theme % 3;
     switch (o.type) {
-        case ObjType::Tapes: std::snprintf(buf, sizeof buf, "FIND THE LOST TAPES %d/%d", o.have, o.need); break;
-        case ObjType::Breakers: std::snprintf(buf, sizeof buf, "TURN ON THE BREAKERS %d/%d", o.have, o.need); break;
-        case ObjType::Keys: std::snprintf(buf, sizeof buf, "FIND THE KEYCARDS %d/%d", o.have, o.need); break;
+        case ObjType::Tapes: {
+            static const char* DEF[3] = {"FIND THE LOST TAPES", "FIND THE SCATTERED POLAROIDS", "RECOVER THE FIELD RECORDERS"};
+            static const char* POOL[3] = {"FIND THE POOL TOKENS", "COLLECT THE LOST GOGGLES", "FIND THE LIFEGUARD'S WHISTLES"};
+            static const char* FARM[3] = {"FIND THE LOST TOOLS", "COLLECT THE SEED BAGS", "FIND THE FARMER'S TAPES"};
+            static const char* MOON[3] = {"FIND THE MISSION TAPES", "RECOVER THE SAMPLE CANISTERS", "COLLECT THE FLIGHT LOGS"};
+            static const char* MALL[3] = {"FIND THE LOST TAPES", "COLLECT THE SECURITY TAPES", "FIND THE SHOP RECEIPTS"};
+            static const char* OFFICE[3] = {"FIND THE LOST TAPES", "COLLECT THE MISSING FILES", "FIND THE FLOPPY DISKS"};
+            static const char* SNOW[3] = {"FIND THE LOST TAPES", "COLLECT THE FROZEN LETTERS", "FIND THE MISSING MITTENS"};
+            switch (lv) {
+                case LevelId::L37: return POOL[t];
+                case LevelId::L10: return FARM[t];
+                case LevelId::L24: return MOON[t];
+                case LevelId::L33: return MALL[t];
+                case LevelId::L0: case LevelId::L1: case LevelId::L4: case LevelId::L21: return OFFICE[t];
+                case LevelId::L70: return SNOW[t];
+                default: return DEF[t];
+            }
+        }
+        case ObjType::Breakers: {
+            static const char* DEF[3] = {"TURN ON THE BREAKERS", "RESET THE FUSE BOXES", "RESTORE THE POWER"};
+            static const char* PIPES[3] = {"RESTART THE PUMPS", "OPEN THE STEAM VALVES", "TURN ON THE BREAKERS"};
+            static const char* PARK[3] = {"TURN ON THE BREAKERS", "RESET THE LIGHTING PANELS", "START THE GENERATORS"};
+            switch (lv) {
+                case LevelId::L2: case LevelId::L3: return PIPES[t];
+                case LevelId::L22: case LevelId::L36: return PARK[t];
+                default: return DEF[t];
+            }
+        }
+        case ObjType::Keys: {
+            static const char* DEF[3] = {"FIND THE KEYCARDS", "FIND THE MAINTENANCE PASSES", "FIND THE ACCESS CARDS"};
+            static const char* HOTEL[3] = {"FIND THE ROOM KEYS", "FIND THE BELLHOP'S KEYS", "FIND THE MASTER KEYCARDS"};
+            switch (lv) {
+                case LevelId::L5: case LevelId::L188: case LevelId::L13: case LevelId::TSG1: return HOTEL[t];
+                default: return DEF[t];
+            }
+        }
+        default: return "";
+    }
+}
+
+std::string objective_text(const Objective& o) {
+    char buf[96];
+    switch (o.type) {
+        case ObjType::Tapes: case ObjType::Breakers: case ObjType::Keys:
+            std::snprintf(buf, sizeof buf, "%s %d/%d", objective_name(o), o.have, o.need); break;
         case ObjType::Survive: {
+            static const char* SV[3] = {"SURVIVE", "HOLD OUT", "STAY ALIVE"};
             int left = std::max(0, (int)o.need - (int)o.have);
-            std::snprintf(buf, sizeof buf, "SURVIVE %d:%02d", left / 60, left % 60);
+            std::snprintf(buf, sizeof buf, "%s %d:%02d", SV[o.theme % 3], left / 60, left % 60);
             break;
         }
         default: return "";
@@ -201,6 +246,8 @@ void GameSim::setup_objective() {
             objective.required = true; pick = 0; break;   // the lost tapes
         default: break;
     }
+    objective.level = (uint8_t)id;
+    objective.theme = (uint8_t)(hash3(world.seed() ^ 0x6b1d2u, (int)id, 1, 77) % 3u); // 1.5: which version
     if (pick == 2) {
         static const uint8_t SECS[4] = {75, 100, 130, 160};
         objective.type = ObjType::Survive;

@@ -320,7 +320,7 @@ struct Builder {
                 float w = along_x ? (f.x1 - f.x0) : (f.z1 - f.z0);
                 float th = along_x ? hz : hx; // half thickness
                 int segs = std::max(6, seg_base);
-                float spring = 1.95f, rise = std::min(0.5f, H - 2.0f);
+                float spring = 2.06f, rise = 0.0f; // (1.5: square, at the top of the door: the door fills the opening, no gap over it)
                 const float TW = 1.25f;
                 auto P = [&](float s_, float y, float side) { // along-wall coordinate, height, which face
                     return along_x ? Vec3{mx + s_, y, mz + side * th} : Vec3{mx + side * th, y, mz + s_};
@@ -663,6 +663,36 @@ struct Builder {
                 cyl(M, mx, mz, 0.18f, 0.14f, 0.5f, 1.45f, STONE, false, false, 1.0f);
                 cyl(M, mx, mz, 0.55f, 0.25f, 1.35f, 1.6f, STONE, true, true, 1.25f);
                 sphere(M, {mx, 1.8f, mz}, {0.12f, 0.2f, 0.12f}, PLASTIC, 0.75f);
+                break;
+            }
+            case FurnKind::Rowboat: { // 1.5: a wooden rowboat drifting on the clock sea: a hull that narrows to the bow, ribs, two seats, oars
+                const bool ax = (f.x1 - f.x0) > (f.z1 - f.z0);
+                const float L = ax ? f.x1 - f.x0 : f.z1 - f.z0, Wd = ax ? f.z1 - f.z0 : f.x1 - f.x0;
+                auto at = [&](float a, float b) { return ax ? Vec2{f.x0 + a, mz + b} : Vec2{mx + b, f.z0 + a}; }; // a: along, b: across
+                set_tint(0x7a5232);
+                const int S = 6;
+                for (int k = 0; k < S; k++) { // planks, narrowing toward the bow (and a little toward the stern)
+                    float t0 = (float)k / S, t1 = (float)(k + 1) / S;
+                    auto half = [&](float t) { return Wd * 0.5f * std::min(1.0f, std::min(t * 3.0f + 0.25f, (1.0f - t) * 1.7f + 0.15f)); };
+                    float hw = std::min(half(t0), half(t1));
+                    Vec2 p0 = at(t0 * L, -hw), p1 = at(t1 * L, hw);
+                    fbox(M, std::min(p0.x, p1.x), std::min(p0.z, p1.z), std::max(p0.x, p1.x), std::max(p0.z, p1.z), -0.05f, 0.08f, WOOD, WOOD, WOOD, fd); // the bottom
+                    for (int sd = -1; sd <= 1; sd += 2) { // the sides
+                        Vec2 q0 = at(t0 * L, sd * hw), q1 = at(t1 * L, sd * (hw - 0.06f));
+                        fbox(M, std::min(q0.x, q1.x), std::min(q0.z, q1.z), std::max(q0.x, q1.x), std::max(q0.z, q1.z), 0.0f, f.y1, WOOD, WOOD, WOOD, fd);
+                    }
+                }
+                set_tint(0x5a3a22);
+                for (float t : {0.35f, 0.62f}) { // seats
+                    Vec2 a = at(t * L - 0.12f, -Wd * 0.42f), b = at(t * L + 0.12f, Wd * 0.42f);
+                    fbox(M, std::min(a.x, b.x), std::min(a.z, b.z), std::max(a.x, b.x), std::max(a.z, b.z), f.y1 - 0.28f, f.y1 - 0.22f, WOOD, WOOD, WOOD, fd);
+                }
+                set_tint(0x8a6a44);
+                for (int sd = -1; sd <= 1; sd += 2) { // oars resting across the gunwales
+                    Vec2 a = at(L * 0.2f, sd * Wd * 0.1f), b = at(L * 0.85f, sd * (Wd * 0.5f + 0.25f));
+                    tube(M, {a.x, f.y1 + 0.03f, a.z}, {b.x, f.y1 + 0.03f, b.z}, 0.025f, WOOD, 0.4f);
+                }
+                clear_tint();
                 break;
             }
             case FurnKind::Boat: { // a speedboat hauled up on the sand
@@ -1811,6 +1841,14 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                                [&](Vec3 p, float& u, float& t) { u = u0 + (p - o).dot(a2) / (wd * wd) * 0.5f; t = 1.0f - p.y / hgt; },
                                [](Vec3 p) { return p.y < 0.1f ? 0.6f : 1.0f; });
                     }
+                }
+                // ----- 1.5: THE END's sign: a band dropped from the ceiling across the shop, every 30 m, the words on both faces
+                if (id == LevelId::TheEnd && ((cz % 12) + 12) % 12 == 0) {
+                    const float b0 = H - 0.85f, zb = z0 + 0.0f;
+                    B.vface(MAT_WALL, {x0, 0, zb - 0.2f}, {CELL, 0, 0}, {0, 0, -1}, b0, H, 4 * CELL, H, D, D, false);
+                    B.vface(MAT_WALL, {x1, 0, zb + 0.2f}, {-CELL, 0, 0}, {0, 0, 1}, b0, H, 4 * CELL, H, D, D, false);
+                    B.grid(MAT_WALL, {x0, b0, zb + 0.2f}, {CELL, 0, 0}, {0, 0, -0.4f}, 1, 1, {0, -1, 0},
+                           [&](Vec3 p, float& u, float& t) { u = p.x / CELL; t = 0.97f; }, [](Vec3) { return 0.9f; });
                 }
                 // ----- floor details: papers, stains, cracks, puddles
                 if (!W.water(cx, cz) && !W.exit_cell(cx, cz)) {

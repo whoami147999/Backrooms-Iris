@@ -74,6 +74,7 @@ struct Objective {
     bool done = false;
     Perk reward = Perk::Stamina;
     bool required = false;        // 1.2: the exits stay locked until it's done
+    uint8_t level = 0, theme = 0; // 1.5: which level it's on, and which of that level's versions it is
 };
 std::string objective_text(const Objective& o); // "FIND THE LOST TAPES 1/3"
 bool furniture_in_front(const World& w, const PlayerState& p, bool doors, Furn& out, float reach); // 1.3: doors / drawers

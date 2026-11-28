@@ -127,6 +127,7 @@ enum class FurnKind : uint8_t {
     SpiralStair, Bookshelf, SignBoard, Note,                                    // poolrooms, THE END, lore
     Cottage, GlassLift, Arch,                                                   // Motion's hills, the mall's lift, poolroom niches
     HayBale, Tractor,                                                           // 1.5: Level 10's farmyard
+    Rowboat,                                                                    // 1.5: adrift on the clock sea
 };
 struct Furn {
     FurnKind kind;
@@ -205,7 +206,8 @@ public:
 
     // 1.2: ground height (round pools you can walk into, Motion's big hills). 0 almost everywhere.
     float floor_y(float x, float z) const;
-    bool terrain() const { return id_ == LevelId::L37 || id_ == LevelId::L94 || id_ == LevelId::L24; }
+    bool terrain() const { return id_ == LevelId::L37 || id_ == LevelId::L94 || id_ == LevelId::L24 || id_ == LevelId::L7; }
+    float flood7(float x, float z) const;     // 1.5: Level 7: how deep the water is here
     float water_y(float x, float z) const;    // pool water surface (or -1e9 where there is none)
     bool pool(int cx, int cz) const;          // Level 37: this cell holds part of a pool
     // M.E.G. outposts: a tent, sandbags, crates and two officials, one per region on some levels

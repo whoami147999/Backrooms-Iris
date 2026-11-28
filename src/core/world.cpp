@@ -27,7 +27,7 @@ const LevelInfo LEVELS[(int)LevelId::COUNT] = {
     {"LEVEL 4",         "ABANDONED OFFICE",  "4",       2.8f,  1.55f, false, false, {0.20f, 0.21f, 0.23f},   0.050f, 0.065f, {0.16f, 0.17f, 0.19f},   {0.95f, 0.98f, 1.00f},  1.30f, 7.5f, 2.75f, 0.6f, 0.06f, 0.018f, LevelId::L5},
     {"LEVEL 5",         "TERROR HOTEL",      "5",       2.9f,  2.9f,  false, false, {0.10f, 0.06f, 0.04f},   0.085f, 0.100f, {0.10f, 0.07f, 0.05f},   {1.00f, 0.72f, 0.42f},  1.30f, 6.5f, 2.30f, 0.6f, 0.20f, 0.014f, LevelId::L6},
     {"LEVEL 6",         "LIGHTS OUT",        "6",       2.7f,  2.7f,  false, true,  {0.00f, 0.00f, 0.00f},   0.240f, 0.260f, {0.30f, 0.30f, 0.32f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 2.65f, 0.6f, 0.40f, 0.012f, LevelId::L7},
-    {"LEVEL 7",         "THALASSOPHOBIA",    "7",       2.7f,  2.7f,  true,  false, {0.05f, 0.10f, 0.15f},   0.050f, 0.065f, {0.20f, 0.26f, 0.32f},   {0.70f, 0.90f, 1.00f},  1.20f, 8.0f, 2.60f, 0.6f, 0.25f, 0.010f, LevelId::L8},
+    {"LEVEL 7",         "THALASSOPHOBIA",    "7",       2.7f,  2.7f,  false,  false, {0.05f, 0.10f, 0.15f},   0.050f, 0.065f, {0.20f, 0.26f, 0.32f},   {0.70f, 0.90f, 1.00f},  1.20f, 8.0f, 2.60f, 0.6f, 0.25f, 0.010f, LevelId::L8},
     {"LEVEL 8",         "CAVE SYSTEM",       "8",       3.0f,  3.0f,  false, true,  {0.00f, 0.00f, 0.00f},   0.150f, 0.170f, {0.62f, 0.56f, 0.50f},   {0.45f, 1.00f, 0.70f},  0.90f, 6.0f, 1.20f, 0.6f, 0.35f, 0.012f, LevelId::L9},
     {"LEVEL 9",         "THE SUBURBS",       "9",       6.0f,  6.0f,  true,  false, {0.03f, 0.035f, 0.07f},  0.060f, 0.075f, {0.15f, 0.16f, 0.24f},   {1.00f, 0.66f, 0.30f},  1.60f, 11.f, 5.00f, 0.6f, 0.25f, 0.008f, LevelId::L10},
     {"LEVEL 10",        "BUMPER CROP",       "10",      60.0f, 60.0f, true,  false, {0.60f, 0.58f, 0.48f},   0.035f, 0.050f, {0.68f, 0.66f, 0.56f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.05f, 0.008f, LevelId::L19},
@@ -54,7 +54,7 @@ const LevelInfo LEVELS[(int)LevelId::COUNT] = {
     {"TSG - L0ST H0P3", "TH3 W0BBLY M4Z3",   "HOPE",    2.7f,  2.7f,  false, true,  {0.00f, 0.00f, 0.00f},   0.220f, 0.240f, {0.25f, 0.25f, 0.25f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 2.65f, 0.6f, 0.50f, 0.012f, LevelId::TSGFar},
     {"TSG - 2 F4R",     "TURN B4CK",         "2FAR",    2.7f,  2.7f,  false, true,  {0.00f, 0.00f, 0.00f},   0.200f, 0.220f, {0.30f, 0.30f, 0.30f},   {1.00f, 0.18f, 0.12f},  0.90f, 4.5f, 2.65f, 0.6f, 0.45f, 0.010f, LevelId::TSGEnd},
     {"TH3 3ND",         "W3LC0M3 T0 TH3 3ND","END",     60.0f, 60.0f, true,  false, {0.52f, 0.52f, 0.53f},   0.050f, 0.065f, {0.66f, 0.66f, 0.66f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.35f, 0.000f, LevelId::TheEnd},
-    {"THE END",         "THE LAST LEVEL",    "FINAL",   3.6f,  3.6f,  false, false, {0.40f, 0.40f, 0.38f},   0.032f, 0.046f, {0.34f, 0.33f, 0.30f},   {1.00f, 0.97f, 0.88f},  1.60f, 9.0f, 3.55f, 0.9f, 0.05f, 0.006f, LevelId::L0},
+    {"THE END",         "THE LAST LEVEL",    "FINAL",   3.6f,  3.6f,  false, false, {0.36f, 0.36f, 0.35f},   0.032f, 0.046f, {0.30f, 0.30f, 0.29f},   {1.00f, 0.98f, 0.92f},  0.85f, 6.0f, 3.55f, 0.9f, 0.05f, 0.006f, LevelId::L0},
     {"M.E.G. BASE",     "THE LOBBY",         "HUB",     4.2f,  4.2f,  false, false, {0.14f, 0.15f, 0.15f},   0.045f, 0.060f, {0.20f, 0.20f, 0.19f},   {1.00f, 0.93f, 0.80f},  1.40f, 9.0f, 4.00f, 1.0f, -0.40f, 0.000f, LevelId::L0},
 };
 
@@ -392,14 +392,8 @@ bool World::solid(int cx, int cz) const {
             return false; // (Motion's hills are ground you walk over)
         }
         case LevelId::L188: return court_cell(cx, cz) == 4; // stairwell cores and locked rooms
-        case LevelId::TheEnd: { // THE END: an endless, emptied bookshop. Rows of shelves, wide aisles
-            if (near_spawn(cx, cz, 2)) return false;
-            int mz = pmod(cz, 4);
-            if (mz != 1 && mz != 2) return false;
-            int seg = floor_div(cx, 6);
-            if (pmod(cx, 6) == 0) return false;                                  // gaps between the runs
-            if (hash01(seed_, seg, floor_div(cz, 4), S_SOLID + 5) > 0.62f) return false; // open floor here
-            return mz == 1 || hash01(seed_, seg, floor_div(cz, 4), S_SOLID + 6) < 0.5f;   // single or double rows
+        case LevelId::TheEnd: { // 1.5: THE END, like the pictures: one huge open floor of an emptied bookshop
+            return false;          // (the shelves are free-standing units now: furniture, below)
         }
         case LevelId::Hub: { // the base: one big concrete hall with a few columns of crates
             if (std::abs(cx) > 7 || std::abs(cz) > 7) return true;
@@ -587,7 +581,8 @@ bool World::wall_x(int gx, int cz) const {
             return edge_wall_l1(gx, cz, true);
         case LevelId::L36: // walls between the gate lounges
             return pmod(gx, AIR_GRID) == 0 && pmod(cz, AIR_GRID) >= 4 && pmod(cz, AIR_GRID) <= 8 && pmod(cz, AIR_GRID) != 6;
-        case LevelId::L1: case LevelId::TheEnd:
+        case LevelId::TheEnd: return false; // 1.5: no walls, an open shop floor
+        case LevelId::L1:
             if (near_spawn(gx, cz, 2)) return false;
             return edge_wall_l1(gx, cz, true);
         case LevelId::L4: return office_wall(gx, cz, true);
@@ -616,7 +611,8 @@ bool World::wall_z(int cx, int gz) const {
         case LevelId::L22:
             if (near_spawn(cx, gz, 2)) return false;
             return edge_wall_l1(gz, cx, false);
-        case LevelId::L1: case LevelId::TheEnd:
+        case LevelId::TheEnd: return false;
+        case LevelId::L1:
             if (near_spawn(cx, gz, 2)) return false;
             return edge_wall_l1(gz, cx, false);
         case LevelId::L4: return office_wall(gz, cx, false);
@@ -1093,6 +1089,7 @@ float World::darkness(float t) const {
 ExitStyle World::exit_style() const {
     switch (id_) {
         case LevelId::L10: return ExitStyle::LoneDoor; // 1.5: a door standing on its own out in the wheat
+        case LevelId::TheEnd: return ExitStyle::LoneDoor; // 1.5: the last door, standing on its own between the shelves
         case LevelId::TSG0: return ExitStyle::Hole;     // dig ten metres down
         case LevelId::TSG2: return ExitStyle::Angel;    // ask a fallen angel
         case LevelId::TSG3: return ExitStyle::Clock;    // touch an analog clock
@@ -1177,8 +1174,20 @@ float World::moon_h(float x, float z) const {
     return h * spawn;
 }
 
+// 1.5: Level 7's flooded rooms: the floor drops away under the water smoothly (blended between cells)
+float World::flood7(float x, float z) const {
+    float fx = x / CELL - 0.5f, fz = z / CELL - 0.5f;
+    int ix = floor_to_int(fx), iz = floor_to_int(fz);
+    float tx = fx - ix, tz = fz - iz;
+    tx = tx * tx * (3 - 2 * tx); tz = tz * tz * (3 - 2 * tz);
+    auto wv = [&](int a, int b) { return water(a, b) ? 1.0f : 0.0f; };
+    float w = lerpf(lerpf(wv(ix, iz), wv(ix + 1, iz), tx), lerpf(wv(ix, iz + 1), wv(ix + 1, iz + 1), tx), tz);
+    return w * 0.6f;
+}
+
 float World::floor_y(float x, float z) const {
     switch (id_) {
+        case LevelId::L7: return -flood7(x, z);
         case LevelId::L37: return -pool_depth(x, z);
         case LevelId::L94: return hill_h(x, z);
         case LevelId::L24: return moon_h(x, z);
@@ -1188,10 +1197,15 @@ float World::floor_y(float x, float z) const {
 
 float World::water_y(float x, float z) const {
     if (id_ == LevelId::L37 && pool_depth(x, z) > 0.07f) return -0.06f;
+    if (id_ == LevelId::L7 && flood7(x, z) > 0.07f) return -0.06f;
     return -1e9f;
 }
 
 bool World::pool(int cx, int cz) const {
+    if (id_ == LevelId::L7) { // (any corner under water)
+        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) if (water(cx + a, cz + b)) return true;
+        return false;
+    }
     if (id_ != LevelId::L37) return false;
     for (int k = 0; k < 5; k++) { // the middle and the four corners
         float fx = k == 0 ? 0.5f : (k & 1 ? 0.02f : 0.98f), fz = k == 0 ? 0.5f : (k & 2 ? 0.02f : 0.98f);
@@ -2152,14 +2166,21 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         if (near_spawn(cx, cz, 1) || solid(cx, cz)) return n;
         float q = hash01(seed_, cx, cz, S_PROP + 80);
         float cxm = x0 + CELL * 0.5f, czm = z0 + CELL * 0.5f;
-        if (q < 0.035f) { // a free-standing shelf unit, turned at odd angles in the open floor
+        if (q < 0.2f) { // 1.5: free-standing shelf units all over the floor, empty, some back to back (like the photos)
             bool ax = hash3(seed_, cx, cz, S_PROP + 81) & 1;
-            if (ax) put(FurnKind::Bookshelf, cxm - 0.9f, czm - 0.3f, cxm + 0.9f, czm + 0.3f, 0, 1.6f, true, {0, 1});
-            else put(FurnKind::Bookshelf, cxm - 0.3f, czm - 0.9f, cxm + 0.3f, czm + 0.9f, 0, 1.6f, true, {1, 0});
-        } else if (q < 0.045f) {
+            bool pair = q < 0.08f;
+            float ox = (hash01(seed_, cx, cz, S_PROP + 82) - 0.5f) * 0.6f, oz = (hash01(seed_, cx, cz, S_PROP + 83) - 0.5f) * 0.6f;
+            if (ax) {
+                put(FurnKind::Bookshelf, cxm - 0.9f + ox, czm - 0.25f + oz, cxm + 0.9f + ox, czm + 0.15f + oz, 0, 1.5f, true, {0, 1});
+                if (pair) put(FurnKind::Bookshelf, cxm - 0.9f + ox, czm - 0.65f + oz, cxm + 0.9f + ox, czm - 0.25f + oz, 0, 1.5f, true, {0, -1});
+            } else {
+                put(FurnKind::Bookshelf, cxm - 0.25f + ox, czm - 0.9f + oz, cxm + 0.15f + ox, czm + 0.9f + oz, 0, 1.5f, true, {1, 0});
+                if (pair) put(FurnKind::Bookshelf, cxm - 0.65f + ox, czm - 0.9f + oz, cxm - 0.25f + ox, czm + 0.9f + oz, 0, 1.5f, true, {-1, 0});
+            }
+        } else if (q < 0.21f) {
             put(FurnKind::Table, cxm - 0.65f, czm - 0.38f, cxm + 0.65f, czm + 0.38f, 0, 0.75f, true, {0, 1});
             put(FurnKind::Chair, cxm - 0.24f, czm + 0.45f, cxm + 0.24f, czm + 0.93f, 0, 0.92f, true, {0, -1});
-        } else if (q < 0.052f) {
+        } else if (q < 0.22f) {
             put(FurnKind::Boxes, cxm - 0.4f, czm - 0.4f, cxm + 0.4f, czm + 0.4f, 0, 0.8f, true, {0, 1});
         }
         return n;
@@ -2265,8 +2286,8 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         case LevelId::TSG2: { static const Pick FOREST[] = {{FurnKind::Bush, 2}, {FurnKind::Tree, 1.2f}}; USE(FOREST, 0.12f); break; }
         case LevelId::TSG3: {
             static const Pick ISLAND[] = {{FurnKind::Boat, 1}, {FurnKind::Bush, 1}, {FurnKind::Barrel, 1}};
-            static const Pick SEA[] = {{FurnKind::Clock, 1}};
-            if (fm == 0) USE(ISLAND, 0.10f); else USE(SEA, 0.03f); // clocks float everywhere
+            static const Pick SEA[] = {{FurnKind::Clock, 1}, {FurnKind::Rowboat, 0.6f}}; // 1.5: and rowboats, adrift
+            if (fm == 0) USE(ISLAND, 0.10f); else USE(SEA, 0.045f); // clocks float everywhere
             break;
         }
         case LevelId::TSG4: {
@@ -2322,6 +2343,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         case FurnKind::Bush: w = 1.1f; d = 1.0f; h = 0.95f; solid_ = false; break;  // you push through foliage
         case FurnKind::Siren: w = 0.3f; d = 0.3f; h = 3.4f; break;
         case FurnKind::Boat: w = 1.5f; d = 3.0f; h = 1.0f; break;
+        case FurnKind::Rowboat: w = 1.25f; d = 3.1f; h = 0.75f; break;
         case FurnKind::Clock: w = 0.8f; d = 0.7f; h = 1.2f; solid_ = false; break;  // floating in the sea
         case FurnKind::Pine: w = 0.7f; d = 0.7f; h = 4.0f; break;
         case FurnKind::Cottage: w = 2.2f; d = 2.2f; h = 3.6f; break;     // a little house up on a hill

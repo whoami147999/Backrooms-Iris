@@ -185,6 +185,8 @@ void NetClient::handle(const uint8_t* data, int len, double now) {
         s.objective.done = r.u8() != 0;
         s.objective.reward = (Perk)std::min<int>(r.u8(), PERK_COUNT - 1);
         s.objective.required = r.u8() != 0;
+        s.objective.level = r.u8(); s.objective.theme = r.u8();
+        if (s.objective.level >= (uint8_t)LevelId::COUNT) s.objective.level = 0;
         {
             uint8_t fl = r.u8();
             s.sandbox = fl & 1; s.god = (fl & 2) != 0; s.auto_spawn = (fl & 4) != 0; s.freeze = (fl & 8) != 0;

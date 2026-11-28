@@ -246,6 +246,7 @@ bool Server::send_snapshot_sized(Client& c, int max_ents, int max_props, int max
     w.u8(s.objective.done);
     w.u8((uint8_t)s.objective.reward);
     w.u8(s.objective.required);
+    w.u8(s.objective.level); w.u8(s.objective.theme); // 1.5
     w.u8((uint8_t)((s.sandbox ? 1 : 0) | (s.god ? 2 : 0) | (s.auto_spawn ? 4 : 0) | (s.freeze_ents ? 8 : 0)));
     w.f32(s.won_t);
     w.u8((uint8_t)c.pid);
