@@ -35,6 +35,7 @@ struct Entity {
     EntityType type = EntityType::Bacteria;
     EntState state = EntState::Wander;
     Vec2 pos;
+    float y = 0;           // 1.4: height (the mall's stairs and upper floor)
     float yaw = 0;
     float state_t = 0;     // time in current state
     float anim = 0;        // walk cycle phase

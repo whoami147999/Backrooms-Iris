@@ -1477,7 +1477,7 @@ bool World::outpost_region(int rx, int rz, int& ocx, int& ocz) const {
         for (int b = -1; b <= 1 && ok; b++)
             for (int a = -1; a <= 1 && ok; a++) {
                 int cx = x + a, cz = z + b;
-                if (solid(cx, cz) || exit_cell(cx, cz) || water(cx, cz) || pool(cx, cz) || indoors(cx, cz) || pole(cx, cz)) ok = false;
+                if (solid(cx, cz) || exit_cell(cx, cz) || water(cx, cz) || pool(cx, cz) || indoors(cx, cz) || pole(cx, cz) || mall_stair_cell(cx, cz)) ok = false;
                 if (ok && a < 1 && (wall_x(cx + 1, cz))) ok = false;
                 if (ok && b < 1 && (wall_z(cx, cz + 1))) ok = false;
             }
@@ -1944,7 +1944,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
             put(FurnKind::Crate, x0 + 0.5f, z0 + 0.6f, x0 + 1.5f, z0 + 1.6f, 0, 0.8f, true, {-1, 0});
             put(FurnKind::Radio2, x0 + 1.6f, z0 + 0.7f, x0 + 2.1f, z0 + 1.0f, 0, 0.75f, true, {-1, 0});
         } else if (lx == -1 && lz == 0) {
-            put(FurnKind::Floodlight, x0 + 0.9f, z0 + 0.9f, x0 + 1.6f, z0 + 1.6f, 0, 2.4f, false, {1, 0});
+            put(FurnKind::Floodlight, x0 + 0.9f, z0 + 0.9f, x0 + 1.6f, z0 + 1.6f, 0, 2.4f, true, {1, 0}); // (1.4: solid: the tripod)
         } else if (lx == 0 && lz == -1) {
             put(FurnKind::Banner, x0 + 1.0f, z0 + 0.6f, x0 + 1.5f, z0 + 0.9f, 0, 3.0f, true, {0, 1});
         } else if (lx == -1 && lz == -1) {
@@ -2050,14 +2050,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
                 else if (!food) put(FurnKind::Planter, x0 + 0.2f, z0 + 0.2f, x0 + CELL - 0.2f, z0 + CELL - 0.2f, 0, 0.7f, true, {0, 1});
                 return n;
             }
-            if (mz == 1 && mx == 4 && r > 0.6f) { // an escalator up to the gallery (it hasn't moved in years)
-                put(FurnKind::Escalator, x0 + 0.1f, z0 + 0.6f, x0 + 4.7f, z0 + 1.9f, 0, 4.6f, true, {1, 0});
-                return n;
-            }
-            if (mx == 1 && mz == 4 && r < 0.3f) {
-                put(FurnKind::Escalator, x0 + 0.6f, z0 + 0.1f, x0 + 1.9f, z0 + 4.7f, 0, 4.6f, true, {0, 1});
-                return n;
-            }
+            if (mall_stair_cell(cx, cz)) return n; // 1.4: the stairs up to the walkway run through here
             if (food && mx < 3 && mz < 3 && !(mx == 1 && mz == 1)) { // the food court: tables and chairs left as they were
                 put(FurnKind::RoundTable, x0 + 0.7f, z0 + 0.7f, x0 + 1.8f, z0 + 1.8f, 0, 0.75f, true, {0, 1});
                 put(FurnKind::Chair, x0 + 1.01f, z0 + 0.05f, x0 + 1.49f, z0 + 0.53f, 0, 0.92f, true, {0, 1});
@@ -2438,6 +2431,69 @@ bool World::exit_for_region(int rx, int rz, ExitDoor& out) const {
     return false;
 }
 
+// ------------------------------------------------------------------ 1.4: the mall's upper floor
+namespace {
+constexpr float MALL_T = MALL_GRID * CELL;          // one block of shops + its halls: 20 m
+constexpr float MALL_SU0 = 14.65f, MALL_SU1 = 20.6f;  // the stairs: top (at a bridge) and foot, along x
+constexpr float MALL_SV0 = 3.1f, MALL_SV1 = 4.4f;     // ...and their width, across z
+const World::Rect MALL_UP[7] = {
+    {5.8f, 5.8f, 20.0f, 7.5f}, {5.8f, 7.5f, 7.5f, 20.0f},   // round this block's shops (north and west sides)
+    {5.8f, 0.0f, 20.0f, 1.7f},                              // the block to the north (its south side)
+    {0.0f, 5.8f, 1.7f, 20.0f},                              // the block to the west (its east side)
+    {0.0f, 0.0f, 1.7f, 1.7f},                               // the block to the north-west (its corner)
+    {12.85f, 1.7f, 14.65f, 5.8f},                           // a bridge over the hall running along x
+    {1.7f, 12.85f, 5.8f, 14.65f},                           // a bridge over the hall running along z
+};
+float mall_mod(float a) { float m = std::fmod(a, MALL_T); return m < 0 ? m + MALL_T : m; }
+} // namespace
+
+int World::mall_upper_rects(const Rect*& out) { out = MALL_UP; return 7; }
+
+bool World::mall_upper(float x, float z) const {
+    if (id_ != LevelId::L33) return false;
+    float u = mall_mod(x), v = mall_mod(z);
+    for (const Rect& r : MALL_UP)
+        if (u >= r.x0 && u <= r.x1 && v >= r.z0 && v <= r.z1) return true;
+    return false;
+}
+
+float World::mall_stair(float x, float z) const {
+    if (id_ != LevelId::L33) return -1;
+    float u = mall_mod(x), v = mall_mod(z);
+    if (v < MALL_SV0 || v > MALL_SV1) return -1;
+    if (u < MALL_SU1 - MALL_T) u += MALL_T; // (the foot runs a little into the next block's crossing)
+    if (u < MALL_SU0 || u > MALL_SU1) return -1;
+    return MALL_G * (MALL_SU1 - u) / (MALL_SU1 - MALL_SU0);
+}
+
+bool World::mall_stair_cell(int cx, int cz) const {
+    if (id_ != LevelId::L33 || pmod(cz, MALL_GRID) != 1) return false;
+    int mx = pmod(cx, MALL_GRID);
+    return mx >= 5 || mx == 0;
+}
+
+bool World::surface(float x, float z, float y, float& h) const {
+    const float STEP = 0.6f;
+    float s = mall_stair(x, z);
+    if (s >= 0) h = s;
+    else if (y > MALL_G - 1.5f) { if (!mall_upper(x, z)) return false; h = MALL_G; } // up on the walkway
+    else h = 0;
+    return std::fabs(h - y) <= STEP;
+}
+
+Vec2 World::mall_stair_end(Vec2 near, bool top) const {
+    float tx = std::floor(near.x / MALL_T) * MALL_T, tz = std::floor(near.z / MALL_T) * MALL_T;
+    Vec2 best{0, 0};
+    float bd = 1e18f;
+    for (int a = -1; a <= 1; a++)
+        for (int b = -1; b <= 1; b++) {
+            Vec2 p{tx + a * MALL_T + (top ? MALL_SU0 + 0.4f : MALL_SU1 + 0.5f), tz + b * MALL_T + (MALL_SV0 + MALL_SV1) * 0.5f};
+            float d = (p - near).len();
+            if (d < bd) { bd = d; best = p; }
+        }
+    return best;
+}
+
 bool World::exit_door(int cx, int cz, ExitDoor* out) const {
     if (id_ == LevelId::L188) { // the hotel's way out: doors in the outside walls of a few of the outer rooms
         int lx = cx + HOTEL_HALF, lz = cz + HOTEL_HALF;
@@ -2494,7 +2550,7 @@ bool World::exit_on_edge(int gx, int gz, bool vertical) const {
 }
 
 ItemType World::item(int cx, int cz) const {
-    if (near_spawn(cx, cz, 0) || exit_cell(cx, cz) || pole(cx, cz)) return ItemType::None;
+    if (near_spawn(cx, cz, 0) || exit_cell(cx, cz) || pole(cx, cz) || mall_stair_cell(cx, cz)) return ItemType::None;
     if (solid(cx, cz) && !(id_ == LevelId::L4 && block_h(cx, cz) < 1.0f)) return ItemType::None; // (office desks hold things)
     if (cx < -32000 || cx > 32000 || cz < -32000 || cz > 32000) return ItemType::None; // id range
     // a flashlight waits right next to spawn where you'll need one
@@ -2695,7 +2751,7 @@ const char* note_text(int n) { return n >= 1 && n <= NOTE_COUNT ? NOTES[n - 1] :
 int World::note(int cx, int cz) const {
     if (id_ == LevelId::Hub || greyscale() || near_spawn(cx, cz, 2)) return 0;
     if (hash01(seed_, cx, cz, S_ITEM + 60) >= (id_ == LevelId::TheEnd ? 0.02f : 0.006f)) return 0;
-    if (solid(cx, cz) || exit_cell(cx, cz) || pole(cx, cz) || water(cx, cz) || pool(cx, cz)) return 0;
+    if (solid(cx, cz) || exit_cell(cx, cz) || pole(cx, cz) || water(cx, cz) || pool(cx, cz) || mall_stair_cell(cx, cz)) return 0;
     if (item(cx, cz) != ItemType::None) return 0;
     return 1 + (int)(hash3(seed_, cx, cz, S_ITEM + 61) % (uint32_t)NOTE_COUNT);
 }

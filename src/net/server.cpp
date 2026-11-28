@@ -279,6 +279,7 @@ bool Server::send_snapshot_sized(Client& c, int max_ents, int max_props, int max
         w.u16((uint16_t)(int)std::lround(std::remainder(e.yaw, 2 * PI) / PI * 32767.0f));
         w.f32(e.anim);
         w.u8((uint8_t)std::min(255.0f, e.speed * 20.0f));
+        w.u8((uint8_t)clampf(e.y * 20.0f, 0, 255)); // 1.4: height, 5 cm steps
     }
     // props near this player: the ones that matter first (items, objective things, fire), then the
     // nearest of the rest (chalk marks), so the set doesn't flicker from one snapshot to the next

@@ -85,4 +85,6 @@ struct PlayerState {
 
 void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float dt);
 
+bool multi_floor_move(const World& w, Vec2 from, Vec2& to, float y, float r, float& h); // 1.4: stairs and walkways
+
 } // namespace iris

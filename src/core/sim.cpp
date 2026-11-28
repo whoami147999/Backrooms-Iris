@@ -887,6 +887,14 @@ bool GameSim::plan_path(Entity& e, Vec2 goal) {
 }
 
 void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
+    if (world.multi_floor()) { // 1.4: someone on the other floor: go by the stairs
+        float gy = e.y;
+        for (int i = 0; i < IRIS_MAX_PLAYERS; i++)
+            if (players[i].active && (Vec2{players[i].st.pos.x, players[i].st.pos.z} - goal).len() < 1.5f) gy = players[i].st.pos.y;
+        bool on_stairs = world.mall_stair(e.pos.x, e.pos.z) >= 0;
+        if (gy - e.y > 2.0f) goal = world.mall_stair_end(e.pos, on_stairs);
+        else if (e.y - gy > 2.0f) goal = world.mall_stair_end(e.pos, !on_stairs);
+    }
     Vec2 aim = goal;
     bool blocked = world.segment_blocked(e.pos, goal) || world.info().wall_h < 1.7f; // low walls: always path
     if (blocked) {
@@ -917,6 +925,11 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
     if (step > len) step = len;
     if (len > 1e-4f) e.pos += d * (step / len);
     if (e.type != EntityType::Smiler) collide_circle(world, e.pos, ent_radius(e.type));
+    if (world.multi_floor()) {
+        float h = e.y;
+        if (e.type == EntityType::Smiler) { if (world.surface(e.pos.x, e.pos.z, e.y, h)) e.y = h; } // (it drifts through things)
+        else { multi_floor_move(world, before, e.pos, e.y, ent_radius(e.type), h); e.y = h; }
+    }
     if (len > 0.05f && (e.pos - before).len() < step * 0.3f) entity_doors(e); // stuck against something: a door?
     keep_out(e);
     e.speed = (e.pos - before).len() / std::max(dt, 1e-4f);
@@ -973,6 +986,7 @@ void GameSim::update_entity(Entity& e, float dt) {
     int pi = closest_player(e.pos, &pd);
     const PlayerState* tp = pi >= 0 ? &players[pi].st : nullptr;
     Vec2 ppos = tp ? Vec2{tp->pos.x, tp->pos.z} : e.pos;
+    if (tp && world.multi_floor() && std::fabs(tp->pos.y - e.y) > 1.8f) pd += std::fabs(tp->pos.y - e.y) * 3.0f; // 1.4: up on the other floor: out of reach
     bool los = tp && pd < 30.0f && !world.segment_blocked(e.pos, ppos);
     float sense = ((tp && tp->lucky > 0) ? 0.3f : 1.0f) * world.diff().hearing; // lucky o' milk
 
@@ -1043,7 +1057,7 @@ void GameSim::update_entity(Entity& e, float dt) {
             if (e.target < 0) { set_state(EntState::Wander); wander(1.3f); break; }
             const PlayerState& t = players[e.target].st;
             Vec2 tpos{t.pos.x, t.pos.z};
-            float d = (tpos - e.pos).len();
+            float d = (tpos - e.pos).len() + (world.multi_floor() && std::fabs(t.pos.y - e.y) > 1.8f ? std::fabs(t.pos.y - e.y) * 3.0f : 0.0f);
             bool watched = looking_at(t, e.pos, 12.0f, 0.82f);
             if (watched && d < 12.0f && t.speed < WALK_SPEED * 1.2f) {
                 set_state(EntState::Stare);

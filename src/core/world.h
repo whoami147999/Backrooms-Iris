@@ -234,6 +234,25 @@ public:
     Vec2 note_pos(int cx, int cz) const;
 
     bool exit_door(int cx, int cz, ExitDoor* out = nullptr) const; // an exit door opens into this cell
+    // 1.4: the mall's upper floor. A walkway rings every block of shops at MALL_G, bridges cross the halls,
+    // and a staircase in every block climbs from the hall floor to the middle of a bridge.
+    static constexpr float MALL_G = 4.6f;
+    // 1.4: pillars are square on a few levels and round everywhere else; this is the radius they're drawn
+    // (and collide) at, or 0 for square ones
+    float pillar_round_r() const {
+        if (id_ == LevelId::L0 || id_ == LevelId::L6 || id_ == LevelId::LFun || id_ == LevelId::TSGFar || id_ == LevelId::L1 || id_ == LevelId::TheEnd) return 0;
+        return info().pillar_size * 0.5f * 1.1f;
+    }
+    bool multi_floor() const { return id_ == LevelId::L33; }
+    bool mall_upper(float x, float z) const;     // the upper walkway is over this point
+    float mall_stair(float x, float z) const;    // on the stairs: the height of the steps here, else -1
+    bool mall_stair_cell(int cx, int cz) const;  // the stairs pass through this cell (nothing else is put there)
+    // multi-floor levels: the height you'd stand at here, coming from height y. false: you can't go there
+    // (a railing, the side of the stairs, a drop)
+    bool surface(float x, float z, float y, float& h) const;
+    Vec2 mall_stair_end(Vec2 near, bool top) const; // the nearest staircase's foot (or head)
+    struct Rect { float x0, z0, x1, z1; };
+    static int mall_upper_rects(const Rect*& out);  // the walkway, in one 20 m tile (local metres)
     bool exit_cell(int cx, int cz) const { return exit_door(cx, cz); }
     bool exit_on_edge(int gx, int gz, bool vertical) const; // the door sits on this thin wall
     bool wall_face(int cx, int cz, int side, float* offset = nullptr) const; // full-height surface on that side

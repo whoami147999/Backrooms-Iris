@@ -165,6 +165,7 @@ inline void write_player(Writer& w, const PlayerState& s) {
     w.u8(s.emote);
     w.u8((uint8_t)std::min(255.0f, s.emote_t * 20.0f));
     w.u8((uint8_t)std::min(255.0f, s.use_t * 40.0f));
+    w.f32(s.pos.y); // 1.4: the mall's upper floor
 }
 
 inline void read_player(Reader& r, PlayerState& s) {
@@ -186,6 +187,7 @@ inline void read_player(Reader& r, PlayerState& s) {
     s.emote = std::min<uint8_t>(r.u8(), 4);
     s.emote_t = r.u8() / 20.0f;
     s.use_t = r.u8() / 40.0f;
+    s.pos.y = clampf(finite_or(r.f32()), -50.0f, 50.0f);
 }
 
 } // namespace iris

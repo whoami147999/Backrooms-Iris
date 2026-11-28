@@ -213,6 +213,7 @@ void NetClient::handle(const uint8_t* data, int len, double now) {
             e.yaw = (int16_t)r.u16() / 32767.0f * PI;
             e.anim = finite_or(r.f32());
             e.speed = r.u8() / 20.0f;
+            e.y = r.u8() / 20.0f;
             if ((int)e.type < (int)EntityType::COUNT) s.ents.push_back(e);
         }
         int npr = r.u8();

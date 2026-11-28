@@ -74,6 +74,7 @@ struct DrawEntity {
     EntState state;
     Vec2 pos;
     float yaw, anim, speed;
+    float y = 0;   // 1.4: height (multi-floor levels)
 };
 
 struct DrawPlayer {

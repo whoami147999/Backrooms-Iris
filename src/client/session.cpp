@@ -15,7 +15,7 @@ namespace {
 
 std::vector<DrawEntity> ents_from_sim(const GameSim& s) {
     std::vector<DrawEntity> out;
-    for (const Entity& e : s.ents) out.push_back({e.id, e.type, e.state, e.pos, e.yaw, e.anim, e.speed});
+    for (const Entity& e : s.ents) out.push_back({e.id, e.type, e.state, e.pos, e.yaw, e.anim, e.speed, e.y});
     return out;
 }
 
@@ -194,7 +194,7 @@ public:
             const PlayerState& pb = b.players[i].st;
             const PlayerState& pa = a.players[i].active ? a.players[i].st : pb;
             Vec3 pos = pa.pos + (pb.pos - pa.pos) * t;
-            pos.y = world_.floor_y(pos.x, pos.z); // (heights aren't sent: the ground is the same everywhere)
+            pos.y = world_.multi_floor() ? lerpf(pa.pos.y, pb.pos.y, t) : world_.floor_y(pos.x, pos.z); // (the ground is the same everywhere; floors aren't)
             float yaw = pa.yaw + std::remainder(pb.yaw - pa.yaw, 2 * PI) * t;
             DrawPlayer dp{i, pos, yaw, pb.crouch, lerpf(pa.bob, pb.bob, t), pb.alive, b.players[i].name, pb.light_on};
             dp.held = pb.held; dp.emote = pb.emote; dp.emote_t = pb.emote_t; dp.use_t = pb.use_t; dp.speed = pb.speed;
@@ -207,7 +207,7 @@ public:
             for (const EntSnap& x : a.ents) if (x.id == eb.id) ea = x;
             Vec2 p = ea.pos + (eb.pos - ea.pos) * t;
             float yaw = ea.yaw + std::remainder(eb.yaw - ea.yaw, 2 * PI) * t;
-            v_.ents.push_back({eb.id, eb.type, eb.state, p, yaw, lerpf(ea.anim, eb.anim, t), eb.speed});
+            v_.ents.push_back({eb.id, eb.type, eb.state, p, yaw, lerpf(ea.anim, eb.anim, t), eb.speed, lerpf(ea.y, eb.y, t)});
         }
         v_.props.clear();
         for (const PropSnap& p : b.props) v_.props.push_back({p.id, p.kind, p.item, p.pos, p.life});

@@ -369,7 +369,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
     float breathe = std::sin(time * 1.6f + e.id) * 0.012f;
     const int seg = std::max(4, (int)std::lround((s_.mesh_detail >= 2 ? 10 : 6) * s_.entity_detail));
     ModelBuilder m(dyn_, seg);
-    const float gy = w.floor_y(e.pos.x, e.pos.z); // pools and hills
+    const float gy = w.multi_floor() ? e.y : w.floor_y(e.pos.x, e.pos.z); // pools and hills (the mall: which floor)
     m.place(e.pos, e.yaw, gy);
     m.set_light(light, {0.35f, 0.85f, 0.45f});
     bool stunned = e.state == EntState::Stunned;
@@ -711,7 +711,7 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
     if (!p.alive) light *= 0.5f;
     const int seg = std::max(4, (int)std::lround((s_.mesh_detail >= 2 ? 10 : 6) * s_.entity_detail));
     ModelBuilder m(dyn_, seg);
-    m.place({p.pos.x, p.pos.z}, p.yaw, w.floor_y(p.pos.x, p.pos.z));
+    m.place({p.pos.x, p.pos.z}, p.yaw, w.multi_floor() ? p.pos.y : w.floor_y(p.pos.x, p.pos.z));
     m.set_light(light, {0.35f, 0.85f, 0.45f});
     if (!p.alive) m.push_pose({0, 0.15f, 0}, -1.5f); // lying on the floor
     Humanoid h;
@@ -1157,8 +1157,8 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
     // soft contact shadows under everything that walks (and, with enhanced graphics, under the furniture)
     glDepthMask(GL_FALSE);
     for (const DrawEntity& e : ents)
-        if (e.type != EntityType::Smiler) blob_shadow(e.pos, e.type == EntityType::Hound ? 0.75f : 0.55f, e.state == EntState::Stunned ? 0.35f : 0.5f, w.floor_y(e.pos.x, e.pos.z) + 0.015f);
-    for (const DrawPlayer& p : players) blob_shadow({p.pos.x, p.pos.z}, 0.5f, 0.45f, w.floor_y(p.pos.x, p.pos.z) + 0.015f);
+        if (e.type != EntityType::Smiler) blob_shadow(e.pos, e.type == EntityType::Hound ? 0.75f : 0.55f, e.state == EntState::Stunned ? 0.35f : 0.5f, (w.multi_floor() ? e.y : w.floor_y(e.pos.x, e.pos.z)) + 0.015f);
+    for (const DrawPlayer& p : players) blob_shadow({p.pos.x, p.pos.z}, 0.5f, 0.45f, (w.multi_floor() ? p.pos.y : w.floor_y(p.pos.x, p.pos.z)) + 0.015f);
     if (s_.shadows) {
         for (const GpuChunk* g : visible)
             for (const ChunkMesh::Shadow& sh : g->shadows) {

@@ -531,6 +531,76 @@ static void test_13() {
     }
 }
 
+// 1.4: the mall's upper floor (stairs you can climb, railings that hold, nothing reaching across floors)
+// and round columns that collide the size they're drawn.
+static void test_14() {
+    World w(LevelId::L33, 8);
+    { // walk up the stairs from the foot
+        PlayerState p;
+        p.pos = {22.0f, 0, 3.75f};
+        p.yaw = PI / 2; // facing -x, up the stairs
+        InputCmd c;
+        c.yaw = p.yaw;
+        c.move_z = 1;
+        float top = 0;
+        for (int t = 0; t < 60 * 4; t++) { player_tick(p, c, w, 1.0f / 60); top = std::max(top, p.pos.y); }
+        CHECK(top > World::MALL_G - 0.05f, "climbing the mall stairs only got to %.2f m", top);
+        CHECK(std::fabs(p.pos.y - World::MALL_G) < 0.05f, "after the stairs you should be up on the walkway (y %.2f)", p.pos.y);
+        // keep walking west across the bridge: the railing on the far side has to stop you
+        for (int t = 0; t < 60 * 4; t++) player_tick(p, c, w, 1.0f / 60);
+        CHECK(std::fabs(p.pos.y - World::MALL_G) < 0.05f && w.mall_upper(p.pos.x, p.pos.z), "walked off the walkway (%.2f, %.2f, y %.2f)", p.pos.x, p.pos.z, p.pos.y);
+        // and back down
+        c.yaw = p.yaw = -PI / 2;
+        p.pos.z = 3.75f;
+        for (int t = 0; t < 60 * 6; t++) player_tick(p, c, w, 1.0f / 60);
+        CHECK(p.pos.y < 0.05f, "couldn't get back down the stairs (y %.2f at x %.2f)", p.pos.y, p.pos.x);
+    }
+    { // the side of the stairs is a wall for someone on the hall floor
+        PlayerState p;
+        p.pos = {17.5f, 0, 1.6f};
+        p.yaw = PI; // facing +z, into the stairs' side
+        InputCmd c;
+        c.yaw = p.yaw;
+        c.move_z = 1;
+        for (int t = 0; t < 60 * 2; t++) player_tick(p, c, w, 1.0f / 60);
+        CHECK(p.pos.y < 0.05f && p.pos.z < 3.1f - PLAYER_RADIUS * 0.85f, "walked into the side of the stairs (z %.2f y %.2f)", p.pos.z, p.pos.y);
+    }
+    { // a hound under you can't bite you when you're up on the walkway
+        GameSim sim(4);
+        sim.start_level(LevelId::L33, 8);
+        int pid = sim.add_player("UP");
+        sim.ents.clear();
+        PlayerState& st = sim.players[pid].st;
+        st.pos = {13.75f, World::MALL_G, 3.75f}; // on the bridge
+        Entity& h = sim.spawn_entity(EntityType::Hound, {13.75f, 3.0f}, 0);
+        h.state = EntState::Chase;
+        h.target = pid;
+        float hp = st.health;
+        for (int t = 0; t < 60 * 3; t++) sim.tick(1.0f / 60);
+        CHECK(sim.players[pid].st.health >= hp, "a hound bit through the floor (health %.0f -> %.0f)", hp, sim.players[pid].st.health);
+    }
+    { // round columns: you stop at their surface, wherever you come at them from
+        World p37(LevelId::L37, 5);
+        float pr = p37.pillar_round_r();
+        CHECK(pr > 0, "Level 37's columns should be round");
+        int found = 0;
+        for (int gz = -20; gz < 20 && found < 1; gz++)
+            for (int gx = -20; gx < 20 && found < 1; gx++) {
+                if (!p37.pillar(gx, gz)) continue;
+                found++;
+                for (int k = 0; k < 16; k++) {
+                    float a = k * PI / 8;
+                    Vec2 pos{gx * CELL + std::cos(a) * 0.3f, gz * CELL + std::sin(a) * 0.3f};
+                    collide_circle(p37, pos, PLAYER_RADIUS);
+                    float d = (pos - Vec2{gx * CELL, gz * CELL}).len();
+                    CHECK(d > pr + PLAYER_RADIUS - 0.02f, "inside a round column (%.2f < %.2f)", d, pr + PLAYER_RADIUS);
+                }
+            }
+        CHECK(found, "no column found on Level 37");
+    }
+    std::printf("  1.4: mall stairs up and down, railings hold, no bites through floors, round columns\n");
+}
+
 static void test_host_security() {
     Server srv;
     ServerConfig cfg;
@@ -1117,6 +1187,7 @@ int main() {
     test_host_security();
     test_12();
     test_13();
+    test_14();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;

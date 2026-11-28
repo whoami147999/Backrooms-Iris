@@ -1535,39 +1535,86 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                     }
                     if (cross && !(mx == 1 && mz == 1)) // a flat skylight round the dome
                         B.quad(MAT_LIGHT, {x0, VB, z0}, {x1, VB, z0}, {x1, VB, z1}, {x0, VB, z1}, 190, 0.86f, 0.95f, 1.0f);
-                    // the upper gallery: a slab along any side that meets a shop block, a glass railing with a teal handrail
-                    static const int GX[4] = {-1, 1, 0, 0}, GZ[4] = {0, 0, -1, 1};
-                    for (int sd = 0; sd < 4; sd++) {
-                        int nx = cx + GX[sd], nz = cz + GZ[sd];
-                        int nmx = ((nx % 8) + 8) % 8, nmz = ((nz % 8) + 8) % 8;
-                        if (nmx < 3 || nmz < 3) continue; // the neighbour is gallery too
-                        const float GY = 4.6f, GD = 1.2f;
-                        float ax0 = sd == 0 ? x0 : (sd == 1 ? x1 - GD : x0), ax1 = sd == 0 ? x0 + GD : (sd == 1 ? x1 : x1);
-                        float az0 = sd == 2 ? z0 : (sd == 3 ? z1 - GD : z0), az1 = sd == 2 ? z0 + GD : (sd == 3 ? z1 : z1);
-                        B.set_tint(0xd8d4c8);
-                        B.fbox(MAT_FURN, ax0, az0, ax1, az1, GY - 0.25f, GY, Builder::cell(FT_STONE), Builder::cell(FT_STONE), Builder::cell(FT_STONE), {0, 1}, true);
-                        B.clear_tint();
-                        // railing along the open edge
-                        float ex0 = sd == 0 ? x0 + GD : (sd == 1 ? x1 - GD : x0), ex1 = sd == 0 ? x0 + GD : (sd == 1 ? x1 - GD : x1);
-                        float ez0 = sd == 2 ? z0 + GD : (sd == 3 ? z1 - GD : z0), ez1 = sd == 2 ? z0 + GD : (sd == 3 ? z1 - GD : z1);
-                        if (sd < 2) { ez0 = z0; ez1 = z1; } else { ex0 = x0; ex1 = x1; }
-                        Builder::UV pl = Builder::cell(FT_PLASTIC);
-                        B.set_tint(0x9cc8c8);
-                        Vec3 nn = sd < 2 ? Vec3{1, 0, 0} : Vec3{0, 0, 1};
-                        Vertex q0 = B.lit({ex0, GY, ez0}, nn, pl.u0, pl.v1), q1 = B.lit({ex1, GY, ez1}, nn, pl.u1, pl.v1);
-                        Vertex q2 = B.lit({ex1, GY + 1.0f, ez1}, nn, pl.u1, pl.v0), q3 = B.lit({ex0, GY + 1.0f, ez0}, nn, pl.u0, pl.v0);
-                        B.emit_quad(MAT_FURN, q0, q1, q2, q3);
-                        B.emit_quad(MAT_FURN, q1, q0, q3, q2);
-                        B.set_tint(0xc8a050);
-                        B.tube(MAT_PROP, {ex0, GY + 1.02f, ez0}, {ex1, GY + 1.02f, ez1}, 0.045f, glass, 0.5f);
-                        B.clear_tint();
-                        if (hash01(W.seed(), cx * 4 + sd, cz, 7401) < 0.55f) { // ivy spilling over the gallery's edge
-                            Builder::UV lv = Builder::cell(FT_LEAVES);
-                            for (int k = 0; k < 3; k++) {
-                                float t = (k + 0.5f) / 3.0f;
-                                float ix = ex0 + (ex1 - ex0) * t, iz = ez0 + (ez1 - ez0) * t;
-                                B.sphere(MAT_FURN, {ix, GY - 0.12f, iz}, {0.28f, 0.22f, 0.28f}, lv, 0.6f);
-                                B.sphere(MAT_FURN, {ix, GY - 0.45f, iz}, {0.12f, 0.3f, 0.12f}, lv, 0.5f);
+                    // 1.4: the upper floor you can walk on. A walkway rings each block of shops, bridges cross the
+                    // halls, glass railings with a brass handrail run along every open edge (exactly where the walkway
+                    // stops you), and the stairs climb from the hall floor to the middle of a bridge.
+                    {
+                        const float G = World::MALL_G, T = 8 * CELL;
+                        const float tx = std::floor(x0 / T) * T, tz = std::floor(z0 / T) * T;
+                        const World::Rect* up;
+                        int nu = World::mall_upper_rects(up);
+                        Builder::UV stone = Builder::cell(FT_STONE), pl = Builder::cell(FT_STONE);
+                        for (int k = 0; k < nu; k++) {
+                            float rx0 = std::max(x0, tx + up[k].x0), rx1 = std::min(x1, tx + up[k].x1);
+                            float rz0 = std::max(z0, tz + up[k].z0), rz1 = std::min(z1, tz + up[k].z1);
+                            if (rx1 - rx0 < 0.01f || rz1 - rz0 < 0.01f) continue;
+                            B.set_tint(0xd8d4c8);
+                            B.fbox(MAT_FURN, rx0, rz0, rx1, rz1, G - 0.32f, G - 0.01f, stone, stone, stone, {0, 1}, true);
+                            B.clear_tint();
+                            B.grid(MAT_FLOOR, {rx0, G, rz1}, {rx1 - rx0, 0, 0}, {0, 0, rz0 - rz1}, 1, 1, {0, 1, 0}, floor_uv, [](Vec3) { return 0.95f; });
+                            // railings: walk the rectangle's edges; wherever the far side is open air, put up a railing
+                            const float EX[4][4] = {{rx0, rz0, rx1, rz0}, {rx1, rz0, rx1, rz1}, {rx1, rz1, rx0, rz1}, {rx0, rz1, rx0, rz0}};
+                            const float NX[4] = {0, 1, 0, -1}, NZ[4] = {-1, 0, 1, 0};
+                            for (int e2 = 0; e2 < 4; e2++) {
+                                float ax = EX[e2][0], az = EX[e2][1], bx = EX[e2][2], bz = EX[e2][3];
+                                float L = std::fabs(bx - ax) + std::fabs(bz - az);
+                                int pieces = std::max(1, (int)std::ceil(L / 0.6f));
+                                for (int q = 0; q < pieces; q++) {
+                                    float t0 = (float)q / pieces, t1 = (float)(q + 1) / pieces;
+                                    float px0 = ax + (bx - ax) * t0, pz0 = az + (bz - az) * t0, px1 = ax + (bx - ax) * t1, pz1 = az + (bz - az) * t1;
+                                    float mx2 = (px0 + px1) * 0.5f + NX[e2] * 0.06f, mz2 = (pz0 + pz1) * 0.5f + NZ[e2] * 0.06f;
+                                    if (W.mall_upper(mx2, mz2) || W.mall_stair(mx2, mz2) > G - 0.7f) continue; // more walkway (or the top of the stairs)
+                                    int pcx2 = floor_to_int(mx2 / CELL), pcz2 = floor_to_int(mz2 / CELL);
+                                    if (W.solid(pcx2, pcz2) || W.indoors(pcx2, pcz2)) continue;                // a shop wall
+                                    Vec3 nn{(float)NX[e2], 0, (float)NZ[e2]};
+                                    B.set_tint(0xf2f0e8);
+                                    Vertex q0 = B.lit({px0, G, pz0}, nn, pl.u0, pl.v1), q1 = B.lit({px1, G, pz1}, nn, pl.u1, pl.v1);
+                                    Vertex q2 = B.lit({px1, G + 1.0f, pz1}, nn, pl.u1, pl.v0), q3 = B.lit({px0, G + 1.0f, pz0}, nn, pl.u0, pl.v0);
+                                    B.emit_quad(MAT_FURN, q0, q1, q2, q3);
+                                    B.emit_quad(MAT_FURN, q1, q0, q3, q2);
+                                    B.set_tint(0xc8a050);
+                                    B.tube(MAT_PROP, {px0, G + 1.02f, pz0}, {px1, G + 1.02f, pz1}, 0.04f, glass, 0.5f);
+                                    B.set_tint(0xb0b4b4);
+                                    B.tube(MAT_PROP, {px0, G, pz0}, {px0, G + 1.0f, pz0}, 0.022f, glass, 0.4f);   // a post
+                                    B.clear_tint();
+                                    if (hash01(W.seed(), floor_to_int(px0 * 2), floor_to_int(pz0 * 2), 7401) < 0.12f) { // ivy spilling over the edge
+                                        Builder::UV lv = Builder::cell(FT_LEAVES);
+                                        float ix = (px0 + px1) * 0.5f, iz = (pz0 + pz1) * 0.5f;
+                                        B.sphere(MAT_FURN, {ix, G - 0.12f, iz}, {0.26f, 0.2f, 0.26f}, lv, 0.6f);
+                                        B.sphere(MAT_FURN, {ix, G - 0.5f, iz}, {0.11f, 0.32f, 0.11f}, lv, 0.5f);
+                                    }
+                                }
+                            }
+                        }
+                        int smx = ((cx % 8) + 8) % 8, smz = ((cz % 8) + 8) % 8;
+                        if (smx == 5 && smz == 1) { // the stairs (built whole from the cell at their top)
+                            const float U0 = tx + 14.65f, U1 = tx + 20.6f, V0 = tz + 3.1f, V1 = tz + 4.4f;
+                            const int N = 18;
+                            const float run = (U1 - U0) / N;
+                            for (int i = 0; i < N; i++) { // solid concrete steps, a darker nosing on each
+                                float ua = U1 - (i + 1) * run, ub = U1 - i * run, h = G * (i + 1) / N;
+                                B.set_tint(i & 1 ? 0xcfcbc0 : 0xd6d2c7);
+                                B.fbox(MAT_FURN, ua, V0, ub, V1, 0, h, stone, stone, stone, {1, 0});
+                                B.set_tint(0x5a5a58);
+                                B.fbox(MAT_FURN, ub - 0.04f, V0 + 0.02f, ub + 0.01f, V1 - 0.02f, h - 0.03f, h + 0.005f, stone, stone, stone, {1, 0});
+                            }
+                            B.clear_tint();
+                            for (int sd2 = 0; sd2 < 2; sd2++) { // a glass balustrade and a brass handrail up each side
+                                float vz = sd2 ? V1 : V0;
+                                Vec3 nn{0, 0, sd2 ? 1.0f : -1.0f};
+                                B.set_tint(0xf2f0e8);
+                                Vertex q0 = B.lit({U1, 0.0f, vz}, nn, pl.u0, pl.v1), q1 = B.lit({U0, G, vz}, nn, pl.u1, pl.v1);
+                                Vertex q2 = B.lit({U0, G + 0.95f, vz}, nn, pl.u1, pl.v0), q3 = B.lit({U1, 0.95f, vz}, nn, pl.u0, pl.v0);
+                                B.emit_quad(MAT_FURN, q0, q1, q2, q3);
+                                B.emit_quad(MAT_FURN, q1, q0, q3, q2);
+                                B.set_tint(0xc8a050);
+                                B.tube(MAT_PROP, {U1 + 0.25f, 0.97f, vz}, {U0, G + 0.97f, vz}, 0.04f, glass, 0.5f);
+                                B.set_tint(0xb0b4b4);
+                                for (int i = 0; i <= N; i += 3) {
+                                    float u = U1 - i * run, h = G * i / N;
+                                    B.tube(MAT_PROP, {u, h, vz}, {u, h + 0.95f, vz}, 0.025f, glass, 0.4f);
+                                }
+                                B.clear_tint();
                             }
                         }
                     }
@@ -2144,10 +2191,10 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 }
                 if (low) cap(x0 - hp, z0 - hp, x0 + hp, z0 + hp);
             } else if (W.pillar(cx, cz)) {
-                bool square = id == LevelId::L0 || id == LevelId::L6 || id == LevelId::LFun || id == LevelId::TSGFar || id == LevelId::L1 || id == LevelId::TheEnd;
+                bool square = W.pillar_round_r() <= 0;
                 if (square) B.box(MAT_PROP, x0, z0, hl, hl, 0, H, TEX_WALL, H, 1);
                 else { // round columns, with a base and a capital where it suits
-                    float r = hl * 1.1f;
+                    float r = W.pillar_round_r();
                     float ptop = cave ? ceiling_y(W, x0, z0) : H;
                     Builder::UV uv{0, 0, 2 * PI * r / TEX_WALL, 1.0f};
                     B.cyl(MAT_PROP, x0, z0, r, r, 0, ptop, uv, false, false, 1.25f);

@@ -29,8 +29,21 @@ void push_out(Vec2& p, float r, const Box& b) {
 
 } // namespace
 
+// circle vs circle (round columns): push out along the line between the centres
+static void push_out_round(Vec2& p, float r, float cx, float cz, float pr) {
+    float dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz, rr = r + pr;
+    if (d2 >= rr * rr) return;
+    if (d2 < 1e-10f) { p.x = cx + rr; return; }
+    float d = std::sqrt(d2);
+    p.x = cx + dx / d * rr;
+    p.z = cz + dz / d * rr;
+}
+
 void collide_circle(const World& W, Vec2& pos, float r) {
     const float hw = WALL_T * 0.5f, hp = POST_T * 0.5f, hl = W.info().pillar_size * 0.5f;
+    // 1.4: round columns collide as circles the size they're drawn (they used to be a smaller square: you
+    // sank into their faces and bumped into corners that weren't there). The mall's have a wider foot.
+    const float pr = W.pillar_round_r() * (W.id() == LevelId::L33 ? 1.12f : 1.0f);
     for (int pass = 0; pass < 3; pass++) {
         int cx0 = floor_to_int((pos.x - r) / CELL) - 1, cx1 = floor_to_int((pos.x + r) / CELL) + 1;
         int cz0 = floor_to_int((pos.z - r) / CELL) - 1, cz1 = floor_to_int((pos.z + r) / CELL) + 1;
@@ -41,7 +54,10 @@ void collide_circle(const World& W, Vec2& pos, float r) {
                 if (W.wall_x(gx, gz)) push_out(pos, r, {x - hw, z, x + hw, z + CELL});
                 if (W.wall_z(gx, gz)) push_out(pos, r, {x, z - hw, x + CELL, z + hw});
                 if (W.post(gx, gz)) push_out(pos, r, {x - hp, z - hp, x + hp, z + hp});
-                else if (W.pillar(gx, gz)) push_out(pos, r, {x - hl, z - hl, x + hl, z + hl});
+                else if (W.pillar(gx, gz)) {
+                    if (pr > 0) push_out_round(pos, r, x, z, pr);
+                    else push_out(pos, r, {x - hl, z - hl, x + hl, z + hl});
+                }
                 { // guest-room furniture and doorway jambs
                     Furn f[MAX_FURN];
                     int n = W.furniture(gx, gz, f); // (every cell of a room repeats it: harmless)

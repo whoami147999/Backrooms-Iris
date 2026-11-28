@@ -94,9 +94,15 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     Vec2 before{p.pos.x, p.pos.z};
     Vec2 pos = before + p.vel * dt;
     if (!p.noclip) collide_circle(world, pos, PLAYER_RADIUS);
+    float floor_h = 0;
+    if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings
+        if (!multi_floor_move(world, before, pos, p.pos.y, PLAYER_RADIUS, floor_h)) pos = before;
+    }
     p.pos.x = pos.x;
     p.pos.z = pos.z;
-    if (world.terrain()) { // pools and hills: follow the ground (a little smoothing on the way down)
+    if (world.multi_floor()) {
+        p.pos.y = p.noclip ? p.pos.y : floor_h;
+    } else if (world.terrain()) { // pools and hills: follow the ground (a little smoothing on the way down)
         float gy = world.floor_y(pos.x, pos.z);
         p.pos.y = gy > p.pos.y ? gy : approach(p.pos.y, gy, dt * 6.0f);
     } else {
@@ -110,6 +116,34 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     p.vel.z = (pos.z - before.z) / dt * 0.5f + p.vel.z * 0.5f;
     p.bob += moved * (sprinting ? 2.6f : 3.2f);
     if (p.bob > 2 * PI * 64) p.bob -= 2 * PI * 64;
+}
+
+// 1.4: moving on a level with more than one floor. Tries the full move, then sliding along x or z.
+// Every point round the edge of the body has to be somewhere you could stand (no stepping off a walkway,
+// through a railing or into the side of the stairs). Returns false if you can't move at all.
+bool multi_floor_move(const World& w, Vec2 from, Vec2& to, float y, float r, float& h) {
+    float hf;
+    if (!w.surface(from.x, from.z, y, hf)) { // already somewhere you couldn't stand (spawned there): let them out
+        float s = w.mall_stair(to.x, to.z);
+        h = s >= 0 ? s : (y > World::MALL_G - 1.5f && w.mall_upper(to.x, to.z) ? World::MALL_G : 0.0f);
+        return true;
+    }
+    auto ok = [&](Vec2 q, float& hh) {
+        if (!w.surface(q.x, q.z, y, hh)) return false;
+        const float R = r * 0.9f, DX[4] = {R, -R, 0, 0}, DZ[4] = {0, 0, R, -R};
+        for (int k = 0; k < 4; k++) {
+            float t;
+            if (!w.surface(q.x + DX[k], q.z + DZ[k], y, t)) return false;
+        }
+        return true;
+    };
+    if (ok(to, h)) return true;
+    Vec2 a{to.x, from.z}, b{from.x, to.z};
+    if (ok(a, h)) { to = a; return true; }
+    if (ok(b, h)) { to = b; return true; }
+    to = from;
+    if (!w.surface(from.x, from.z, y, h)) h = y; // (stuck somewhere odd: stay put)
+    return false;
 }
 
 } // namespace iris
