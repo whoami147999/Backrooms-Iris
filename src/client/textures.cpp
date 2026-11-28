@@ -591,8 +591,10 @@ Image snow_road(int N) {
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
             float u = (float)x / N, v = (float)y / N;
-            float rut = std::fabs(std::sin(u * 2 * PI * 2)) ;
-            float t = clampf(0.25f + (fbm(u, v, 4, 4, 3, 7011) - 0.5f) * 0.8f + rut * 0.35f, 0, 1);
+            // 1.5: patchy packed snow (the old regular ruts ran one way only: on roads the other way they
+            // were stripes across the road)
+            float patch = fbm(u, v, 3, 3, 3, 7012);
+            float t = clampf(0.2f + (fbm(u, v, 4, 4, 3, 7011) - 0.5f) * 0.9f + (patch - 0.5f) * 0.5f, 0, 1);
             for (int k = 0; k < 3; k++) {
                 size_t i = ((size_t)y * N + x) * 4 + k;
                 a.rgba[i] = (uint8_t)(a.rgba[i] * (1 - t) + s.rgba[i] * t);

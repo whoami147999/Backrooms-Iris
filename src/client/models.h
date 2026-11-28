@@ -83,6 +83,13 @@ struct Humanoid {
     bool bare_head = true;           // draw a face (jaw, nose, eye sockets); off when something covers it
     float bulk = 1.0f;               // >1: a baggy suit over the body
     float bob = 1.0f;                // how much the hips rise and fall with each step
+    // 1.5: legs and arms are solved with two-bone IK now. Feet are planted on the ground and travel exactly
+    // stride_len either side of the hip (match it to how fast `phase` advances per metre walked: 1 / rate),
+    // so they don't slide or sink into the floor when crouching. Hands can be sent to a point (relative to
+    // the base of the neck) to hold something with both hands.
+    float stride_len = 0.31f;
+    bool hand_ik[2] = {false, false};
+    Vec3 hand_rel[2];
     // outputs: joint positions (local) for extras
     Vec3 head_c, chest_c, hand[2], foot[2], shoulder[2], hip_c;
     Vec3 elbow[2], wrist[2], knee[2], ankle[2], neck_base, hand_dir[2], waist_c;

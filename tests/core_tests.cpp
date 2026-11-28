@@ -1161,7 +1161,7 @@ static void test_12() {
         p = 0;
         for (int i = 0; i < IRIS_MAX_PLAYERS; i++) if (sim.players[i].active) p = i;
         if (sim.world.id() == LevelId::TheEnd && sim.nearest_exit({sim.players[p].st.pos.x, sim.players[p].st.pos.z}, ex, &door)) {
-            sim.players[p].st.pos = {door.pos.x, 0, door.pos.z};
+            sim.players[p].st.pos = {door.pos.x + door.normal.x * 0.3f, 0, door.pos.z + door.normal.z * 0.3f}; // (in front of it)
             for (int t = 0; t < 5; t++) sim.tick(1.0f / 60);
             CHECK(sim.escaped && sim.world.id() == LevelId::TheEnd, "walking out of THE END should win (and stay there)");
         } else CHECK(false, "no door in THE END");

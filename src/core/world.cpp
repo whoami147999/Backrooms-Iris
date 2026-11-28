@@ -1,4 +1,5 @@
 #include "world.h"
+#include "collision.h"
 
 #include <algorithm>
 #include <cctype>
@@ -672,6 +673,7 @@ bool World::pillar(int gx, int gz) const {
             bool edge_z = (mz == 0 || mz == 3) && (gx & 1) == 0, edge_x = (mx == 0 || mx == 3) && (gz & 1) == 0;
             if (!edge_z && !edge_x) return false;
             if (mx > 3 && mz > 3) return false; // inside a shop block
+            if (mall_upper(gx * CELL, gz * CELL) || mall_stair(gx * CELL, gz * CELL) >= 0) return false; // 1.5: not on the walkway (it blocked it upstairs)
             return !post(gx, gz);
         }
         case LevelId::Hub: return (gx == -3 || gx == 3) && (gz == -3 || gz == 3);
@@ -1559,8 +1561,15 @@ bool World::hotel_wall(int line, int along, bool vertical) const {
 }
 
 // Doors are part of the furniture, swung open or shut according to the game's state.
+namespace { thread_local int g_exit_check = 0; } // 1.5: inside an exit check (see exit_clear)
+
 int World::furniture(int cx, int cz, Furn* out, bool* owner) const {
     int n = furniture_raw(cx, cz, out, owner);
+    if (g_exit_check) { // where the exits go mustn't depend on which doors someone has opened: doors don't count
+        int m = 0;
+        for (int k = 0; k < n; k++) if (out[k].kind != FurnKind::DoorLeaf) out[m++] = out[k];
+        return m;
+    }
     for (int k = 0; k < n; k++) {
         Furn& d = out[k];
         if (d.kind != FurnKind::DoorLeaf || d.width <= 0) continue;
@@ -2378,6 +2387,26 @@ float World::exit_chance() const {
 }
 
 bool World::exit_for_region(int rx, int rz, ExitDoor& out) const {
+    // 1.5: worked out once per region and remembered (checking a doorway is clear walks the furniture code)
+    if (!g_exit_check) {
+        const uint64_t key = ((uint64_t)(uint32_t)rx << 32) | (uint32_t)rz;
+        {
+            std::lock_guard<std::mutex> lock(exit_cache_.m);
+            auto it = exit_cache_.map.find(key);
+            if (it != exit_cache_.map.end()) { out = it->second.second; return it->second.first; }
+        }
+        ExitDoor d;
+        bool ok = exit_for_region_uncached(rx, rz, d);
+        std::lock_guard<std::mutex> lock(exit_cache_.m);
+        if (exit_cache_.map.size() > 4096) exit_cache_.map.clear();
+        exit_cache_.map[key] = {ok, d};
+        out = d;
+        return ok;
+    }
+    return exit_for_region_uncached(rx, rz, out);
+}
+
+bool World::exit_for_region_uncached(int rx, int rz, ExitDoor& out) const {
     int keep_away = diff_ >= Difficulty::Hard ? 2 : 1;
     if (std::abs(rx) <= keep_away && std::abs(rz) <= keep_away) return false; // not right next to spawn
     if (hash01(seed_, rx, rz, S_EXIT) > exit_chance()) return false;
@@ -2426,10 +2455,34 @@ bool World::exit_for_region(int rx, int rz, ExitDoor& out) const {
                     if (side == 2) z = cz * CELL + off;
                     if (side == 3) z = (cz + 1) * CELL - off;
                     out.pos = {x, z};
+                    if (!exit_clear(out)) continue; // 1.5: furniture in the doorway, or no wall behind: try the next spot
                     return true;
                 }
             }
     return false;
+}
+
+// 1.5: an exit door has to have a clear doorway in front of it and a real wall behind it (it used to turn up
+// with a bed or a desk in the way, or on a "wall" with open air behind). The check walks into the same
+// furniture code that asks where the exits are, so a check inside a check just says yes.
+bool World::exit_clear(const ExitDoor& d) const {
+    if (g_exit_check) return true;
+    g_exit_check++;
+    bool ok = true;
+    Vec2 t{-d.normal.z, d.normal.x};
+    const float A[3] = {-0.42f, 0.0f, 0.42f};
+    for (int k = 0; k < 3 && ok; k++) {
+        Vec2 p = d.pos + d.normal * 0.6f + t * A[k], p0 = p;
+        collide_circle(*this, p, 0.22f);
+        if ((p - p0).len() > 0.03f) ok = false;
+    }
+    if (ok) {
+        Vec2 b = d.pos - d.normal * 0.15f, b0 = b;
+        collide_circle(*this, b, 0.05f);
+        if ((b - b0).len() < 0.01f) ok = false;
+    }
+    g_exit_check--;
+    return ok;
 }
 
 // ------------------------------------------------------------------ 1.4: the mall's upper floor
@@ -2508,10 +2561,36 @@ bool World::exit_door(int cx, int cz, ExitDoor* out) const {
         int k = (side - s0 + 4) % 4;
         if (k >= want) return false;
         int start = 2 + (int)(hash3(seed_, k, 188, S_EXIT + 10) % 20u), pick = -1;
-        for (int t = 0; t < 20 && pick < 0; t++) {
+        const uint64_t ckey = 0xFFFF000000000000ull | (uint64_t)side; // (1.5: remembered, like the other levels' exits)
+        bool cached = false;
+        if (!g_exit_check) {
+            std::lock_guard<std::mutex> lock(exit_cache_.m);
+            auto it = exit_cache_.map.find(ckey);
+            if (it != exit_cache_.map.end()) { pick = it->second.second.cx; cached = true; }
+        }
+        for (int t = 0; t < 20 && pick < 0 && !cached; t++) {
             int bb = 2 + (start - 2 + t) % 20;
             int ex = side == 0 ? 0 : side == 1 ? 23 : bb, ez = side == 2 ? 0 : side == 3 ? 23 : bb;
-            if (court_cell(ex - HOTEL_HALF, ez - HOTEL_HALF) == 2) pick = bb;
+            if (court_cell(ex - HOTEL_HALF, ez - HOTEL_HALF) != 2) continue;
+            ExitDoor cand; // (1.5: and nothing in front of it)
+            int ccx = ex - HOTEL_HALF, ccz = ez - HOTEL_HALF;
+            static const float NX[4] = {1, -1, 0, 0}, NZ[4] = {0, 0, 1, -1};
+            cand.cx = ccx; cand.cz = ccz; cand.side = side; cand.normal = {NX[side], NZ[side]};
+            float off = 0;
+            wall_face(ccx, ccz, side, &off);
+            float x = (ccx + 0.5f) * CELL, z = (ccz + 0.5f) * CELL;
+            if (side == 0) x = ccx * CELL + off;
+            if (side == 1) x = (ccx + 1) * CELL - off;
+            if (side == 2) z = ccz * CELL + off;
+            if (side == 3) z = (ccz + 1) * CELL - off;
+            cand.pos = {x, z};
+            if (exit_clear(cand)) pick = bb;
+        }
+        if (!cached && !g_exit_check) {
+            std::lock_guard<std::mutex> lock(exit_cache_.m);
+            ExitDoor rec;
+            rec.cx = pick;
+            exit_cache_.map[ckey] = {true, rec};
         }
         if (pick != b) return false;
         if (out) {
@@ -2845,6 +2924,42 @@ float World::light_level(Vec3 p) const {
             b += att * att * li.light_power;
         }
     return b;
+}
+
+float vnoise_world(uint32_t seed, float x, float z, uint32_t salt) {
+    int ix = floor_to_int(x), iz = floor_to_int(z);
+    float tx = x - ix, tz = z - iz;
+    tx = tx * tx * (3 - 2 * tx);
+    tz = tz * tz * (3 - 2 * tz);
+    auto h = [&](int a, int b) { return hash01(seed, a, b, salt); };
+    return lerpf(lerpf(h(ix, iz), h(ix + 1, iz), tx), lerpf(h(ix, iz + 1), h(ix + 1, iz + 1), tx), tz);
+}
+
+float World::ceiling_at(float x, float z) const {
+    const LevelInfo& li = info();
+    if (id_ == LevelId::L19) { // the roof slopes down from a ridge over the middle of each lane
+        float lz = z / CELL;
+        float local = lz - floor_to_int(lz / 4.0f) * 4.0f; // 0..4: lane cells 0-2, wall 3
+        float dist = std::fabs(local - 1.5f) * CELL;
+        return std::max(1.65f, li.ceil_h - dist * 0.3f);
+    }
+    if (id_ == LevelId::L51) { // a vast, lumpy cavern roof over the city
+        float n = vnoise_world(seed_, x / 7.0f, z / 7.0f, 411) * 0.7f + vnoise_world(seed_, x / 2.5f, z / 2.5f, 412) * 0.3f;
+        return li.ceil_h - 0.5f - n * 2.5f;
+    }
+    if (id_ == LevelId::L2) { // barrel-vaulted maintenance tunnels
+        int cx = floor_to_int(x / CELL), cz = floor_to_int(z / CELL);
+        int mx = ((cx % 3) + 3) % 3, mz = ((cz % 3) + 3) % 3;
+        float dx = (x / CELL - cx) - 0.5f, dz = (z / CELL - cz) - 0.5f;
+        float vx = std::cos(dx * PI), vz = std::cos(dz * PI);
+        if (mx == 0 && mz == 0) return li.ceil_h + 0.4f * std::max(vx, vz);
+        if (mz == 0) return li.ceil_h + 0.4f * vz;
+        if (mx == 0) return li.ceil_h + 0.4f * vx;
+        return li.ceil_h;
+    }
+    if (id_ != LevelId::L8) return li.ceil_h;
+    float n = vnoise_world(seed_, x / 2.3f, z / 2.3f, 401) * 0.7f + vnoise_world(seed_, x / 0.9f, z / 0.9f, 402) * 0.3f;
+    return li.ceil_h - 0.2f - n * 1.0f;
 }
 
 } // namespace iris

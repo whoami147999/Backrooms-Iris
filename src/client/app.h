@@ -56,6 +56,8 @@ struct DevOptions {          // command-line switches used for testing / screens
     bool vita_like = false;  // dev: PC with the Vita's render settings (profiling)
     int quality = -1;        // dev: graphics preset 0-3
     float time = -1;         // dev: seconds into the level (day / night)
+    std::string puppet;      // 1.5 dev: a stand-in player in front of you: crouch, walk, run, dance, gun, crouchwalk
+    std::string keys;        // 1.5 dev: scripted input, comma separated (up,down,left,right,enter,esc,e,f,jump,w2.5 = walk 2.5 s...), one every 0.3 s
 };
 
 class App {
@@ -123,6 +125,9 @@ private:
     std::vector<Screen> stack_{Screen::Title};
     Menu menu_;
     bool paused_ = false;
+    bool quit_requested_ = false; // 1.5: the QUIT button
+    double dev_key_t_ = 0, dev_walk_until_ = -1; // 1.5 dev: scripted input
+    bool dev_jump_ = false, dev_drop_ = false;
     bool editing_ = false;       // a text field is being edited
     size_t cursor_ = 0;
     std::string error_;          // modal message

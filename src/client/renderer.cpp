@@ -358,6 +358,34 @@ static void add_part(std::vector<Vertex>& out, const Part& p, Vec2 pos, float ya
     }
 }
 
+// 1.5: a long gun held properly: the stock in the right shoulder, the right hand on the grip, the left hand
+// under the handguard (both reached with IK), pointing along the aim line. `up` 0 = low ready (muzzle down),
+// 1 = aimed. Call aim_gun before h.build (it sets the hand targets), then draw_gun after.
+static Vec3 gun_dir(float up) {
+    Vec3 d{-0.06f, -0.6f * (1.0f - up), 0.8f + 0.2f * up};
+    return d * (1.0f / d.len());
+}
+static void aim_gun(Humanoid& h, float up, float len) {
+    Vec3 stock{h.shoulder_w - 0.07f, -0.12f, 0.06f}, D = gun_dir(up);
+    h.hand_ik[1] = h.hand_ik[0] = true;
+    h.hand_rel[1] = stock + D * (0.17f * len) + Vec3{0, -0.06f, 0};   // the grip
+    h.hand_rel[0] = stock + D * (0.42f * len) + Vec3{0, -0.035f, 0};  // under the handguard
+    h.grip[0] = h.grip[1] = 0.9f;
+}
+static void draw_gun(ModelBuilder& m, const Humanoid& h, float up, float len, Rgb wood, Rgb dark) {
+    Vec3 S = h.neck_base + Vec3{h.shoulder_w - 0.07f, -0.12f, 0.06f}, D = gun_dir(up);
+    Vec3 dn{0, -1, 0};
+    dn = dn - D * dn.dot(D);
+    dn = dn * (1.0f / std::max(1e-4f, dn.len()));
+    m.tube(S - D * 0.04f, S + D * (0.14f * len), 0.032f, wood);                                    // stock
+    m.tube(S + D * (0.14f * len), S + D * (0.36f * len), 0.034f, dark);                            // receiver
+    m.tube(S + D * (0.2f * len), S + D * (0.2f * len) + dn * 0.09f, 0.016f, dark);                // grip
+    m.tube(S + D * (0.28f * len), S + D * (0.28f * len) + dn * 0.1f, 0.018f, dark);               // magazine
+    m.tube(S + D * (0.36f * len), S + D * (0.56f * len), 0.03f, wood);                             // handguard
+    m.tube(S + D * (0.56f * len), S + D * (0.82f * len), 0.011f, dark);                            // barrel
+    m.tube(S + D * (0.3f * len) - dn * 0.035f, S + D * (0.3f * len) - dn * 0.06f, 0.008f, dark);  // sight
+}
+
 void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
     float light = clampf(w.light_level({e.pos.x, 1.2f, e.pos.z}) * 0.75f + 0.12f, 0.08f, 0.95f);
     PoseSmooth& ps = pose_[e.id];
@@ -388,7 +416,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.chest = {0.13f, 0.17f, 0.08f}; h.belly = {0.08f, 0.15f, 0.065f}; h.head = {0.08f, 0.19f, 0.1f};
             Rgb k{0.035f, 0.035f, 0.045f}, k2{0.07f, 0.07f, 0.09f};
             h.skin = k; h.top = k; h.legs = k; h.feet = k2; h.hands = k2; h.has_hair = false;
-            h.phase = e.anim; h.stride = stride;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = stride;
             h.lean = ease(ps.lean, e.state == EntState::Chase ? (lunge ? 0.55f : 0.38f) : 0.1f, 5.0f) + breathe;
             h.arm_swing = 0.45f;
             h.arm_forward = ease(ps.arms, lunge ? 1.25f : (e.state == EntState::Notice ? 0.3f : 0.0f), 7.0f); // the claws come up
@@ -459,7 +487,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.head = {0.11f, 0.15f, 0.125f};
             h.skin = {0.8f, 0.72f, 0.65f}; h.top = {0.74f, 0.58f, 0.52f}; h.legs = {0.78f, 0.68f, 0.62f}; // sallow, a size too big
             h.feet = {0.6f, 0.45f, 0.4f}; h.hands = {0.85f, 0.7f, 0.62f}; h.hair = {0.12f, 0.08f, 0.06f};
-            h.phase = e.anim; h.stride = stride; h.lean = 0.18f + breathe;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = stride; h.lean = 0.18f + breathe;
             h.arm_forward = ease(ps.arms, e.state == EntState::Chase ? (lunge ? 1.1f : 0.5f) : 0.05f, 6.0f);
             h.head_tilt = 0.12f;
             h.build(m);
@@ -495,7 +523,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.chest = {0.25f, 0.21f, 0.17f}; h.belly = {0.25f, 0.24f, 0.19f}; h.head = {0.19f, 0.19f, 0.17f};
             Rgb y{0.95f, 0.8f, 0.2f};
             h.skin = y; h.top = y; h.legs = y; h.feet = {0.25f, 0.12f, 0.35f}; h.hands = {0.96f, 0.96f, 0.93f}; h.has_hair = false;
-            h.phase = e.anim; h.stride = stride * 0.8f; h.arm_swing = 0.4f;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = stride * 0.8f; h.arm_swing = 0.4f;
             h.arm_forward = ease(ps.arms, e.state == EntState::Chase ? 0.9f : 0.0f, 4.0f); // arms out for a hug
             h.build(m);
             Vec3 ht = h.head_c + Vec3{0, h.head.y * 0.85f, 0};
@@ -512,7 +540,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.chest = {0.22f, 0.24f, 0.13f}; h.belly = {0.19f, 0.2f, 0.12f}; h.head = {0.105f, 0.13f, 0.115f};
             Rgb shadow{0.015f, 0.015f, 0.02f}, suit{0.07f, 0.07f, 0.08f};
             h.skin = shadow; h.top = suit; h.legs = suit; h.feet = {0.02f, 0.02f, 0.02f}; h.hands = shadow; h.has_hair = false;
-            h.phase = e.anim; h.stride = stride; h.arm_swing = 0.35f;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = stride; h.arm_swing = 0.35f;
             h.lean = ease(ps.lean, e.state == EntState::Chase ? 0.22f : 0.03f, 4.0f) + breathe;
             h.arm_forward = ease(ps.arms, lunge ? 1.0f : 0.0f, 6.0f);
             h.build(m);
@@ -543,7 +571,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.bare_head = false; // (1.4: no face of its own)
             h.skin = {0.84f, 0.74f, 0.66f}; h.top = {0.05f, 0.05f, 0.06f}; h.legs = {0.2f, 0.25f, 0.35f};
             h.feet = {0.08f, 0.08f, 0.08f}; h.hands = h.skin; h.has_hair = false;
-            h.phase = e.anim; h.stride = stride; h.arm_swing = 0.5f;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = stride; h.arm_swing = 0.5f;
             h.arm_forward = ease(ps.arms, e.state == EntState::Chase ? (lunge ? 1.1f : 0.35f) : 0.0f, 6.0f);
             h.lean = 0.06f + breathe;
             h.build(m);
@@ -562,7 +590,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.chest = {0.6f, 0.75f, 0.38f}; h.belly = {0.42f, 0.6f, 0.3f}; h.head = {0.32f, 0.42f, 0.36f};
             Rgb flesh{0.42f, 0.38f, 0.36f};
             h.skin = flesh; h.top = flesh; h.legs = {0.36f, 0.33f, 0.31f}; h.feet = {0.25f, 0.22f, 0.2f}; h.hands = flesh; h.has_hair = false;
-            h.phase = e.anim * 0.5f; h.stride = std::min(1.0f, e.speed / 1.2f); h.arm_swing = 0.3f;
+            h.phase = e.anim * 0.5f; h.stride_len = 1.0f / 1.1f; h.stride = std::min(1.0f, e.speed / 1.2f); h.arm_swing = 0.3f;
             h.lean = 0.42f; h.head_tilt = 0.5f;
             h.build(m);
             for (int s2 = -1; s2 <= 1; s2 += 2) m.ellipsoid(h.head_c + Vec3{s2 * 0.12f, 0.02f, 0.3f}, {0.07f, 0.05f, 0.04f}, {0.02f, 0.0f, 0.0f}, 0.6f);
@@ -577,7 +605,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.chest = {0.24f, 0.24f, 0.2f}; h.belly = {0.26f, 0.26f, 0.22f}; h.head = {0.22f, 0.22f, 0.2f};
             Rgb ink{0.03f, 0.03f, 0.03f};
             h.skin = ink; h.top = ink; h.legs = ink; h.feet = {0.35f, 0.18f, 0.1f}; h.hands = {0.97f, 0.97f, 0.95f}; h.has_hair = false;
-            h.phase = e.anim; h.stride = std::min(1.0f, stride * 1.4f); h.arm_swing = 1.0f;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = std::min(1.0f, stride * 1.4f); h.arm_swing = 1.0f;
             h.arm_forward = e.state == EntState::Chase ? 0.7f : 0.0f; // (stop-motion: no easing, it snaps on purpose)
             h.build(m);
             for (int s2 = 0; s2 < 2; s2++) m.ellipsoid(h.hand[s2], {0.09f, 0.08f, 0.09f}, h.hands, 0.7f); // big gloves
@@ -627,13 +655,10 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             const bool scout = e.type == EntityType::MegScout;
             const bool ready = scout && e.state == EntState::Chase;
             Humanoid h;
-            h.phase = e.anim; h.stride = stride; h.lean = 0.04f + breathe;
+            h.phase = e.anim; h.stride_len = 1.0f / 2.2f; /* (1.5: the sim advances anim 2.2 per metre) */ h.stride = stride; h.lean = 0.04f + breathe;
             h.head_tilt = ease(ps.head, 0.05f, 4.0f);
-            if (scout) { // both hands on the rifle
-                float up = ease(ps.arms, ready ? 1.0f : 0.0f, 6.0f);
-                h.arm_a[1] = 0.75f + up * 0.6f; h.arm_eb[1] = 0.9f - up * 0.35f;
-                h.arm_a[0] = 0.95f + up * 0.5f; h.arm_eb[0] = 0.55f - up * 0.25f;
-            }
+            const float up = scout ? ease(ps.arms, ready ? 1.0f : 0.0f, 6.0f) : 0.0f;
+            if (scout) aim_gun(h, up, 1.0f); // both hands on the rifle (1.5: IK, it doesn't float or poke out of the chest)
             hazmat_suit(m, h, scout ? Rgb{0.15f, 0.25f, 0.6f} : Rgb{0.85f, 0.1f, 0.08f}, (e.id % 3) * 0.3f, cam_d < (s_.entity_detail < 0.8f ? 4.5f : 9.0f)); // (Vita: details only really close)
             const Rgb dark{0.06f, 0.06f, 0.07f}, white{0.92f, 0.92f, 0.9f}, red{0.78f, 0.08f, 0.06f}, wood{0.25f, 0.18f, 0.1f};
             m.box(h.shoulder[0] + Vec3{-0.01f, -0.12f, 0}, {0.055f, 0.045f, 0.055f}, white); // armband
@@ -643,17 +668,8 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
                 m.box(h.hand[1] + Vec3{0, -0.12f, 0}, {0.12f, 0.09f, 0.07f}, white); // the med bag
                 m.box(h.hand[1] + Vec3{0, -0.12f, 0.072f}, {0.03f, 0.008f, 0.002f}, red);
                 m.box(h.hand[1] + Vec3{0, -0.12f, 0.072f}, {0.008f, 0.03f, 0.002f}, red);
-            } else { // the rifle: its stock at the right shoulder, barrel forward, the left hand under the handguard
-                float up = ps.arms;
-                Vec3 sh = h.shoulder[1] + Vec3{-0.05f, -0.06f, 0.06f};
-                m.push_pose(sh, 0.62f * (1.0f - up));
-                m.box(sh + Vec3{0, -0.01f, 0.08f}, {0.025f, 0.045f, 0.1f}, wood);            // stock
-                m.box(sh + Vec3{0, 0.0f, 0.3f}, {0.028f, 0.05f, 0.14f}, dark);               // receiver
-                m.box(sh + Vec3{0, -0.07f, 0.3f}, {0.015f, 0.05f, 0.025f}, dark);            // magazine
-                m.box(sh + Vec3{0, -0.005f, 0.52f}, {0.03f, 0.035f, 0.1f}, wood);            // handguard
-                m.tube(sh + Vec3{0, 0.0f, 0.6f}, sh + Vec3{0, 0.0f, 0.86f}, 0.011f, dark);  // barrel
-                m.box(sh + Vec3{0, 0.06f, 0.3f}, {0.01f, 0.015f, 0.05f}, dark);              // sight
-                m.pop_pose();
+            } else { // the rifle, in both hands
+                draw_gun(m, h, up, 1.0f, wood, dark);
             }
             break;
         }
@@ -847,13 +863,14 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
     if (!p.alive) m.push_pose({0, 0.15f, 0}, -1.5f); // lying on the floor
     Humanoid h;
     h.phase = p.anim;
-    h.stride = p.alive ? std::min(1.0f, p.speed / 2.2f) * 0.9f : 0.0f;
+    h.stride = p.alive ? std::min(1.0f, p.speed / 2.2f) : 0.0f;
+    h.stride_len = p.speed > WALK_SPEED * 1.15f ? 1.0f / 2.6f : 1.0f / 3.2f; // (1.5: matches how fast bob advances per metre)
     h.crouch = p.crouch;
     const ItemType held = (ItemType)p.held;
     const bool holding = held != ItemType::None;
     if (holding) { h.arm_a[1] = 0.7f; h.arm_eb[1] = 0.8f; h.grip[1] = 0.9f; } // the right hand held out in front, closed round it
     if (p.light_on) { h.arm_a[1] = 1.2f; h.arm_eb[1] = 0.25f; }
-    if (is_gun(held)) { h.arm_a[1] = 1.25f; h.arm_eb[1] = 0.4f; h.arm_a[0] = 1.35f; h.arm_eb[0] = 0.25f; h.grip[0] = h.grip[1] = 0.9f; }
+    if (is_gun(held)) aim_gun(h, 0.85f, held == ItemType::Pistol ? 0.55f : 1.0f);
     if (p.light_on) h.grip[1] = 0.9f;
     if (p.use_t < 0.9f) { float u = std::sin(p.use_t / 0.9f * PI); h.arm_a[1] = 0.7f + u * 1.6f; h.arm_eb[1] = 0.8f + u * 1.2f; } // drinking / throwing
     // emotes: a wave, a point, sitting down, a dance
@@ -885,9 +902,8 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
         m.tube(a, b, 0.013f, {0.6f, 0.08f, 0.06f});
         m.tube(b, b + d * 0.06f + grip_ax * 0.02f, 0.011f, {0.6f, 0.08f, 0.06f}); // the hook
     } else if (is_gun(held)) {
-        Vec3 c = hd + d * 0.12f + grip_ax * 0.03f;
-        m.box(c, {0.025f, 0.04f, 0.17f}, dark);
-        m.tube(c + d * 0.15f, c + d * (held == ItemType::Pistol ? 0.24f : 0.46f), 0.012f, steel);
+        draw_gun(m, h, 0.85f, held == ItemType::Pistol ? 0.55f : 1.0f, held == ItemType::Shotgun ? Rgb{0.32f, 0.2f, 0.1f} : dark, dark);
+        (void)steel;
     } else if (holding) { // a bottle, a can, a box: something small, standing in the hand
         bool drink = held == ItemType::AlmondWater || held == ItemType::EnergyDrink || held == ItemType::MemoryJuice || held == ItemType::SuperAlmond ||
                      held == ItemType::LiquidPain || held == ItemType::CashewWater || held == ItemType::LuckyMilk || held == ItemType::LiquidSilence;
@@ -1202,6 +1218,10 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
     }
     bool retro_shader = use_retro_shader();
     (void)retro_shader; // (Vita: always false)
+    // 1.5: every surface of the level is drawn from both sides. Plenty of pieces (furniture, props, the odd
+    // house wall) are single faces, and with back faces culled you could see straight through them from
+    // behind. Depth testing hides the extra faces almost everywhere, so it costs little.
+    glDisable(GL_CULL_FACE);
     for (int mat = 0; mat < MAT_COUNT; mat++) {
         glBindTexture(GL_TEXTURE_2D, tex_[mat]);
         bool emissive = mat == MAT_LIGHT;
@@ -1210,7 +1230,6 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
         // decals and light panels lie a hair off a wall / ceiling: always win the depth test (no z-fighting)
         const bool overlay = mat == MAT_DECAL || mat == MAT_LIGHT;
         if (overlay) { glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-1.0f, -4.0f); }
-        if (mat == MAT_CROP) glDisable(GL_CULL_FACE); // wheat is seen from both sides
         for (const GpuChunk* g : visible) {
             if (!g->count[mat]) continue;
             glBindBuffer(GL_ARRAY_BUFFER, g->vbo);
@@ -1222,8 +1241,8 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
         if (emissive) glFogf(GL_FOG_DENSITY, fog_density_);
         if (mat == MAT_DECAL || mat == MAT_CROP) { glDisable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.02f); }
         if (overlay) glDisable(GL_POLYGON_OFFSET_FILL);
-        if (mat == MAT_CROP) glEnable(GL_CULL_FACE);
     }
+    glEnable(GL_CULL_FACE);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 #if !defined(IRIS_GL_VITA)

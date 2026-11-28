@@ -14,15 +14,6 @@ constexpr float TEX_WALL = 1.25f;   // wallpaper repeat width
 
 struct Light { Vec3 pos; float power; };
 
-float vnoise_world(uint32_t seed, float x, float z, uint32_t salt) {
-    int ix = floor_to_int(x), iz = floor_to_int(z);
-    float tx = x - ix, tz = z - iz;
-    tx = tx * tx * (3 - 2 * tx);
-    tz = tz * tz * (3 - 2 * tz);
-    auto h = [&](int a, int b) { return hash01(seed, a, b, salt); };
-    return lerpf(lerpf(h(ix, iz), h(ix + 1, iz), tx), lerpf(h(ix, iz + 1), h(ix + 1, iz + 1), tx), tz);
-}
-
 struct Builder {
     const World& W;
     const LevelInfo& li;
@@ -1323,32 +1314,7 @@ void block_tex(LevelId id, float& tw, float& th) {
 
 } // namespace
 
-float ceiling_y(const World& w, float x, float z) {
-    const LevelInfo& li = w.info();
-    if (w.id() == LevelId::L19) { // the roof slopes down from a ridge over the middle of each lane
-        float lz = z / CELL;
-        float local = lz - floor_to_int(lz / 4.0f) * 4.0f; // 0..4: lane cells 0-2, wall 3
-        float dist = std::fabs(local - 1.5f) * CELL;
-        return std::max(1.65f, li.ceil_h - dist * 0.3f);
-    }
-    if (w.id() == LevelId::L51) { // a vast, lumpy cavern roof over the city
-        float n = vnoise_world(w.seed(), x / 7.0f, z / 7.0f, 411) * 0.7f + vnoise_world(w.seed(), x / 2.5f, z / 2.5f, 412) * 0.3f;
-        return li.ceil_h - 0.5f - n * 2.5f;
-    }
-    if (w.id() == LevelId::L2) { // barrel-vaulted maintenance tunnels
-        int cx = floor_to_int(x / CELL), cz = floor_to_int(z / CELL);
-        int mx = ((cx % 3) + 3) % 3, mz = ((cz % 3) + 3) % 3;
-        float dx = (x / CELL - cx) - 0.5f, dz = (z / CELL - cz) - 0.5f; // -0.5..0.5 inside the cell
-        float vx = std::cos(dx * PI), vz = std::cos(dz * PI);
-        if (mx == 0 && mz == 0) return li.ceil_h + 0.4f * std::max(vx, vz);
-        if (mz == 0) return li.ceil_h + 0.4f * vz; // tunnel along x: arched across z
-        if (mx == 0) return li.ceil_h + 0.4f * vx;
-        return li.ceil_h;
-    }
-    if (w.id() != LevelId::L8) return li.ceil_h;
-    float n = vnoise_world(w.seed(), x / 2.3f, z / 2.3f, 401) * 0.7f + vnoise_world(w.seed(), x / 0.9f, z / 0.9f, 402) * 0.3f;
-    return li.ceil_h - 0.2f - n * 1.0f;
-}
+float ceiling_y(const World& w, float x, float z) { return w.ceiling_at(x, z); } // (1.5: the shape lives in World now: you duck under it)
 
 void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail) {
     Builder B(W);
@@ -2057,11 +2023,35 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         if (cr.x * sideX < 0) std::swap(Bv, C); // make it face outward
                         float c[3];
                         B.shade({x, h + 0.9f, (z0 + z1) / 2}, {(float)sideX, 0, 0}, c);
-                        auto& vs = B.v[MAT_BLOCK];
-                        auto& is = B.i[MAT_BLOCK];
+                        const Material gm = id == LevelId::L70 ? MAT_WALL : MAT_BLOCK; // (1.5: Level 70's blocks are towers: houses wear siding)
+                        auto& vs = B.v[gm];
+                        auto& is = B.i[gm];
                         uint16_t b0 = (uint16_t)vs.size();
                         auto uv = [&](Vec3 p) { return std::make_pair(p.z / CELL, 0.02f + (ridge - p.y) / 4.6f * 0.3f); };
                         for (Vec3 p : {A, Bv, C}) { auto t = uv(p); vs.push_back(B.vert(p, t.first, t.second, c, 1)); }
+                        is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2)});
+                    }
+                } else if ((id == LevelId::L9 || id == LevelId::L94) && !W.hill(cx, cz) && std::fabs(h - W.house_h()) < 0.01f) {
+                    // 1.5: the odd building between the house lots got a flat lid; it gets a hipped roof like the rest
+                    const float ov = 0.22f, ap = h + 1.35f;
+                    const float ax0 = x0 - (W.solid(cx - 1, cz) ? 0.0f : ov), ax1 = x1 + (W.solid(cx + 1, cz) ? 0.0f : ov);
+                    const float az0 = z0 - (W.solid(cx, cz - 1) ? 0.0f : ov), az1 = z1 + (W.solid(cx, cz + 1) ? 0.0f : ov);
+                    Vec3 apex{(ax0 + ax1) * 0.5f, ap, (az0 + az1) * 0.5f};
+                    const Vec3 C4[4] = {{ax0, h - 0.06f, az0}, {ax1, h - 0.06f, az0}, {ax1, h - 0.06f, az1}, {ax0, h - 0.06f, az1}};
+                    for (int k = 0; k < 4; k++) {
+                        Vec3 a = C4[k], b = C4[(k + 1) % 4];
+                        Vec3 e1 = b - a, e2 = apex - a;
+                        Vec3 nn{e1.y * e2.z - e1.z * e2.y, e1.z * e2.x - e1.x * e2.z, e1.x * e2.y - e1.y * e2.x};
+                        if (nn.y < 0) { nn = nn * -1.0f; std::swap(a, b); }
+                        nn = nn * (1.0f / std::max(1e-5f, nn.len()));
+                        float c[3];
+                        B.shade((a + b + apex) * (1.0f / 3.0f), nn, c);
+                        auto& vs = B.v[MAT_ROOF];
+                        auto& is = B.i[MAT_ROOF];
+                        uint16_t b0 = (uint16_t)vs.size();
+                        vs.push_back(B.vert(a, a.x / CELL + a.z / CELL, 0, c, 1));
+                        vs.push_back(B.vert(b, b.x / CELL + b.z / CELL, 0, c, 1));
+                        vs.push_back(B.vert(apex, (apex.x + apex.z) / CELL, 0.6f, c, 1));
                         is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2)});
                     }
                 } else if ((li.outdoor || h < H - 0.01f) && !(id == LevelId::L22 && low) && !(id == LevelId::L36 && low && h < 0.8f)) {
@@ -2094,10 +2084,12 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
 
             // ----- thin walls owned by this cell (west + north edges), corner posts, pillars
             // walls on outdoor levels belong to houses and shacks: house height, not the sky
-            const float WH = li.wall_h > 10.0f ? (W.houses() ? W.house_h() : 2.6f) : li.wall_h;
+            const float WH = W.houses() ? W.house_h() : (li.wall_h > 10.0f ? 2.6f : li.wall_h); // (1.5: house walls stop at the eaves on every house level: Level 9 had them twice as tall, poking through the roof)
             const bool low = WH < H - 0.01f;
             // a wall face inside a house gets wallpaper (atlas) instead of the outside siding
             auto inside_face = [&](int fcx, int fcz) { return W.houses() && W.house(fcx, fcz); };
+            // 1.5: a house's outside walls take the house's paint, the same as its gable ends and roof trim
+            auto house_paint = [&](int hcx, int hcz) { if (W.houses() && W.house(hcx, hcz)) B.set_tint(W.tint(hcx, hcz)); };
             const float wtw = W.houses() ? CELL : (id == LevelId::TheEnd ? 4 * CELL : TEX_WALL); // siding: one window per cell; THE END: one sign every 10 m
             auto paper = [&](Vec3 o, Vec3 a, Vec3 n, float h) {
                 B.set_tint(0xe8dcc0);
@@ -2120,12 +2112,13 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 float h;
                 int kind; // 0 paper (city inside), 1 hotel wallpaper (court inside), 2 facade, 3 plain wall
                 if (W.indoors(fcx, fcz)) { h = W.indoor_h(fcx, fcz); kind = W.court() ? 1 : 0; }
-                else if (W.indoors(ocx, ocz)) { h = facade_h(ocx, ocz); kind = 2; }
+                else if (W.indoors(ocx, ocz)) { h = facade_h(ocx, ocz); kind = (W.houses() && W.house(ocx, ocz)) ? 4 : 2; } // (1.5: a house wears siding, not a tower's facade)
                 else { h = WH; kind = 3; }
                 auto part = [&](Vec3 po, Vec3 pa, float y0, float y1) {
                     if (y1 - y0 < 0.01f || pa.len() < 0.01f) return;
                     if (kind == 0) { B.set_tint(0xe8dcc0); B.atlas_grid(FT_SHEET, Vec3{po.x, y0, po.z}, pa, Vec3{0, y1 - y0, 0}, n, D, 1.25f, 0.8f); B.clear_tint(); }
                     else if (kind == 2) { B.vface(MAT_BLOCK, po, pa, n, y0, y1, btw, bth, std::max(1, D), std::max(1, (int)((y1 - y0) / 4.0f)) * D, false); }
+                    else if (kind == 4) { B.vface(MAT_WALL, po, pa, n, y0, y1, CELL, W.house_h(), std::max(1, D), std::max(1, D), false); }
                     else B.vface(MAT_WALL, po, pa, n, y0, y1, TEX_WALL, kind == 1 ? h : y1 - y0, 2 * D, 2 * D, false);
                 };
                 if (!win) { part(o, a, 0, h); return; }
@@ -2191,10 +2184,10 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 bool tall = low && !li.outdoor && W.exit_on_edge(cx, cz, true); // office: the exit's wall section is full height
                 float h = tall ? H : WH;
                 if (inside_face(cx, cz)) paper({x0 + hw, 0, z1}, {0, 0, -CELL}, {1, 0, 0}, h);
-                else B.vface(MAT_WALL, {x0 + hw, 0, z1}, {0, 0, -CELL}, {1, 0, 0}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false);
+                else { house_paint(cx - 1, cz); B.vface(MAT_WALL, {x0 + hw, 0, z1}, {0, 0, -CELL}, {1, 0, 0}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false); if (W.houses()) B.clear_tint(); }
                 if (!low) { wall_decal({x0 + hw, 0, z1}, {0, 0, -CELL}, {1, 0, 0}, h, cx * 3, cz * 3 + 1); wall_decal({x0 - hw, 0, z0}, {0, 0, CELL}, {-1, 0, 0}, h, cx * 3 + 1, cz * 3); }
                 if (inside_face(cx - 1, cz)) paper({x0 - hw, 0, z0}, {0, 0, CELL}, {-1, 0, 0}, h);
-                else B.vface(MAT_WALL, {x0 - hw, 0, z0}, {0, 0, CELL}, {-1, 0, 0}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false);
+                else { house_paint(cx, cz); B.vface(MAT_WALL, {x0 - hw, 0, z0}, {0, 0, CELL}, {-1, 0, 0}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false); if (W.houses()) B.clear_tint(); }
                 if (tall) { // ends of the tall section
                     B.vface(MAT_WALL, {x0 - hw, 0, z1}, {WALL_T, 0, 0}, {0, 0, 1}, WH, H, TEX_WALL, H, 1, 1, false);
                     B.vface(MAT_WALL, {x0 + hw, 0, z0}, {-WALL_T, 0, 0}, {0, 0, -1}, WH, H, TEX_WALL, H, 1, 1, false);
@@ -2204,10 +2197,10 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 bool tall = low && !li.outdoor && W.exit_on_edge(cx, cz, false);
                 float h = tall ? H : WH;
                 if (inside_face(cx, cz)) paper({x0, 0, z0 + hw}, {CELL, 0, 0}, {0, 0, 1}, h);
-                else B.vface(MAT_WALL, {x0, 0, z0 + hw}, {CELL, 0, 0}, {0, 0, 1}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false);
+                else { house_paint(cx, cz - 1); B.vface(MAT_WALL, {x0, 0, z0 + hw}, {CELL, 0, 0}, {0, 0, 1}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false); if (W.houses()) B.clear_tint(); }
                 if (!low) { wall_decal({x0, 0, z0 + hw}, {CELL, 0, 0}, {0, 0, 1}, h, cx * 3 + 2, cz * 3); wall_decal({x1, 0, z0 - hw}, {-CELL, 0, 0}, {0, 0, -1}, h, cx * 3, cz * 3 + 2); }
                 if (inside_face(cx, cz - 1)) paper({x1, 0, z0 - hw}, {-CELL, 0, 0}, {0, 0, -1}, h);
-                else B.vface(MAT_WALL, {x1, 0, z0 - hw}, {-CELL, 0, 0}, {0, 0, -1}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false);
+                else { house_paint(cx, cz); B.vface(MAT_WALL, {x1, 0, z0 - hw}, {-CELL, 0, 0}, {0, 0, -1}, 0, h, wtw, h, 2 * D, (low && !tall ? 1 : 3) * D, false); if (W.houses()) B.clear_tint(); }
                 if (tall) {
                     B.vface(MAT_WALL, {x0, 0, z0 - hw}, {0, 0, WALL_T}, {-1, 0, 0}, WH, H, TEX_WALL, H, 1, 1, false);
                     B.vface(MAT_WALL, {x1, 0, z0 + hw}, {0, 0, -WALL_T}, {1, 0, 0}, WH, H, TEX_WALL, H, 1, 1, false);

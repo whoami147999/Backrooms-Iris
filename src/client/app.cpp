@@ -358,7 +358,7 @@ void App::build_menu() {
             button("JOURNAL", [this] { go(Screen::Journal); }, "YOUR RUNS AND THE NOTES YOU'VE FOUND");
             button("SETTINGS", [this] { go(Screen::Settings); });
             button("CONTROLS", [this] { go(Screen::Controls); });
-            button("QUIT", [this] { in_.quit = true; });
+            button("QUIT", [this] { quit_requested_ = true; }); // (1.5: in_ is wiped every frame, so it can't carry this)
             break;
         case Screen::Single: {
             m.title = "SINGLE PLAYER";
@@ -1388,7 +1388,7 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
                 if (furniture_in_front(v.world, me, true, f, 1.7f)) {
                     uint32_t id = World::door_id(f);
                     bool open = v.world.door_open(id);
-                    if (!open && v.world.door_jammed(id)) {
+                    if (!open && v.world.door_jammed(f)) {
                         use_prompt = me.has(ItemType::Crowbar) ? "PRY THE DOOR OPEN" : "TRY THE DOOR";
                         use_sub = me.has(ItemType::Crowbar) ? "IT'S STUCK. THE CROWBAR SHOULD DO IT" : "IT LOOKS STUCK";
                     } else use_prompt = open ? "CLOSE THE DOOR" : "OPEN THE DOOR";
@@ -1643,7 +1643,26 @@ void App::draw_game(bool overlay_menu) {
         if (v.level_time > 2) feed_.push_back({night_shown_ ? (v.world.id() == LevelId::TSG0 ? "IT'S NIGHT. HIDE." : "NIGHT FALLS") : "THE SUN IS UP", now_});
     }
     ren_.set_searched(v.searched);
-    ren_.draw_world(v.world, cam, (float)now_, fog, v.picked ? *v.picked : none, v.ents, v.others, v.props, fx.phantoms);
+    const std::vector<DrawPlayer>* others = &v.others;
+    std::vector<DrawPlayer> with_puppet;
+    if (!dev_.puppet.empty()) { // dev: a stand-in player to look at (animations, crouching, holding things)
+        with_puppet = v.others;
+        Vec2 f = yaw_forward(cmd_.yaw);
+        DrawPlayer d{3, Vec3{v.me.pos.x + f.x * 2.6f, v.me.pos.y, v.me.pos.z + f.z * 2.6f}, cmd_.yaw + PI * 0.75f, 0, 0, true, "PUPPET"};
+        const std::string& pp = dev_.puppet;
+        bool moving = pp == "walk" || pp == "run" || pp == "crouchwalk";
+        float spd = pp == "run" ? 5.0f : (pp == "crouchwalk" ? 1.3f : 2.4f);
+        d.speed = moving ? spd : 0.0f;
+        d.anim = moving ? (float)now_ * spd * (pp == "run" ? 2.6f : 3.2f) : 0.0f;
+        d.crouch = (pp == "crouch" || pp == "crouchwalk") ? 1.0f : 0.0f;
+        if (pp == "dance") { d.emote = 4; d.emote_t = (float)std::fmod(now_, 8.0); }
+        if (pp == "wave") { d.emote = 1; d.emote_t = (float)std::fmod(now_, 8.0); }
+        if (pp == "gun") d.held = (uint8_t)ItemType::Shotgun;
+        if (pp == "light") d.light_on = true;
+        with_puppet.push_back(d);
+        others = &with_puppet;
+    }
+    ren_.draw_world(v.world, cam, (float)now_, fog, v.picked ? *v.picked : none, v.ents, *others, v.props, fx.phantoms);
     if (!overlay_menu || v.multiplayer) // 1.3: doors creak open and thud shut where they are
         for (const Renderer::DoorEvent& e : ren_.door_events())
             play_at(e.opening ? SFX_DOOR_OPEN : SFX_DOOR_CLOSE, e.pos, 0.75f, cam.eye, cam.yaw, v.world, 0.92f + hash01((uint32_t)(e.pos.x * 10), (int)(e.pos.z * 10), 0, 3) * 0.16f);
@@ -1744,7 +1763,24 @@ void App::run() {
     int shot_frames = 0;
     for (;;) {
         platform_poll(in_);
-        if (in_.quit) break;
+        if (!dev_.keys.empty() && now_ - dev_key_t_ > 0.3) { // dev: scripted input (automated playtests)
+            dev_key_t_ = now_;
+            size_t c = dev_.keys.find(',');
+            std::string k = dev_.keys.substr(0, c);
+            dev_.keys = c == std::string::npos ? "" : dev_.keys.substr(c + 1);
+            std::printf("[iris] dev key: %s\n", k.c_str());
+            if (k == "up") in_.up = true; else if (k == "down") in_.down = true;
+            else if (k == "left") in_.left = true; else if (k == "right") in_.right = true;
+            else if (k == "enter") in_.accept = true; else if (k == "esc") { in_.back = true; in_.pause = true; }
+            else if (k == "e") in_.interact = true; else if (k == "f") in_.light = true;
+            else if (k == "use") in_.use_item = true; else if (k == "jump") dev_jump_ = true;
+            else if (k == "drop") dev_drop_ = true;
+            else if (k == "c") in_.crouch_toggle = true;
+            else if (k.size() > 1 && k[0] == 'w') dev_walk_until_ = now_ + std::atof(k.c_str() + 1);
+            else if (k.size() > 1 && k[0] == 'g') in_.emote = std::atoi(k.c_str() + 1);
+        }
+        if (now_ < dev_walk_until_) in_.move_z = 1.0f;
+        if (in_.quit || quit_requested_) break;
         now_ = platform_time();
         frame_dt_ = std::min(now_ - last, 0.25);
         last = now_;

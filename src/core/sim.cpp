@@ -821,7 +821,11 @@ void GameSim::update_player_stats(int i, float dt) {
         for (int dx = -1; dx <= 1; dx++) {
             ExitDoor door;
             if (!world.exit_door(cx + dx, cz + dz, &door)) continue;
-            if ((door.pos - Vec2{p.pos.x, p.pos.z}).len() < 0.72f) { // walk into the door
+            Vec2 rel = Vec2{p.pos.x, p.pos.z} - door.pos;
+            // 1.5: only from the front. The door sits on the wall line, so standing just behind the wall in
+            // the next room used to count as walking through it (you'd skip a level without seeing a door)
+            bool in_front = door.side < 0 || rel.x * door.normal.x + rel.z * door.normal.z > 0.02f;
+            if (rel.len() < 0.72f && in_front) { // walk into the door
                 if (objective.required && !objective.done && !sandbox) { // locked until the job's done
                     if (level_time - exit_msg_t_[i] > 3.0f) { toast(i, "IT'S LOCKED. " + objective_text(objective)); exit_msg_t_[i] = level_time; }
                     continue;
@@ -1305,7 +1309,7 @@ bool GameSim::use_door(int i, bool quiet) {
     if (!furniture_in_front(world, p, true, d, 1.7f)) return false;
     uint32_t id = World::door_id(d);
     bool open = world.door_open(id);
-    if (!open && world.door_jammed(id) && !pried.count(id)) {
+    if (!open && world.door_jammed(d) && !pried.count(id)) {
         if (p.has(ItemType::Crowbar)) {
             pried.insert(id);
             if (door_flip.count(id)) door_flip.erase(id); else door_flip.insert(id);
@@ -1364,7 +1368,7 @@ void GameSim::entity_doors(Entity& e) {
                 const Furn& d = fs[k];
                 if (d.kind != FurnKind::DoorLeaf || d.width <= 0) continue;
                 uint32_t id = World::door_id(d);
-                if (world.door_open(id) || (world.door_jammed(id) && !pried.count(id))) continue;
+                if (world.door_open(id) || (world.door_jammed(d) && !pried.count(id))) continue;
                 Vec2 mid = d.hinge + d.shut_dir * (d.width * 0.5f);
                 if ((mid - e.pos).len() > 0.95f) continue;
                 if (door_flip.count(id)) door_flip.erase(id); else door_flip.insert(id);

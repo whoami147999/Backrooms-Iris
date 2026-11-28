@@ -9,6 +9,8 @@
 #pragma once
 #include <cstdint>
 #include <unordered_set>
+#include <unordered_map>
+#include <mutex>
 
 #include "config.h"
 #include "math.h"
@@ -224,6 +226,8 @@ public:
     static uint32_t door_id(const Furn& f);
     bool door_default_open(uint32_t id) const;
     bool door_jammed(uint32_t id) const;     // stuck: needs a crowbar
+    // 1.5: ...never near where you arrive (a jammed door could shut you in the room you spawned in)
+    bool door_jammed(const Furn& d) const { return d.hinge.len() > 25.0f && door_jammed(door_id(d)); }
     bool door_open(uint32_t id) const { return door_default_open(id) != (door_flip && door_flip->count(id) > 0); }
     // searchable furniture (drawers, cabinets, lockers, crates, fridges): what's inside
     static bool searchable(FurnKind k);
@@ -234,6 +238,8 @@ public:
     Vec2 note_pos(int cx, int cz) const;
 
     bool exit_door(int cx, int cz, ExitDoor* out = nullptr) const; // an exit door opens into this cell
+    bool exit_clear(const ExitDoor& d) const;  // 1.5: nothing in the doorway, a wall behind it
+    float ceiling_at(float x, float z) const;  // 1.5: the ceiling's height here (sloped roofs and caves aren't flat)
     // 1.4: the mall's upper floor. A walkway rings every block of shops at MALL_G, bridges cross the halls,
     // and a staircase in every block climbs from the hall floor to the middle of a bridge.
     static constexpr float MALL_G = 4.6f;
@@ -263,7 +269,8 @@ public:
     static uint32_t item_id(int cx, int cz) { return ((uint32_t)(uint16_t)cx << 16) | (uint16_t)cz; }
     static void item_cell(uint32_t id, int& cx, int& cz) { cx = (int16_t)(id >> 16); cz = (int16_t)(id & 0xFFFF); }
 
-    Vec3 spawn_point() const { return {CELL * 0.5f, 0.0f, CELL * 0.5f}; }
+    // (1.5: Level 188's is off to the side of the square: the middle has the fountain in it)
+    Vec3 spawn_point() const { return id_ == LevelId::L188 ? Vec3{CELL * 0.5f, 0.0f, CELL * 3.5f} : Vec3{CELL * 0.5f, 0.0f, CELL * 0.5f}; }
 
     // Navigation / line of sight
     bool open(int cx, int cz) const { return !solid(cx, cz); }
@@ -284,6 +291,15 @@ private:
     bool edge_wall_l37(int line, int along, bool vertical) const;
     bool office_wall(int line, int along, bool vertical) const;
     bool exit_for_region(int rx, int rz, ExitDoor& out) const;
+    bool exit_for_region_uncached(int rx, int rz, ExitDoor& out) const;
+    struct ExitCache { // (copies of a World start with an empty cache)
+        std::mutex m;
+        std::unordered_map<uint64_t, std::pair<bool, ExitDoor>> map;
+        ExitCache() {}
+        ExitCache(const ExitCache&) {}
+        ExitCache& operator=(const ExitCache&) { std::lock_guard<std::mutex> l(m); map.clear(); return *this; }
+    };
+    mutable ExitCache exit_cache_;
     float hill_h(float x, float z) const;     // Level 94: the hills' height field
     float moon_h(float x, float z) const;     // Level 24: craters
     float pool_depth(float x, float z) const; // Level 37: 0 on the deck .. ~2 m in the deep end
@@ -303,5 +319,7 @@ private:
     bool door_room_block(int bx, int bz, bool& north) const;
     bool door_room_wall(int line, int along, bool vertical) const;
 };
+
+float vnoise_world(uint32_t seed, float x, float z, uint32_t salt); // smooth value noise in world units
 
 } // namespace iris

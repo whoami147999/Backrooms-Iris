@@ -98,6 +98,20 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings
         if (!multi_floor_move(world, before, pos, p.pos.y, PLAYER_RADIUS, floor_h)) pos = before;
     }
+    // 1.5: low ceilings (the attic's sloping roof, cave roofs): you duck under them instead of putting your
+    // head through. Somewhere too low even crouched, you can't go.
+    if (!world.info().outdoor && !p.noclip) {
+        auto room = [&](Vec2 q) {
+            float c = world.ceiling_at(q.x, q.z);
+            const float R = PLAYER_RADIUS * 0.8f;
+            c = std::min(c, std::min(world.ceiling_at(q.x + R, q.z), world.ceiling_at(q.x - R, q.z)));
+            return std::min(c, std::min(world.ceiling_at(q.x, q.z + R), world.ceiling_at(q.x, q.z - R)));
+        };
+        if (room(pos) < EYE_CROUCH + 0.3f) pos = before;
+        float c = room(pos);
+        float need = clampf((EYE_STAND + 0.2f - c) / (EYE_STAND - EYE_CROUCH), 0.0f, 1.0f); // eye 20 cm under the ceiling
+        if (p.crouch < need) p.crouch = need;
+    }
     p.pos.x = pos.x;
     p.pos.z = pos.z;
     if (world.multi_floor()) {
@@ -131,9 +145,16 @@ bool multi_floor_move(const World& w, Vec2 from, Vec2& to, float y, float r, flo
     auto ok = [&](Vec2 q, float& hh) {
         if (!w.surface(q.x, q.z, y, hh)) return false;
         const float R = r * 0.9f, DX[4] = {R, -R, 0, 0}, DZ[4] = {0, 0, R, -R};
+        const float cs = w.mall_stair(q.x, q.z);
         for (int k = 0; k < 4; k++) {
             float t;
             if (!w.surface(q.x + DX[k], q.z + DZ[k], y, t)) return false;
+            // 1.5: the stairs' sides are handrails all the way up: you get on at the foot and off at the top.
+            // (Before, you could step on from the side at the bottom, climb hugging the edge and end up stuck.)
+            float ss = w.mall_stair(q.x + DX[k], q.z + DZ[k]);
+            bool on_c = cs >= 0, on_s = ss >= 0;
+            if (on_s && !on_c && ss > 0.25f && !(ss > World::MALL_G - 0.6f && w.mall_upper(q.x, q.z))) return false; // into the side (not off the top)
+            if (on_c && !on_s && cs > 0.25f && !(cs > World::MALL_G - 0.6f && w.mall_upper(q.x + DX[k], q.z + DZ[k]))) return false; // out through the side
         }
         return true;
     };

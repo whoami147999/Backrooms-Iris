@@ -81,6 +81,8 @@ int main(int argc, char** argv) {
         else if (a == "--at-camp") dev.at_camp = true;
         else if (a == "--at-exit") dev.at_exit = (float)std::atof(next());
         else if (a == "--nohud") dev.hud = false;
+        else if (a == "--keys") dev.keys = next();
+        else if (a == "--puppet") dev.puppet = next();
         else { std::fprintf(stderr, "unknown option %s (try --help)\n", a.c_str()); return 2; }
     }
     App app;

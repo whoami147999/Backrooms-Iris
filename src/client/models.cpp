@@ -196,36 +196,55 @@ void ModelBuilder::torus(Vec3 c, Vec3 axis, float R, float r, Rgb col) {
 // ------------------------------------------------------------------ humanoid
 static Vec3 swing_down(float len, float angle) { return {0, -len * std::cos(angle), len * std::sin(angle)}; } // a limb hanging, swung forward by angle
 
+// 1.5: two-bone IK. From the root, with bone lengths a then b, reach toward target; the middle joint bends
+// toward `pole`. Returns the middle joint and moves `target` in if it's out of reach.
+static Vec3 two_bone(Vec3 root, Vec3& target, float a, float b, Vec3 pole) {
+    Vec3 d = target - root;
+    float dl = d.len();
+    float maxl = (a + b) * 0.999f, minl = std::fabs(a - b) + 1e-3f;
+    if (dl < 1e-5f) { d = {0, -1, 0}; dl = 1e-5f; }
+    Vec3 dir = d * (1.0f / dl);
+    if (dl > maxl) { dl = maxl; target = root + dir * dl; }
+    if (dl < minl) { dl = minl; target = root + dir * dl; }
+    float ca = clampf((a * a + dl * dl - b * b) / (2 * a * dl), -1.0f, 1.0f), sa = std::sqrt(std::max(0.0f, 1 - ca * ca));
+    Vec3 pp = pole - dir * pole.dot(dir);
+    float pl = pp.len();
+    pp = pl > 1e-5f ? pp * (1.0f / pl) : Vec3{0, 0, 1};
+    return root + dir * (a * ca) + pp * (a * sa);
+}
+
 void Humanoid::build(ModelBuilder& m) {
     const float thigh = leg * 0.5f, shin = leg * 0.5f;
     const float B = bulk;
-    float bend_all = crouch * 0.9f;
     // the hips rise over each planted foot and dip between steps; running leans in and lifts the knees
-    float pelvis_y = leg * (1.0f - crouch * 0.32f) + 0.05f + (std::fabs(std::cos(phase)) - 0.64f) * 0.045f * stride * bob;
+    float pelvis_y = leg * (1.0f - crouch * 0.38f) + 0.03f + (std::fabs(std::cos(phase)) - 0.64f) * 0.045f * stride * bob;
     hip_c = {0, pelvis_y, 0};
     const float run = std::max(0.0f, stride - 0.75f) * 4.0f; // 0 walking .. 1 flat out
     twist = std::sin(phase) * 0.13f * stride;                 // shoulders turn against the stride
-    // ----- legs: thigh with a little muscle, knee, calf, an ankle that rolls heel to toe
+    // ----- legs (IK): the foot follows a step path planted on the ground, the knee bends forward to reach it
     for (int s = 0; s < 2; s++) {
         float side = s == 0 ? -1.0f : 1.0f;
         float ph = phase + (s == 0 ? 0.0f : PI);
-        float th = std::sin(ph) * (0.55f + run * 0.2f) * stride + bend_all * 0.6f;
-        float knee_bend = std::max(0.0f, -std::cos(ph)) * (0.9f + run * 0.6f) * stride + bend_all + 0.05f;
         Vec3 hip{side * hip_w, pelvis_y, 0};
-        Vec3 kn = hip + swing_down(thigh, th);
-        Vec3 an = kn + swing_down(shin, th - knee_bend);
+        // stance (cos < 0): on the ground, sliding back under the body as fast as the body moves forward;
+        // swing (cos > 0): lifted and carried forward
+        float A = stride_len * std::min(1.0f, stride * 4.0f); // (a full step as soon as you're moving: the phase itself slows with speed)
+        float lift = std::max(0.0f, std::cos(ph)) * (0.1f + run * 0.12f) * std::min(1.0f, stride * 1.5f);
+        float ankle_y = 0.075f + lift;
+        Vec3 an{side * (hip_w + crouch * 0.05f), ankle_y, std::sin(ph) * A + crouch * 0.06f};
+        Vec3 kn = two_bone(hip, an, thigh, shin, {side * 0.15f, 0.0f, 1.0f});
         knee[s] = kn; ankle[s] = an;
         m.capsule(hip, kn, limb_r * 1.22f * B, limb_r * 0.88f * B, legs, false);
         m.ellipsoid(hip + (kn - hip) * 0.38f + Vec3{side * 0.006f, 0, 0.012f}, {limb_r * 1.2f * B, thigh * 0.32f, limb_r * 1.15f * B}, legs, 0.7f);   // thigh
         m.ellipsoid(kn, {limb_r * 0.92f * B, limb_r * 0.95f * B, limb_r * 0.95f * B}, legs, 0.6f);                                             // knee
         m.capsule(kn, an, limb_r * 0.86f * B, limb_r * 0.55f * B, legs, false);
         m.ellipsoid(kn + (an - kn) * 0.3f + Vec3{0, 0, -0.02f}, {limb_r * 0.9f * B, shin * 0.26f, limb_r * 0.95f * B}, legs, 0.6f);       // calf
-        // the foot: flat on the ground under the body, toes lifting as it swings through
-        float toe_up = std::max(0.0f, std::sin(ph + 0.6f)) * 0.35f * stride;
+        // the foot: flat while it's on the ground, toes up as it swings through
+        float toe_up = std::max(0.0f, std::cos(ph)) * 0.3f * std::min(1.0f, stride * 1.5f);
         m.push_pose(an, -toe_up);
         Vec3 heel = an + Vec3{0, -0.035f, -0.035f}, toe = an + Vec3{0, -0.04f, 0.15f};
         m.capsule(heel, toe, limb_r * 0.82f, limb_r * 0.62f, feet);
-        m.box(an + Vec3{0, -0.072f, 0.055f}, {limb_r * 0.85f, 0.012f, 0.11f}, {feet.r * 0.7f, feet.g * 0.7f, feet.b * 0.7f}); // sole
+        m.box(an + Vec3{0, -0.064f, 0.055f}, {limb_r * 0.85f, 0.011f, 0.11f}, {feet.r * 0.7f, feet.g * 0.7f, feet.b * 0.7f}); // sole (its bottom at the floor)
         m.pop_pose();
         foot[s] = toe;
     }
@@ -266,6 +285,10 @@ void Humanoid::build(ModelBuilder& m) {
         float eb = 0.25f + std::max(0.0f, std::sin(ph)) * 0.6f * stride + arm_forward * 0.2f + run * 0.7f;
         if (arm_eb[s] < 1e8f) eb = arm_eb[s];
         Vec3 wr = el + swing_down(forearm, a + eb);
+        if (hand_ik[s]) { // 1.5: reach for a point (both hands on a rifle): the elbow drops down and out
+            wr = neck_base + hand_rel[s];
+            el = two_bone(sh, wr, upper_arm, forearm, {side * 0.6f, -1.0f, -0.25f});
+        }
         elbow[s] = el; wrist[s] = wr;
         m.ellipsoid(sh + Vec3{side * 0.012f, -0.01f, 0}, {arm_r * 1.75f * B, arm_r * 1.6f * B, arm_r * 1.65f * B}, top, 0.6f);   // deltoid
         m.capsule(sh, el, arm_r * 1.25f * B, arm_r * 0.95f * B, top, false);
