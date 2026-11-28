@@ -1019,7 +1019,8 @@ uint32_t World::tint(int cx, int cz) const {
             if (house_lot(cx, cz, lx, lz, bx, bz)) {
                 static const uint32_t PAINT[] = {0xc9c2b0, 0x9fb3b8, 0xb8a98c, 0xa3aa8c, 0xc4b4a8, 0x8f9aa6, 0xd2cbb8};
                 static const uint32_t TOON[] = {0xf2d38a, 0xe8a07a, 0x9fd0c8, 0xf0c0d0, 0xc8d890, 0xf4e8c0, 0xb0c8f0}; // Motion: candy colours
-                return (id_ == LevelId::L94 ? TOON : PAINT)[hash3(seed_, bx, bz, S_TINT) % 7u];
+                const uint32_t* pal = id_ == LevelId::L94 ? TOON : PAINT;
+                return pal[hash3(seed_, bx, bz, S_TINT) % 7u];
             }
             if (id_ == LevelId::L70) {
                 static const uint32_t TOWER[] = {0xd8d4cc, 0x9aa4b0, 0xc0b0a0, 0x8e98a2, 0xe0dcd4};
