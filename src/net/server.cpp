@@ -304,6 +304,7 @@ bool Server::send_snapshot_sized(Client& c, int max_ents, int max_props, int max
         w.f32(pr[k]->pos.x);
         w.f32(pr[k]->pos.z);
         w.f32(pr[k]->life);
+        w.u16((uint16_t)(int16_t)clampf(pr[k]->y * 100.0f, -30000.0f, 30000.0f)); // 1.5: height (a tossed item in flight)
     }
     // picked-up level items: always the newest few (so nobody sees an item that's gone),
     // plus a rolling window over the rest so late joiners learn all of them

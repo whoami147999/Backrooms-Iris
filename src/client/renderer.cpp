@@ -358,6 +358,55 @@ static void add_part(std::vector<Vertex>& out, const Part& p, Vec2 pos, float ya
     }
 }
 
+// 1.5: every item as a small 3D object (not a flat picture): sized like the real thing, lying where it was
+// left. Up close only; further away (and sooner on the Vita) they're the old billboards.
+static void item_model(ModelBuilder& m, ItemType t) {
+    const Rgb cap{0.9f, 0.9f, 0.88f}, dark{0.12f, 0.12f, 0.13f}, steel{0.5f, 0.52f, 0.56f};
+    const Rgb red{0.75f, 0.1f, 0.08f}, white{0.92f, 0.92f, 0.9f}, card{0.68f, 0.52f, 0.32f}, brass{0.75f, 0.6f, 0.3f};
+    auto bottle = [&](Rgb liquid, float h) {
+        m.tube({0, 0.0f, 0}, {0, h, 0}, 0.035f, liquid);
+        m.capsule({0, h, 0}, {0, h + 0.035f, 0}, 0.035f, 0.016f, liquid, false);
+        m.tube({0, h + 0.035f, 0}, {0, h + 0.06f, 0}, 0.017f, cap);
+    };
+    switch (t) {
+        case ItemType::AlmondWater: bottle({0.82f, 0.9f, 0.96f}, 0.16f); m.tube({0, 0.05f, 0}, {0, 0.1f, 0}, 0.037f, {0.2f, 0.45f, 0.75f}); break; // with a label
+        case ItemType::SuperAlmond: bottle({0.95f, 0.9f, 0.6f}, 0.16f); m.tube({0, 0.05f, 0}, {0, 0.1f, 0}, 0.037f, {0.85f, 0.65f, 0.1f}); break;
+        case ItemType::CashewWater: bottle({0.86f, 0.78f, 0.6f}, 0.15f); break;
+        case ItemType::LiquidPain: bottle({0.7f, 0.08f, 0.08f}, 0.13f); break;
+        case ItemType::LiquidSilence: bottle({0.2f, 0.2f, 0.25f}, 0.13f); break;
+        case ItemType::MemoryJuice: bottle({0.55f, 0.2f, 0.7f}, 0.12f); break;
+        case ItemType::LuckyMilk: m.box({0, 0.08f, 0}, {0.035f, 0.08f, 0.035f}, white); m.box({0, 0.17f, 0}, {0.03f, 0.01f, 0.03f}, {0.3f, 0.7f, 0.3f}); break; // a carton
+        case ItemType::EnergyDrink: m.tube({0, 0, 0}, {0, 0.12f, 0}, 0.032f, {0.15f, 0.75f, 0.3f}); m.tube({0, 0.12f, 0}, {0, 0.125f, 0}, 0.028f, steel); break; // a can
+        case ItemType::RoyalRation: m.box({0, 0.035f, 0}, {0.09f, 0.035f, 0.06f}, {0.45f, 0.4f, 0.25f}); m.box({0, 0.071f, 0}, {0.05f, 0.002f, 0.03f}, white); break; // a ration pack
+        case ItemType::MothJelly: m.tube({0, 0, 0}, {0, 0.08f, 0}, 0.04f, {0.85f, 0.7f, 0.3f}); m.tube({0, 0.08f, 0}, {0, 0.095f, 0}, 0.042f, {0.7f, 0.65f, 0.6f}); break; // a jar
+        case ItemType::MedKit: m.box({0, 0.06f, 0}, {0.11f, 0.06f, 0.07f}, white);
+                               m.box({0, 0.06f, 0.071f}, {0.035f, 0.011f, 0.002f}, red); m.box({0, 0.06f, 0.071f}, {0.011f, 0.035f, 0.002f}, red);
+                               m.tube({-0.04f, 0.125f, 0}, {0.04f, 0.125f, 0}, 0.008f, dark); break; // and its handle
+        case ItemType::Painkillers: m.tube({0, 0, 0}, {0, 0.08f, 0}, 0.025f, {0.9f, 0.55f, 0.2f}); m.tube({0, 0.08f, 0}, {0, 0.1f, 0}, 0.027f, white); break; // a pill bottle
+        case ItemType::Firesalt: m.ellipsoid({0, 0.05f, 0}, {0.07f, 0.05f, 0.06f}, {0.85f, 0.42f, 0.15f}); m.tube({0, 0.09f, 0}, {0, 0.12f, 0}, 0.02f, card); break; // a tied pouch
+        case ItemType::Flashlight: m.tube({-0.09f, 0.03f, 0}, {0.06f, 0.03f, 0}, 0.022f, dark); m.tube({0.06f, 0.03f, 0}, {0.1f, 0.03f, 0}, 0.032f, dark);
+                                   m.tube({0.1f, 0.03f, 0}, {0.102f, 0.03f, 0}, 0.03f, {0.9f, 0.9f, 0.7f}); break;
+        case ItemType::Crowbar: m.tube({-0.3f, 0.015f, 0}, {0.28f, 0.015f, 0}, 0.012f, red); m.tube({0.28f, 0.015f, 0}, {0.33f, 0.015f, 0.05f}, 0.011f, red);
+                                m.tube({-0.3f, 0.015f, 0}, {-0.34f, 0.015f, -0.03f}, 0.011f, steel); break;
+        case ItemType::FlashBulb: m.ellipsoid({0, 0.05f, 0}, {0.035f, 0.05f, 0.035f}, {0.95f, 0.95f, 0.9f}); m.tube({0, 0, 0}, {0, 0.02f, 0}, 0.02f, steel); break;
+        case ItemType::GlowStick: m.tube({-0.08f, 0.012f, 0}, {0.08f, 0.012f, 0}, 0.012f, {0.3f, 1.0f, 0.4f}); break;
+        case ItemType::MusicBox: m.box({0, 0.04f, 0}, {0.06f, 0.04f, 0.045f}, {0.45f, 0.28f, 0.16f}); m.tube({0.06f, 0.05f, 0}, {0.09f, 0.05f, 0}, 0.005f, brass);
+                                 m.tube({0.09f, 0.05f, -0.02f}, {0.09f, 0.05f, 0.02f}, 0.005f, brass); break; // and its key
+        case ItemType::RabbitFoot: m.capsule({-0.04f, 0.02f, 0}, {0.04f, 0.025f, 0}, 0.022f, 0.018f, {0.85f, 0.82f, 0.76f}); m.tube({-0.06f, 0.02f, 0}, {-0.04f, 0.02f, 0}, 0.008f, brass); break;
+        case ItemType::Compass: m.tube({0, 0, 0}, {0, 0.02f, 0}, 0.04f, brass); m.tube({0, 0.02f, 0}, {0, 0.022f, 0}, 0.034f, white); m.box({0, 0.024f, 0}, {0.004f, 0.001f, 0.028f}, red); break;
+        case ItemType::Radio: m.box({0, 0.08f, 0}, {0.04f, 0.08f, 0.025f}, dark); m.tube({0.02f, 0.16f, 0}, {0.02f, 0.27f, 0}, 0.006f, dark); m.box({0, 0.12f, 0.026f}, {0.025f, 0.015f, 0.001f}, {0.3f, 0.6f, 0.3f}); break;
+        case ItemType::Batteries: m.tube({-0.015f, 0, 0}, {-0.015f, 0.05f, 0}, 0.013f, {0.85f, 0.65f, 0.15f}); m.tube({0.015f, 0, 0}, {0.015f, 0.05f, 0}, 0.013f, {0.85f, 0.65f, 0.15f}); break;
+        case ItemType::NightVision: m.box({0, 0.04f, 0}, {0.07f, 0.035f, 0.04f}, dark); m.tube({-0.035f, 0.04f, 0.04f}, {-0.035f, 0.04f, 0.09f}, 0.02f, dark); m.tube({0.035f, 0.04f, 0.04f}, {0.035f, 0.04f, 0.09f}, 0.02f, dark); break;
+        case ItemType::Chalk: m.box({0, 0.02f, 0}, {0.05f, 0.02f, 0.03f}, white); break;
+        case ItemType::Shells: m.box({0, 0.025f, 0}, {0.05f, 0.025f, 0.035f}, {0.7f, 0.15f, 0.1f}); m.tube({0.06f, 0.012f, 0}, {0.06f, 0.012f, 0.06f}, 0.01f, red); break;
+        case ItemType::Pistol: m.box({0, 0.02f, 0}, {0.1f, 0.02f, 0.017f}, dark); m.box({-0.06f, 0.02f, 0.05f}, {0.02f, 0.017f, 0.04f}, dark); break;
+        case ItemType::Shotgun: case ItemType::Rifle:
+            m.tube({-0.45f, 0.025f, 0}, {0.35f, 0.025f, 0}, 0.016f, dark); m.box({-0.5f, 0.03f, 0}, {0.12f, 0.03f, 0.02f}, t == ItemType::Shotgun ? Rgb{0.38f, 0.22f, 0.1f} : dark);
+            m.box({0.0f, 0.03f, 0}, {0.1f, 0.03f, 0.022f}, dark); break;
+        default: m.box({0, 0.04f, 0}, {0.05f, 0.04f, 0.05f}, card); break;
+    }
+}
+
 // 1.5: a long gun held properly: the stock in the right shoulder, the right hand on the grip, the left hand
 // under the handguard (both reached with IK), pointing along the aim line. `up` 0 = low ready (muzzle down),
 // 1 = aimed. Call aim_gun before h.build (it sets the hand targets), then draw_gun after.
@@ -1353,8 +1402,18 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
 
     // items: little bobbing billboards with a faint glow so you can spot them nearby
     // 1.2: items sit on what they were left on (no bobbing), with only a faint glint up close
+    const float model_d = s_.entity_detail < 0.8f ? 6.0f : 14.0f;
     auto item_billboard = [&](ItemType t, Vec2 p, uint32_t id, float y) {
         float l = clampf(w.light_level({p.x, y + 0.4f, p.z}) * 0.8f + 0.3f, 0.25f, 1.2f);
+        float dd = (Vec2{cam.eye.x, cam.eye.z} - p).len();
+        if (dd < model_d) { // 1.5: a real object
+            ModelBuilder m(dyn_, s_.entity_detail < 0.8f ? 5 : 8);
+            m.place(p, hash01(id, 3, 7, 11) * 2 * PI, y);
+            m.set_light(l, {0.35f, 0.85f, 0.45f});
+            item_model(m, t);
+            flush_dyn(spr_[SPR_GRIT]);
+            return;
+        }
         billboard({p.x, y + 0.15f, p.z}, 0.3f, 0.3f, rgba(l, l, l));
         flush_dyn(spr_[item_sprite(t)]);
         float d = (Vec2{cam.eye.x, cam.eye.z} - p).len();
@@ -1413,7 +1472,7 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
     for (const DrawProp& p : props) {
         float d = (Vec2{cam.eye.x, cam.eye.z} - p.pos).len();
         if (d > s_.view_dist) continue;
-        if (p.kind == PropKind::Item) { item_billboard(p.item, p.pos, p.id, w.floor_y(p.pos.x, p.pos.z)); continue; }
+        if (p.kind == PropKind::Item) { item_billboard(p.item, p.pos, p.id, std::max(p.y, w.floor_y(p.pos.x, p.pos.z))); continue; }
         if (p.kind == PropKind::Key) { // a keycard, blue with a white stripe, glinting
             float light = clampf(w.light_level({p.pos.x, 0.5f, p.pos.z}) + 0.25f, 0.2f, 1.3f);
             float yaw = (uint8_t)p.item / 255.0f * 2 * PI;

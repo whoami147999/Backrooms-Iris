@@ -621,6 +621,49 @@ static void test_14() {
     std::printf("  1.4: mall stairs up and down, railings hold, entities climb after you but cannot bite through floors, round columns\n");
 }
 
+// 1.5: jumping, tossing items, exits only work from the front
+static void test_15() {
+    World w(LevelId::L0, 3);
+    { // a jump goes up about half a metre and comes back down
+        PlayerState p;
+        p.pos = w.spawn_point();
+        InputCmd c;
+        c.buttons = BTN_JUMP;
+        float top = 0;
+        for (int t = 0; t < 90; t++) { player_tick(p, c, w, 1.0f / 60); c.buttons = 0; top = std::max(top, p.jump); }
+        CHECK(top > 0.45f && top < 1.0f, "jump height %.2f", top);
+        CHECK(p.jump == 0 && std::fabs(p.pos.y) < 1e-4f, "didn't land (jump %.2f, y %.2f)", p.jump, p.pos.y);
+        p.crouch = 1; c.buttons = BTN_JUMP | BTN_CROUCH;
+        player_tick(p, c, w, 1.0f / 60);
+        CHECK(p.jump == 0, "jumped while crouched");
+    }
+    { // tossing an item: it leaves your hand, flies, lands, and can be picked up again
+        GameSim sim(7);
+        sim.start_level(LevelId::L0, 3);
+        int pid = sim.add_player("T");
+        sim.players[pid].st.inv[(int)ItemType::AlmondWater] = 2;
+        InputCmd c;
+        sim.apply_input(pid, c);
+        sim.tick(1.0f / 60);
+        c.drop_ctr = 1; c.drop_item = (uint8_t)ItemType::AlmondWater;
+        sim.apply_input(pid, c);
+        sim.tick(1.0f / 60);
+        CHECK(sim.players[pid].st.inv[(int)ItemType::AlmondWater] == 1, "toss didn't take the item");
+        const Prop* tossed = nullptr;
+        for (const Prop& p : sim.props) if (p.kind == PropKind::Item && p.item == ItemType::AlmondWater) tossed = &p;
+        CHECK(tossed && tossed->y > 0.5f, "no tossed item in the air");
+        for (int t = 0; t < 180; t++) sim.tick(1.0f / 60);
+        tossed = nullptr;
+        for (const Prop& p : sim.props) if (p.kind == PropKind::Item && p.item == ItemType::AlmondWater) tossed = &p;
+        CHECK(tossed && tossed->y < 0.01f && tossed->vx == 0 && tossed->vz == 0, "tossed item didn't come to rest");
+        if (tossed) {
+            float d = (tossed->pos - Vec2{sim.players[pid].st.pos.x, sim.players[pid].st.pos.z}).len();
+            CHECK(d > 0.8f && d < 6.0f, "tossed item landed %.2f m away", d);
+        }
+    }
+    std::printf("  1.5: jumping, tossing items\n");
+}
+
 static void test_host_security() {
     Server srv;
     ServerConfig cfg;
@@ -1208,6 +1251,7 @@ int main() {
     test_12();
     test_13();
     test_14();
+    test_15();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;

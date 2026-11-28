@@ -8,7 +8,7 @@
 
 namespace iris {
 
-enum InputButtons : uint8_t { BTN_SPRINT = 1, BTN_CROUCH = 2, BTN_FIRE = 4 /* held: automatic weapons */ };
+enum InputButtons : uint8_t { BTN_SPRINT = 1, BTN_CROUCH = 2, BTN_FIRE = 4 /* held: automatic weapons */, BTN_JUMP = 8 /* 1.5 */ };
 
 // One tick of player intent. This is exactly what goes over the network.
 struct InputCmd {
@@ -28,6 +28,8 @@ struct InputCmd {
     uint8_t held = 0;       // 1.3: the item in your hand (what the others see you holding)
     uint8_t emote_ctr = 0;  // 1.3: wave / point / sit / dance
     uint8_t emote = 0;
+    uint8_t drop_ctr = 0;   // 1.5: toss the item in your hand
+    uint8_t drop_item = 0;
 };
 
 // Rewards for objectives: they last the whole run (and stack up to PERK_MAX).
@@ -46,6 +48,7 @@ struct PlayerState {
     Vec2 vel;
     float yaw = 0, pitch = 0;
     float crouch = 0;  // 0 standing .. 1 crouched
+    float jump = 0, vy = 0; // 1.5: height off the ground in a jump, and upward speed
     float stamina = 1; // 0..1
     bool exhausted = false;
     float bob = 0;     // head-bob phase (radians), advances with distance walked

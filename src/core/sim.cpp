@@ -328,6 +328,23 @@ Entity& GameSim::spawn_entity(EntityType t, Vec2 pos, float yaw) {
     return ents.back();
 }
 
+// 1.5: toss the item in your hand a few metres ahead (anyone can pick it up again)
+void GameSim::toss_item(int i, ItemType t) {
+    PlayerState& p = players[i].st;
+    if (t == ItemType::None || (int)t >= ITEM_COUNT || p.inv[(int)t] == 0) return;
+    if (props.size() >= 60) return;
+    p.inv[(int)t]--;
+    p.use_t = 0; // (the arm swings through)
+    Vec2 f = yaw_forward(p.yaw);
+    spawn_item(t, Vec2{p.pos.x, p.pos.z} + f * 0.35f);
+    Prop& pr = props.back();
+    float up = clampf(-p.pitch, -0.5f, 0.9f);
+    pr.y = p.pos.y + p.eye_height() - 0.35f;
+    pr.vx = f.x * 4.2f * std::cos(up); pr.vz = f.z * 4.2f * std::cos(up); pr.vy = 1.6f + 4.2f * std::sin(up);
+    collide_circle(world, pr.pos, 0.09f);
+    toast(i, std::string("THREW ") + item_info(t).name);
+}
+
 void GameSim::spawn_item(ItemType t, Vec2 pos) {
     if (t == ItemType::None || t == ItemType::COUNT) return;
     Prop p;
@@ -667,6 +684,7 @@ void GameSim::apply_input(int i, const InputCmd& cmd) {
     sp.st.held = cmd.held < ITEM_COUNT && sp.st.inv[cmd.held] ? cmd.held : 0;
     sp.st.emote_t += 1.0f / TICK_RATE;
     sp.st.use_t += 1.0f / TICK_RATE;
+    if (cmd.drop_ctr != sp.last_cmd.drop_ctr && sp.st.alive) toss_item(i, (ItemType)cmd.drop_item); // 1.5
     if (cmd.emote_ctr != sp.last_cmd.emote_ctr && sp.st.alive) { sp.st.emote = std::min<uint8_t>(cmd.emote, 4); sp.st.emote_t = 0; }
     if (sp.st.emote && (sp.st.speed > 0.6f || sp.st.emote_t > 8.0f)) sp.st.emote = 0; // moving (or a while) ends it
     if (sp.st.alive) {
@@ -1669,6 +1687,22 @@ void GameSim::tick(float dt) {
         if (players[i].active) update_player_stats(i, dt);
     if (!freeze_ents)
         for (Entity& e : ents) update_entity(e, dt);
+    // 1.5: tossed items fly, bounce and come to rest
+    for (Prop& p : props) {
+        if (p.kind != PropKind::Item || (p.y <= world.floor_y(p.pos.x, p.pos.z) + 0.001f && p.vx == 0 && p.vz == 0 && p.vy == 0)) continue;
+        float gy = world.floor_y(p.pos.x, p.pos.z);
+        p.vy -= 13.0f * dt;
+        Vec2 before = p.pos;
+        p.pos += Vec2{p.vx, p.vz} * dt;
+        collide_circle(world, p.pos, 0.09f);
+        if ((p.pos - (before + Vec2{p.vx, p.vz} * dt)).len() > 0.001f) { p.vx *= -0.35f; p.vz *= -0.35f; } // off a wall
+        p.y += p.vy * dt;
+        if (p.y <= gy) {
+            p.y = gy;
+            if (p.vy < -1.6f) { p.vy = -p.vy * 0.3f; p.vx *= 0.6f; p.vz *= 0.6f; } // a bounce
+            else { p.vy = 0; p.vx *= 0.5f; p.vz *= 0.5f; if (std::fabs(p.vx) + std::fabs(p.vz) < 0.15f) p.vx = p.vz = 0; }
+        }
+    }
     // flares burn out
     for (Prop& p : props)
         if (p.kind == PropKind::Flare || p.kind == PropKind::Glow || p.kind == PropKind::Lure) p.life -= dt;

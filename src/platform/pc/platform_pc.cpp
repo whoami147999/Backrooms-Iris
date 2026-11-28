@@ -146,6 +146,7 @@ void platform_poll(InputState& in) {
                     case SDLK_h: in.emote = 2; break;
                     case SDLK_j: in.emote = 3; break;
                     case SDLK_k: in.emote = 4; break;
+                    case SDLK_x: in.drop = true; break;
                     default:
                         if (k >= SDLK_1 && k <= SDLK_9) in.slot_num = (int)(k - SDLK_1);
                         break;
@@ -158,6 +159,7 @@ void platform_poll(InputState& in) {
 
     const Uint8* k = SDL_GetKeyboardState(nullptr);
     if (g_captured) {
+        in.jump = in.jump || k[SDL_SCANCODE_SPACE]; // 1.5
         in.move_x = (float)((k[SDL_SCANCODE_D] || k[SDL_SCANCODE_RIGHT]) - (k[SDL_SCANCODE_A] || k[SDL_SCANCODE_LEFT]));
         in.move_z = (float)((k[SDL_SCANCODE_W] || k[SDL_SCANCODE_UP]) - (k[SDL_SCANCODE_S] || k[SDL_SCANCODE_DOWN]));
         in.sprint = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];

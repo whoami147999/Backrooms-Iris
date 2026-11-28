@@ -63,6 +63,7 @@ struct Prop {
     ItemType item = ItemType::None;
     Vec2 pos;
     float life = 0;        // flares: seconds left
+    float y = 0, vx = 0, vy = 0, vz = 0; // 1.5: a tossed item in flight
 };
 
 // One objective per level. Finishing it gives everyone a perk for the rest of the run.
@@ -165,6 +166,7 @@ private:
     void spawn_outposts();
     bool use_door(int i, bool quiet);    // open / close the door in front of player i
     bool search_furniture(int i);        // go through the drawer / cabinet / locker in front of player i
+    void toss_item(int i, ItemType t);   // 1.5: throw the item in your hand
     void entity_doors(Entity& e);        // things push doors open when they walk into them
     bool keep_out(Entity& e);           // hostile things stay away from the spawn and the outposts
     void meg_talk(int i, Entity& e);

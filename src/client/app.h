@@ -126,6 +126,7 @@ private:
     Menu menu_;
     bool paused_ = false;
     bool quit_requested_ = false; // 1.5: the QUIT button
+    bool third_person_ = false;   // 1.5: the camera's behind you (emotes)
     double dev_key_t_ = 0, dev_walk_until_ = -1; // 1.5 dev: scripted input
     bool dev_jump_ = false, dev_drop_ = false;
     bool editing_ = false;       // a text field is being edited

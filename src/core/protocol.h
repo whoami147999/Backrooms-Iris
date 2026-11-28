@@ -123,6 +123,8 @@ inline void write_cmd(Writer& w, uint32_t seq, const InputCmd& c) {
     w.u8(c.held);
     w.u8(c.emote_ctr);
     w.u8(c.emote);
+    w.u8(c.drop_ctr);
+    w.u8(c.drop_item);
 }
 
 inline InputCmd read_cmd(Reader& r, uint32_t& seq) {
@@ -143,6 +145,9 @@ inline InputCmd read_cmd(Reader& r, uint32_t& seq) {
     if (c.held >= ITEM_COUNT) c.held = 0;
     c.emote_ctr = r.u8();
     c.emote = std::min<uint8_t>(r.u8(), 4);
+    c.drop_ctr = r.u8();
+    c.drop_item = r.u8();
+    if (c.drop_item >= ITEM_COUNT) c.drop_item = 0;
     return c;
 }
 
@@ -166,6 +171,7 @@ inline void write_player(Writer& w, const PlayerState& s) {
     w.u8((uint8_t)std::min(255.0f, s.emote_t * 20.0f));
     w.u8((uint8_t)std::min(255.0f, s.use_t * 40.0f));
     w.f32(s.pos.y); // 1.4: the mall's upper floor
+    w.f32(s.jump); w.f32(s.vy); // 1.5: jumping
 }
 
 inline void read_player(Reader& r, PlayerState& s) {
@@ -188,6 +194,7 @@ inline void read_player(Reader& r, PlayerState& s) {
     s.emote_t = r.u8() / 20.0f;
     s.use_t = r.u8() / 40.0f;
     s.pos.y = clampf(finite_or(r.f32()), -50.0f, 50.0f);
+    s.jump = clampf(finite_or(r.f32()), 0.0f, 3.0f); s.vy = clampf(finite_or(r.f32()), -30.0f, 30.0f);
 }
 
 } // namespace iris

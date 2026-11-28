@@ -21,7 +21,7 @@ std::vector<DrawEntity> ents_from_sim(const GameSim& s) {
 
 std::vector<DrawProp> props_from_sim(const GameSim& s) {
     std::vector<DrawProp> out;
-    for (const Prop& p : s.props) out.push_back({p.id, p.kind, p.item, p.pos, p.life});
+    for (const Prop& p : s.props) out.push_back({p.id, p.kind, p.item, p.pos, p.life, p.y});
     return out;
 }
 
@@ -210,7 +210,7 @@ public:
             v_.ents.push_back({eb.id, eb.type, eb.state, p, yaw, lerpf(ea.anim, eb.anim, t), eb.speed, lerpf(ea.y, eb.y, t)});
         }
         v_.props.clear();
-        for (const PropSnap& p : b.props) v_.props.push_back({p.id, p.kind, p.item, p.pos, p.life});
+        for (const PropSnap& p : b.props) v_.props.push_back({p.id, p.kind, p.item, p.pos, p.life, p.y});
         v_.me_prev = prev_;
         v_.me = pred_;
         v_.alpha = acc_ / dt;

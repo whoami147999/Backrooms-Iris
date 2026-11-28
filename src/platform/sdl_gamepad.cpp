@@ -62,9 +62,9 @@ void gamepad_event(const SDL_Event& e, InputState& in) {
                 case SDL_CONTROLLER_BUTTON_Y: in.light = true; break;                               // Triangle
                 case SDL_CONTROLLER_BUTTON_START: in.pause = true; break;
                 case SDL_CONTROLLER_BUTTON_BACK: in.sandbox_menu = true; break;                     // Select
-                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: in.use_item = true; break;                 // L
-                case SDL_CONTROLLER_BUTTON_DPAD_UP: in.up = true; in.use_item = true; break;
-                case SDL_CONTROLLER_BUTTON_DPAD_DOWN: in.down = true; in.emote = 1; break;
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: break;                                     // L: jump (held, below)
+                case SDL_CONTROLLER_BUTTON_DPAD_UP: in.up = true; in.drop = true; break;             // 1.5: toss what's in your hand
+                case SDL_CONTROLLER_BUTTON_DPAD_DOWN: in.down = true; in.emote = 4; break;           // 1.5: dance
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT: in.left = true; in.slot_prev = true; break;
                 case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: in.right = true; in.slot_next = true; break;
                 default: break;
@@ -93,10 +93,11 @@ void gamepad_poll(InputState& in, double now) {
     in.look_x = rx;
     in.look_y = ry;
     // R / R2 / L3 to sprint (Vita has no analog triggers, so accept the shoulder too)
+    if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) in.jump = true; // 1.5: L jumps
     if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) ||
         axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 0.4f || SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSTICK))
         in.sprint = true;
-    if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_X) || SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER))
+    if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_X))
         in.fire_held = true;
 }
 

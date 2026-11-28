@@ -95,6 +95,7 @@ struct DrawProp {
     ItemType item;
     Vec2 pos;
     float life;
+    float y = 0; // 1.5: height (tossed items fly)
 };
 
 // hallucinations

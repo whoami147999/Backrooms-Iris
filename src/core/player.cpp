@@ -95,8 +95,23 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     Vec2 pos = before + p.vel * dt;
     if (!p.noclip) collide_circle(world, pos, PLAYER_RADIUS);
     float floor_h = 0;
-    if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings
-        if (!multi_floor_move(world, before, pos, p.pos.y, PLAYER_RADIUS, floor_h)) pos = before;
+    if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings (by where your feet would land)
+        if (!multi_floor_move(world, before, pos, p.pos.y - p.jump, PLAYER_RADIUS, floor_h)) pos = before;
+    }
+    // 1.5: jumping. A hop of about half a metre (floaty on the moon); not while crouched or in deep water.
+    {
+        const float g = world.id() == LevelId::L24 ? 3.2f : 14.0f;
+        bool grounded = p.jump <= 1e-4f && p.vy <= 0;
+        if (grounded && (cmd.buttons & BTN_JUMP) && p.crouch < 0.4f && !p.noclip) p.vy = world.id() == LevelId::L24 ? 3.4f : 4.4f;
+        if (p.jump > 0 || p.vy > 0) {
+            p.vy -= g * dt;
+            p.jump += p.vy * dt;
+            if (!world.info().outdoor && p.eye_height() + p.jump + 0.12f > world.ceiling_at(pos.x, pos.z)) { // (bump your head)
+                p.jump = std::max(0.0f, world.ceiling_at(pos.x, pos.z) - p.eye_height() - 0.12f);
+                if (p.vy > 0) p.vy = 0;
+            }
+            if (p.jump <= 0) { p.jump = 0; p.vy = 0; }
+        }
     }
     // 1.5: low ceilings (the attic's sloping roof, cave roofs): you duck under them instead of putting your
     // head through. Somewhere too low even crouched, you can't go.
@@ -115,12 +130,14 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     p.pos.x = pos.x;
     p.pos.z = pos.z;
     if (world.multi_floor()) {
-        p.pos.y = p.noclip ? p.pos.y : floor_h;
+        p.pos.y = p.noclip ? p.pos.y : floor_h + p.jump;
     } else if (world.terrain()) { // pools and hills: follow the ground (a little smoothing on the way down)
         float gy = world.floor_y(pos.x, pos.z);
-        p.pos.y = gy > p.pos.y ? gy : approach(p.pos.y, gy, dt * 6.0f);
+        float feet = p.pos.y - p.jump; // (follow the ground, then add the jump on top)
+        feet = gy > feet ? gy : approach(feet, gy, dt * 6.0f);
+        p.pos.y = feet + p.jump;
     } else {
-        p.pos.y = 0;
+        p.pos.y = p.jump;
     }
 
     float moved = (pos - before).len();

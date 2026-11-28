@@ -1078,8 +1078,12 @@ void App::game_input() {
     if (dev_.autowalk) cmd_.move_z = 0.8f;
     if (in_.crouch_toggle) crouch_toggle_ = !crouch_toggle_;
     if (in_.sprint && in_.using_gamepad) crouch_toggle_ = false;
+    bool jump = in_.jump || dev_jump_;
+    if (dev_jump_ && now_ - dev_key_t_ > 0.25) dev_jump_ = false;
     cmd_.buttons = (uint8_t)((in_.sprint ? BTN_SPRINT : 0) | ((in_.crouch || crouch_toggle_) ? BTN_CROUCH : 0) |
-                             (in_.fire_held && selected_ == ItemType::Rifle ? BTN_FIRE : 0));
+                             (in_.fire_held && selected_ == ItemType::Rifle ? BTN_FIRE : 0) | (jump ? BTN_JUMP : 0));
+    if ((in_.drop || dev_drop_) && selected_ != ItemType::None && v.me.alive) { cmd_.drop_item = (uint8_t)selected_; cmd_.drop_ctr++; use_anim_t_ = now_; use_anim_item_ = selected_; }
+    dev_drop_ = false;
     cmd_.attack_item = is_weapon(selected_) ? (uint8_t)selected_ : 0;
     cmd_.held = (uint8_t)selected_;  // 1.3: what the others see in your hand
     if (in_.emote > 0 && in_.emote <= 4) { cmd_.emote = (uint8_t)in_.emote; cmd_.emote_ctr++; }
@@ -1645,6 +1649,24 @@ void App::draw_game(bool overlay_menu) {
     ren_.set_searched(v.searched);
     const std::vector<DrawPlayer>* others = &v.others;
     std::vector<DrawPlayer> with_puppet;
+    // 1.5: emotes (dancing, waving...) pull the camera out behind you so you can see yourself doing it
+    third_person_ = v.me.alive && v.me.emote != 0 && v.me.emote_t < 8.0f;
+    if (third_person_) {
+        with_puppet = v.others;
+        DrawPlayer self{v.my_id, v.me.pos, v.me.yaw, v.me.crouch, v.me.bob, true, cfg_.name, v.me.light_on};
+        self.held = (uint8_t)selected_; self.emote = v.me.emote; self.emote_t = v.me.emote_t; self.use_t = v.me.use_t; self.speed = v.me.speed;
+        with_puppet.push_back(self);
+        others = &with_puppet;
+        // the camera: behind and above, swinging slowly round, pulled in if a wall's in the way
+        float ang = cmd_.yaw + 0.6f + std::sin((float)v.me.emote_t * 0.4f) * 0.5f;
+        Vec2 back = yaw_forward(ang) * -1.0f;
+        Vec2 at{v.me.pos.x, v.me.pos.z};
+        float dist = 2.8f;
+        while (dist > 0.8f && v.world.segment_blocked(at, at + back * (dist + 0.3f))) dist -= 0.2f;
+        cam.eye = Vec3{at.x + back.x * dist, v.me.pos.y + 1.55f, at.z + back.z * dist};
+        cam.yaw = ang;
+        cam.pitch = -0.22f;
+    }
     if (!dev_.puppet.empty()) { // dev: a stand-in player to look at (animations, crouching, holding things)
         with_puppet = v.others;
         Vec2 f = yaw_forward(cmd_.yaw);
@@ -1686,7 +1708,7 @@ void App::draw_game(bool overlay_menu) {
         vm.use = (float)((now_ - use_anim_t_) / 0.75);
         vm.use_item = use_anim_item_;
         vm.reach = (float)((now_ - reach_t_) / 0.5);
-        ren_.draw_viewmodel(vm);
+        if (!third_person_) ren_.draw_viewmodel(vm); // (1.5: not while the camera is behind you)
     }
     float beam = li.dark ? (li.ambient[0] < 0.4f ? 1.3f : 1.1f) : (dark ? 0.9f : 0.5f);
     if (v.me.light_on && v.me.alive) ren_.flashlight_overlay(beam, flick);

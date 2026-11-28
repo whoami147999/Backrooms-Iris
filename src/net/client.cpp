@@ -225,6 +225,7 @@ void NetClient::handle(const uint8_t* data, int len, double now) {
             p.pos.x = finite_or(r.f32());
             p.pos.z = finite_or(r.f32());
             p.life = finite_or(r.f32());
+            p.y = (int16_t)r.u16() / 100.0f;
             // (only real items need a valid item type: tapes, breakers and chalk marks keep their
             // rotation / side in that byte)
             if (p.kind != PropKind::Item || ((int)p.item > 0 && (int)p.item < ITEM_COUNT)) s.props.push_back(p);

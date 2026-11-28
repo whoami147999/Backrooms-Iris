@@ -27,6 +27,7 @@ struct PropSnap {
     ItemType item;
     Vec2 pos;
     float life;
+    float y = 0; // 1.5
 };
 
 struct Snapshot {
