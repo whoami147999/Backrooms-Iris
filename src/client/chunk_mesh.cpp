@@ -1824,6 +1824,80 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         B.decal(Vec3{px, 0.006f + k * 0.002f, pz} - A * 0.5f - Bv * 0.5f, A, Bv, {0, 1, 0}, d);
                     }
                 }
+                // ----- 1.4: clutter that tells you nobody's been here in a long time, baked into the level (it costs
+                // nothing per frame). Office levels lose ceiling tiles (a dark hole, wires hanging out, the tile on the
+                // floor below); crumpled paper and flattened boxes; rubble where things are falling apart; bin bags in
+                // the city and the mall. Only in cells with no furniture, so nothing pokes through anything.
+                if (!W.water(cx, cz) && !W.exit_cell(cx, cz) && !W.pool(cx, cz) && W.item(cx, cz) == ItemType::None && !W.note(cx, cz) &&
+                    (std::abs(cx) > 1 || std::abs(cz) > 1) && !W.mall_stair_cell(cx, cz) && !W.pole(cx, cz)) {
+                    Furn fs2[MAX_FURN];
+                    int nf2 = W.furniture(cx, cz, fs2);
+                    bool clear = true;
+                    for (int k = 0; k < nf2 && clear; k++) clear = fs2[k].kind == FurnKind::Rug;
+                    const bool office = id == LevelId::L0 || id == LevelId::L1 || id == LevelId::L4 || id == LevelId::L13 || id == LevelId::L21 || id == LevelId::LFun;
+                    const bool rough = id == LevelId::L2 || id == LevelId::L3 || id == LevelId::L6 || id == LevelId::L22 || id == LevelId::L8 || id == LevelId::L51 || id == LevelId::TSGHope;
+                    const bool street = id == LevelId::L11 || id == LevelId::L33 || id == LevelId::TSG4 || id == LevelId::L70 || id == LevelId::L9;
+                    const float r0 = hash01(W.seed(), cx, cz, 7101);
+                    const float ox = x0 + CELL * (0.25f + 0.5f * hash01(W.seed(), cx, cz, 7102)), oz = z0 + CELL * (0.25f + 0.5f * hash01(W.seed(), cx, cz, 7103));
+                    const float ang = hash01(W.seed(), cx, cz, 7104) * 2 * PI;
+                    const float ca = std::cos(ang), sa = std::sin(ang);
+                    Builder::UV board = Builder::cell(FT_CARDBOARD), metal = Builder::cell(FT_METAL), stone2 = Builder::cell(FT_STONE), sheet = Builder::cell(FT_SHEET);
+                    if (clear && office && r0 < 0.035f && !li.outdoor) { // a ceiling tile has come down
+                        const float T = 0.6f, ch = li.ceil_h;
+                        float hx = x0 + std::floor((ox - x0) / T) * T, hz = z0 + std::floor((oz - z0) / T) * T; // the gap, on the tile grid
+                        if (hx + T <= x1 && hz + T <= z1) {
+                            B.set_tint(0x050505);
+                            B.quad(MAT_FURN, {hx, ch - 0.004f, hz}, {hx + T, ch - 0.004f, hz}, {hx + T, ch - 0.004f, hz + T}, {hx, ch - 0.004f, hz + T}, 40);
+                            B.quad(MAT_FURN, {hx, ch - 0.004f, hz + T}, {hx + T, ch - 0.004f, hz + T}, {hx + T, ch - 0.004f, hz}, {hx, ch - 0.004f, hz}, 40);
+                            B.clear_tint();
+                            for (int w2 = 0; w2 < 3; w2++) { // wires dangling out of the hole
+                                float wx = hx + T * (0.25f + 0.25f * w2), wz = hz + T * (0.3f + 0.4f * hash01(W.seed(), cx * 3 + w2, cz, 7105));
+                                float drop = 0.3f + 0.7f * hash01(W.seed(), cx, cz * 3 + w2, 7106);
+                                B.set_tint(w2 == 1 ? 0x8a2a20 : 0x202020);
+                                B.tube(MAT_FURN, {wx, ch, wz}, {wx + 0.05f, ch - drop * 0.6f, wz + 0.04f}, 0.008f, metal, 0.3f);
+                                B.tube(MAT_FURN, {wx + 0.05f, ch - drop * 0.6f, wz + 0.04f}, {wx + 0.03f, ch - drop, wz + 0.1f}, 0.008f, metal, 0.3f);
+                            }
+                            B.clear_tint();
+                            // the tile on the floor, cracked in two and leaning on itself
+                            B.set_tint(0xd8d2b8);
+                            float fx = hx + T * 0.5f + ca * 0.35f, fz = hz + T * 0.5f + sa * 0.35f;
+                            B.fbox(MAT_FURN, fx - 0.3f, fz - 0.16f, fx + 0.28f, fz + 0.12f, 0.0f, 0.018f, sheet, sheet, sheet, {0, 1});
+                            B.fbox(MAT_FURN, fx - 0.18f, fz + 0.14f, fx + 0.22f, fz + 0.42f, 0.0f, 0.016f, sheet, sheet, sheet, {0, 1});
+                            B.clear_tint();
+                        }
+                    } else if (clear && r0 < 0.07f && !li.outdoor && !rough) { // a few crumpled sheets
+                        B.set_tint(0xe8e4d8);
+                        for (int k = 0; k < 3; k++) {
+                            float px = ox + std::cos(ang + k * 2.1f) * 0.25f * k, pz = oz + std::sin(ang + k * 2.1f) * 0.25f * k;
+                            B.sphere(MAT_FURN, {px, 0.035f, pz}, {0.045f, 0.035f, 0.04f}, sheet, 0.35f);
+                        }
+                        B.clear_tint();
+                    } else if (clear && r0 < 0.095f && !rough) { // a flattened box
+                        B.set_tint(0xb08a5a);
+                        Vec3 a{ca * 0.45f, 0, sa * 0.45f}, b{-sa * 0.32f, 0, ca * 0.32f};
+                        Vec3 o{ox - a.x * 0.5f - b.x * 0.5f, 0.012f, oz - a.z * 0.5f - b.z * 0.5f};
+                        B.quad(MAT_FURN, o, o + a, o + a + b, o + b, 210);
+                        B.quad(MAT_FURN, o + b, o + a + b, o + a, o, 150);
+                        B.clear_tint();
+                        (void)board;
+                    } else if (clear && rough && r0 < 0.09f) { // rubble: broken concrete
+                        B.set_tint(0x8a8680);
+                        for (int k = 0; k < 4; k++) {
+                            float px = ox + std::cos(ang + k * 1.7f) * 0.3f, pz = oz + std::sin(ang + k * 1.7f) * 0.3f;
+                            float sz2 = 0.05f + 0.06f * hash01(W.seed(), cx * 4 + k, cz, 7107);
+                            B.fbox(MAT_FURN, px - sz2, pz - sz2 * 0.8f, px + sz2 * 1.1f, pz + sz2, 0.0f, sz2 * 0.9f, stone2, stone2, stone2, {0, 1});
+                        }
+                        B.clear_tint();
+                    } else if (clear && street && r0 < 0.08f) { // bin bags, tied off, slumped against each other
+                        B.set_tint(0x1c2420);
+                        for (int k = 0; k < 2; k++) {
+                            float px = ox + ca * 0.28f * k, pz = oz + sa * 0.28f * k;
+                            B.sphere(MAT_FURN, {px, 0.2f, pz}, {0.24f, 0.21f, 0.22f}, metal, 0.6f);
+                            B.sphere(MAT_FURN, {px, 0.43f, pz}, {0.05f, 0.06f, 0.05f}, metal, 0.35f);
+                        }
+                        B.clear_tint();
+                    }
+                }
             } else {
                 // ----- solid block: sides facing open (or lower) neighbours, top if visible
                 if (id == LevelId::L4 && W.item(cx, cz) != ItemType::None) out.items.push_back(World::item_id(cx, cz)); // left on a desk

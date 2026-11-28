@@ -1984,6 +1984,22 @@ void App::update_audio(const GameView& v, Vec3 eye, float yaw) {
         default: break;
     }
     if (amb == SFX_HUM) av *= 1.0f - ren_.flicker_dim() * 2.0f; // the hum stutters with the lights
+    { // 1.4: how each place sounds: tiles and concrete ring, carpet and offices are dry, outside barely echoes
+        float wet = 0.12f, size = 0.09f;
+        switch (id) {
+            case LevelId::L37: wet = 0.42f; size = 0.21f; break;                     // tiles and water
+            case LevelId::L33: case LevelId::L36: wet = 0.32f; size = 0.26f; break;  // the mall, the terminal
+            case LevelId::L22: case LevelId::L2: case LevelId::L3: case LevelId::L8: wet = 0.34f; size = 0.17f; break; // concrete, pipes, caves
+            case LevelId::L7: case LevelId::TSG3: wet = 0.3f; size = 0.3f; break;
+            case LevelId::L188: case LevelId::TheEnd: case LevelId::Hub: wet = 0.22f; size = 0.2f; break;
+            case LevelId::L0: case LevelId::L1: case LevelId::LFun: case LevelId::LRun: wet = 0.16f; size = 0.11f; break;
+            case LevelId::L4: case LevelId::L5: case LevelId::L13: case LevelId::L21: case LevelId::L19: wet = 0.07f; size = 0.07f; break; // furnished, carpeted
+            default: break;
+        }
+        if (w.info().outdoor) { wet = 0.04f; size = 0.3f; }
+        if (w.indoors(floor_to_int(here.x / CELL), floor_to_int(here.z / CELL)) && w.info().outdoor) { wet = 0.08f; size = 0.06f; } // inside a house
+        audio_.set_room(wet, size);
+    }
     audio_.loop(LOOP_AMB1, amb, id == LevelId::L3 ? av * 1.8f : av, 0, id == LevelId::L3 ? 0.5f : 1.0f); // Level 3: transformers drone
     bool safe = id == LevelId::L11 || id == LevelId::L37;
     audio_.loop(LOOP_AMB2, id == LevelId::L7 ? SFX_WIND : SFX_DRONE, safe ? 0.0f : (amb == SFX_DRONE ? 0.0f : 0.12f), 0, 0.98f);

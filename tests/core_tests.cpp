@@ -579,6 +579,26 @@ static void test_14() {
         for (int t = 0; t < 60 * 3; t++) sim.tick(1.0f / 60);
         CHECK(sim.players[pid].st.health >= hp, "a hound bit through the floor (health %.0f -> %.0f)", hp, sim.players[pid].st.health);
     }
+    { // ...but it does come up the stairs after you
+        GameSim sim(5);
+        sim.start_level(LevelId::L33, 8);
+        int pid = sim.add_player("UP");
+        sim.ents.clear();
+        PlayerState& st = sim.players[pid].st;
+        st.pos = {13.75f, World::MALL_G, 2.4f};
+        Entity& h = sim.spawn_entity(EntityType::Hound, {26.0f, 6.0f}, 0);
+        h.state = EntState::Chase;
+        h.target = pid;
+        h.last_seen = {st.pos.x, st.pos.z};
+        uint16_t hid = h.id;
+        float top = 0;
+        for (int t = 0; t < 60 * 20; t++) {
+            sim.players[pid].st.pos = {13.75f, World::MALL_G, 2.4f};
+            sim.tick(1.0f / 60);
+            for (const Entity& e : sim.ents) if (e.id == hid) top = std::max(top, e.y);
+        }
+        CHECK(top > World::MALL_G - 0.3f, "a hound chasing you upstairs never got up the stairs (highest %.2f m)", top);
+    }
     { // round columns: you stop at their surface, wherever you come at them from
         World p37(LevelId::L37, 5);
         float pr = p37.pillar_round_r();
@@ -598,7 +618,7 @@ static void test_14() {
             }
         CHECK(found, "no column found on Level 37");
     }
-    std::printf("  1.4: mall stairs up and down, railings hold, no bites through floors, round columns\n");
+    std::printf("  1.4: mall stairs up and down, railings hold, entities climb after you but cannot bite through floors, round columns\n");
 }
 
 static void test_host_security() {

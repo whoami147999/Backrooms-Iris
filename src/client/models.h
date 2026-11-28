@@ -29,6 +29,13 @@ public:
     void tube(Vec3 a, Vec3 b, float r, Rgb col, bool caps = true, float detail = 1.0f);
     void box(Vec3 c, Vec3 half, Rgb col);
     void cone(Vec3 base, Vec3 tip, float r, Rgb col);
+    // 1.4: one smooth surface through a stack of horizontal elliptical rings (bodies, boots, tanks):
+    // no seams or gaps between the parts the way stacked spheres have
+    struct Ring { Vec3 c; float rx, rz; };
+    void loft(const Ring* rings, int n, Rgb col, bool cap_bottom = false, bool cap_top = false);
+    // a ring around an axis (seals, cuffs, tape, the rim of a lens)
+    void torus(Vec3 c, Vec3 axis, float R, float r, Rgb col);
+    int seg() const { return seg_; }
 
 private:
     struct Pose { Vec3 pivot; float cp, sp, cy, sy, cr, sr; };
@@ -70,8 +77,16 @@ struct Humanoid {
     float head_tilt = 0;
     float arm_a[2] = {1e9f, 1e9f};   // 1.3: override one arm's angle (forward/up from hanging down) and elbow bend
     float arm_eb[2] = {1e9f, 1e9f};
+    // 1.4: anatomy and motion
+    float grip[2] = {0.25f, 0.25f};  // how far the fingers curl (0 open .. 1 a fist)
+    bool fingers = true;             // separate fingers (off: mitten hands, for claws and paws)
+    bool bare_head = true;           // draw a face (jaw, nose, eye sockets); off when something covers it
+    float bulk = 1.0f;               // >1: a baggy suit over the body
+    float bob = 1.0f;                // how much the hips rise and fall with each step
     // outputs: joint positions (local) for extras
     Vec3 head_c, chest_c, hand[2], foot[2], shoulder[2], hip_c;
+    Vec3 elbow[2], wrist[2], knee[2], ankle[2], neck_base, hand_dir[2], waist_c;
+    float twist = 0;                 // the shoulders' turn against the hips this frame
     void build(ModelBuilder& m);
 };
 

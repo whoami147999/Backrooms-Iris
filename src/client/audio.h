@@ -33,6 +33,8 @@ public:
     bool ok() const { return dev_ != 0; }
     void set_master(float v) { master_ = v; }
     void set_music(float v) { music_ = v; }  // the music channel (LOOP_BGM) on top of the master volume
+    // 1.4: how much the place echoes (0 dead .. ~0.45 a tiled hall) and how big it is (echo delay, seconds)
+    void set_room(float wet, float size) { room_wet_ = wet; room_size_ = size; }
     // one-shot: volume 0..1, pan -1 (left) .. 1 (right), pitch multiplier, muffle 0..1 (behind walls)
     void play(Sfx s, float vol = 1, float pan = 0, float pitch = 1, float muffle = 0);
     // a looping channel: which sound, how loud (0 = silent), pan; changes are smoothed
@@ -56,6 +58,10 @@ private:
         bool radio = false;
     };
     VoiceOut vout_[4];
+    float room_wet_ = 0, room_size_ = 0.12f;
+    std::vector<float> echo_;                // a stereo feedback delay (two taps) for the room
+    size_t echo_pos_ = 0;
+    float echo_lp_[2] = {0, 0};
     uint32_t hiss_ = 1;
     uint32_t mic_ = 0;
     std::vector<int16_t> mic_ring_;

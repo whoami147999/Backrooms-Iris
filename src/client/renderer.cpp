@@ -379,6 +379,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
         case EntityType::Bacteria: {
             // 2.6 m of wet black limbs: arms to its knees, long claws, spines down its back
             Humanoid h;
+            h.bare_head = false; // (1.4: no face of its own)
             float tw = e.state == EntState::Notice ? (hash01(e.id, (int)(time * 30), 0, 1) - 0.5f) * 0.5f : 0.0f;
             h.leg = 1.42f; h.torso = 0.72f; h.neck = 0.22f;
             h.hip_w = 0.075f; h.shoulder_w = 0.16f;
@@ -395,6 +396,16 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.build(m);
             for (int s2 = 0; s2 < 2; s2++) // three long claws per hand
                 for (int c = -1; c <= 1; c++) m.cone(h.hand[s2], h.hand[s2] + Vec3{c * 0.035f, -0.26f, 0.04f + std::fabs((float)c) * -0.02f}, 0.012f, k2);
+            { // 1.4: its head splits into a maw of needle teeth
+                m.push_pose(h.head_c, h.head_tilt);
+                Vec3 mc = h.head_c + Vec3{0, -h.head.y * 0.35f, h.head.z * 0.7f};
+                m.ellipsoid(mc, {h.head.x * 0.7f, h.head.y * 0.3f, 0.03f}, {0.25f, 0.02f, 0.03f}, 0.6f);
+                for (int t = -2; t <= 2; t++) {
+                    m.cone(mc + Vec3{t * 0.012f, h.head.y * 0.22f, 0.02f}, mc + Vec3{t * 0.012f, 0.0f, 0.03f}, 0.005f, {0.85f, 0.82f, 0.7f});
+                    m.cone(mc + Vec3{t * 0.012f, -h.head.y * 0.22f, 0.02f}, mc + Vec3{t * 0.012f, -0.005f, 0.03f}, 0.005f, {0.85f, 0.82f, 0.7f});
+                }
+                m.pop_pose();
+            }
             for (int k3 = 0; k3 < 4; k3++) { // spines
                 Vec3 b = h.hip_c + Vec3{0, 0.28f + k3 * 0.16f, -0.05f - k3 * 0.02f + std::sin(h.lean) * (0.28f + k3 * 0.16f)};
                 m.cone(b, b + Vec3{0, 0.08f, -0.13f}, 0.02f, k2);
@@ -446,7 +457,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             h.upper_arm = 0.42f; h.forearm = 0.44f; h.shoulder_w = 0.21f;
             h.limb_r = 0.058f; h.arm_r = 0.042f;
             h.head = {0.11f, 0.15f, 0.125f};
-            h.skin = {0.88f, 0.76f, 0.68f}; h.top = {0.80f, 0.6f, 0.52f}; h.legs = {0.86f, 0.74f, 0.66f};
+            h.skin = {0.8f, 0.72f, 0.65f}; h.top = {0.74f, 0.58f, 0.52f}; h.legs = {0.78f, 0.68f, 0.62f}; // sallow, a size too big
             h.feet = {0.6f, 0.45f, 0.4f}; h.hands = {0.85f, 0.7f, 0.62f}; h.hair = {0.12f, 0.08f, 0.06f};
             h.phase = e.anim; h.stride = stride; h.lean = 0.18f + breathe;
             h.arm_forward = ease(ps.arms, e.state == EntState::Chase ? (lunge ? 1.1f : 0.5f) : 0.05f, 6.0f);
@@ -460,11 +471,23 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             m.ellipsoid(h.chest_c + Vec3{-0.07f, 0.0f, 0.1f}, {0.06f, 0.11f, 0.03f}, raw, 0.6f); // where the skin is stitched on
             m.ellipsoid(h.chest_c + Vec3{0.09f, -0.15f, 0.1f}, {0.05f, 0.05f, 0.025f}, raw, 0.6f);
             m.ellipsoid((h.shoulder[1] + h.hand[1]) * 0.5f, {0.05f, 0.08f, 0.05f}, raw, 0.6f);
+            // 1.4: coarse black stitches across the seams, skin sagging at the throat
+            const Rgb thread{0.05f, 0.03f, 0.03f};
+            for (int k = 0; k < 5; k++) {
+                Vec3 c = h.chest_c + Vec3{-0.07f, -0.09f + k * 0.045f, 0.13f};
+                m.tube(c + Vec3{-0.035f, 0, 0}, c + Vec3{0.035f, 0.008f, 0}, 0.004f, thread, false, 0.4f);
+            }
+            for (int k = 0; k < 3; k++) {
+                Vec3 c = h.chest_c + Vec3{0.09f, -0.18f + k * 0.03f, 0.125f};
+                m.tube(c + Vec3{-0.03f, -0.005f, 0}, c + Vec3{0.03f, 0.005f, 0}, 0.004f, thread, false, 0.4f);
+            }
+            m.ellipsoid(h.neck_base + Vec3{0, 0.03f, 0.05f}, {0.06f, 0.05f, 0.045f}, h.skin, 0.6f); // a sagging fold
             break;
         }
         case EntityType::Partygoer: {
             // =) a round yellow party guest: white gloves, purple shoes, a party hat
             Humanoid h;
+            h.bare_head = false; // (1.4: no face of its own)
             h.leg = 0.78f; h.torso = 0.55f; h.neck = 0.04f;
             h.hip_w = 0.13f; h.shoulder_w = 0.25f;
             h.upper_arm = 0.3f; h.forearm = 0.28f;
@@ -483,6 +506,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
         case EntityType::Landlord: {
             // a walking shadow in a good suit: fedora, briefcase, no face at all
             Humanoid h;
+            h.bare_head = false; // (1.4: no face of its own)
             h.leg = 1.0f; h.torso = 0.66f; h.neck = 0.1f; h.shoulder_w = 0.23f;
             h.upper_arm = 0.34f; h.forearm = 0.32f; h.limb_r = 0.065f; h.arm_r = 0.05f;
             h.chest = {0.22f, 0.24f, 0.13f}; h.belly = {0.19f, 0.2f, 0.12f}; h.head = {0.105f, 0.13f, 0.115f};
@@ -501,11 +525,22 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
             Vec3 hd = h.hand[1];
             m.box(hd + Vec3{0, -0.2f, 0.02f}, {0.06f, 0.16f, 0.21f}, {0.18f, 0.1f, 0.05f}); // the briefcase
             m.box(hd + Vec3{0, -0.02f, 0.02f}, {0.015f, 0.03f, 0.06f}, {0.3f, 0.25f, 0.1f});
+            // 1.4: a shirt collar, a dark red tie, lapels
+            m.push_pose(h.hip_c, h.lean, h.twist * 0.6f);
+            {
+                const float py = h.hip_c.y, T = h.torso, fz = h.chest.z * 1.02f;
+                m.box({0, py + T * 0.9f, fz * 0.82f}, {0.035f, 0.025f, 0.01f}, {0.75f, 0.74f, 0.7f});
+                m.capsule({0, py + T * 0.88f, fz * 0.85f + 0.006f}, {0, py + T * 0.42f, h.belly.z * 0.95f + 0.008f}, 0.016f, 0.024f, {0.3f, 0.03f, 0.04f}, false);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    m.capsule({sd * 0.05f, py + T * 0.9f, fz * 0.88f}, {sd * 0.085f, py + T * 0.55f, fz + 0.004f}, 0.012f, 0.016f, {0.1f, 0.1f, 0.115f}, false);
+            }
+            m.pop_pose();
             break;
         }
         case EntityType::Faceling: {
             // a person-shaped blank: no eyes, no mouth. Black jacket, jeans, a beanie, a knife
             Humanoid h;
+            h.bare_head = false; // (1.4: no face of its own)
             h.skin = {0.84f, 0.74f, 0.66f}; h.top = {0.05f, 0.05f, 0.06f}; h.legs = {0.2f, 0.25f, 0.35f};
             h.feet = {0.08f, 0.08f, 0.08f}; h.hands = h.skin; h.has_hair = false;
             h.phase = e.anim; h.stride = stride; h.arm_swing = 0.5f;
@@ -521,6 +556,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
         case EntityType::Mangled: {
             // taller than the buildings: long grey limbs, a small head bent forward, it walks slowly
             Humanoid h;
+            h.bare_head = false; // (1.4: no face of its own)
             h.leg = 4.4f; h.torso = 2.5f; h.neck = 0.5f; h.hip_w = 0.32f; h.shoulder_w = 0.62f;
             h.upper_arm = 2.2f; h.forearm = 2.4f; h.limb_r = 0.2f; h.arm_r = 0.14f;
             h.chest = {0.6f, 0.75f, 0.38f}; h.belly = {0.42f, 0.6f, 0.3f}; h.head = {0.32f, 0.42f, 0.36f};
@@ -535,6 +571,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
         case EntityType::Animation: {
             // a 1930s cartoon: round black body, rubber-hose limbs, white gloves, pie-cut eyes, a grin
             Humanoid h;
+            h.bare_head = false; // (1.4: no face of its own)
             h.leg = 0.72f; h.torso = 0.5f; h.neck = 0.02f; h.hip_w = 0.12f; h.shoulder_w = 0.2f;
             h.upper_arm = 0.34f; h.forearm = 0.32f; h.limb_r = 0.035f; h.arm_r = 0.03f;
             h.chest = {0.24f, 0.24f, 0.2f}; h.belly = {0.26f, 0.26f, 0.22f}; h.head = {0.22f, 0.22f, 0.2f};
@@ -597,7 +634,7 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
                 h.arm_a[1] = 0.75f + up * 0.6f; h.arm_eb[1] = 0.9f - up * 0.35f;
                 h.arm_a[0] = 0.95f + up * 0.5f; h.arm_eb[0] = 0.55f - up * 0.25f;
             }
-            hazmat_suit(m, h, scout ? Rgb{0.15f, 0.25f, 0.6f} : Rgb{0.85f, 0.1f, 0.08f}, (e.id % 3) * 0.3f);
+            hazmat_suit(m, h, scout ? Rgb{0.15f, 0.25f, 0.6f} : Rgb{0.85f, 0.1f, 0.08f}, (e.id % 3) * 0.3f, cam_d < (s_.entity_detail < 0.8f ? 4.5f : 9.0f)); // (Vita: details only really close)
             const Rgb dark{0.06f, 0.06f, 0.07f}, white{0.92f, 0.92f, 0.9f}, red{0.78f, 0.08f, 0.06f}, wood{0.25f, 0.18f, 0.1f};
             m.box(h.shoulder[0] + Vec3{-0.01f, -0.12f, 0}, {0.055f, 0.045f, 0.055f}, white); // armband
             if (!scout) {
@@ -675,33 +712,127 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
 
 // Everyone down here wears the same yellow hazmat suit: hood, respirator, visor, black gloves and
 // boots, an air tank. `accent` marks who's who (a stripe on the tank and the arm); `wear` adds grime.
-void Renderer::hazmat_suit(ModelBuilder& m, Humanoid& h, Rgb accent, float wear) {
-    const float g = 1.0f - wear * 0.25f;
-    const Rgb suit{0.86f * g, 0.72f * g, 0.12f * g}, suit2{0.76f * g, 0.62f * g, 0.1f * g}, rubber{0.07f, 0.07f, 0.075f};
-    h.top = suit; h.legs = suit2; h.feet = rubber; h.hands = rubber; h.skin = suit; h.has_hair = false;
-    h.head = {0.125f, 0.145f, 0.13f};
-    h.chest = {0.21f, 0.21f, 0.135f}; h.belly = {0.18f, 0.18f, 0.125f};
-    h.limb_r = 0.07f; h.arm_r = 0.05f;
+// 1.4: a proper hazmat suit, built around the Humanoid body: a baggy coverall with seams, a zip and cargo
+// pockets; a full-face mask with a rubber-framed lens, a respirator and two screw-in filters, held on by head
+// straps; an air tank on a harness with its valve and a hose round to the mask; a belt with pouches; heavy
+// gloves and boots taped at the cuffs. Close up you get every detail; further away the small parts go.
+void Renderer::hazmat_suit(ModelBuilder& m, Humanoid& h, Rgb accent, float wear, bool close) {
+    const float g = 1.0f - wear * 0.22f;
+    const Rgb suit{0.86f * g, 0.71f * g, 0.13f * g}, suit2{0.78f * g, 0.63f * g, 0.11f * g}, seam{0.6f * g, 0.48f * g, 0.08f * g};
+    const Rgb rubber{0.06f, 0.06f, 0.065f}, rubber2{0.11f, 0.11f, 0.115f}, tape{0.5f, 0.5f, 0.48f}, steel{0.62f, 0.63f, 0.66f};
+    const Rgb webbing{0.1f, 0.1f, 0.1f}, glass{0.06f, 0.09f, 0.11f}, filter{0.24f, 0.26f, 0.2f};
+    h.top = suit; h.legs = suit2; h.feet = rubber; h.hands = rubber; h.skin = suit; h.has_hair = false; h.bare_head = false;
+    h.head = {0.12f, 0.14f, 0.125f};
+    h.chest = {0.2f, 0.2f, 0.13f}; h.belly = {0.175f, 0.175f, 0.12f};
+    h.limb_r = 0.066f; h.arm_r = 0.047f; h.bulk = 1.1f;
+    h.fingers = close;
     h.build(m);
-    // boots: heavy, up to the shin; gloves up the wrist
-    for (int s2 = 0; s2 < 2; s2++) {
-        m.capsule(h.foot[s2] + Vec3{0, 0.03f, -0.11f}, h.foot[s2] + Vec3{0, 0.22f, -0.13f}, 0.075f, 0.07f, rubber);
-        m.ellipsoid(h.hand[s2], {0.05f, 0.06f, 0.05f}, rubber, 0.6f);
+    const float B = h.bulk;
+    // ----- on the body (in the body's own frame: it leans and turns with the walk)
+    m.push_pose(h.hip_c, h.lean, h.twist * 0.6f);
+    const float py = h.hip_c.y, T = h.torso;
+    const float fz = h.chest.z * 1.02f * B, bz = -h.chest.z * 1.0f * B; // front and back of the chest
+    m.tube({0, py + T * 0.22f, h.belly.z * 0.95f * B + 0.004f}, {0, py + T * 0.9f, h.chest.z * 0.82f * B + 0.004f}, 0.007f, rubber2, false, 0.5f); // the zip
+    if (close) {
+        m.box({0.0f, py + T * 0.88f, h.chest.z * 0.82f * B + 0.012f}, {0.008f, 0.014f, 0.004f}, steel);                       // its pull
+        for (int sd = -1; sd <= 1; sd += 2) {
+            m.tube({sd * h.belly.x * 0.98f * B, py + 0.05f, 0}, {sd * h.chest.x * 1.04f * B, py + T * 0.8f, 0}, 0.006f, seam, false, 0.5f); // side seams
+            m.box({sd * 0.085f, py + T * 0.7f, fz + 0.006f}, {0.045f, 0.05f, 0.01f}, suit2);                                       // chest pockets
+            m.box({sd * 0.085f, py + T * 0.745f, fz + 0.013f}, {0.047f, 0.012f, 0.006f}, seam);                                     // their flaps
+        }
     }
-    m.push_pose(h.chest_c, h.lean);
-    m.box(h.chest_c + Vec3{0, -0.03f, -0.2f}, {0.12f, 0.2f, 0.07f}, {0.2f, 0.2f, 0.18f});          // the tank's harness plate
-    m.tube(h.chest_c + Vec3{0, -0.2f, -0.27f}, h.chest_c + Vec3{0, 0.16f, -0.27f}, 0.075f, {0.82f * g, 0.8f * g, 0.76f * g}); // air tank
-    m.box(h.chest_c + Vec3{0, 0.02f, -0.35f}, {0.08f, 0.02f, 0.004f}, accent);                       // stripe
-    m.ellipsoid(h.chest_c + Vec3{0.0f, 0.02f, 0.13f}, {0.05f, 0.05f, 0.012f}, rubber, 0.6f);        // the biohazard patch
-    m.ellipsoid(h.chest_c + Vec3{0.0f, 0.02f, 0.138f}, {0.03f, 0.03f, 0.01f}, suit, 0.5f);
+    // the harness: straps over both shoulders down to the belt, a chest strap and a buckle
+    for (int sd = -1; sd <= 1; sd += 2) {
+        m.capsule({sd * 0.09f, py + T * 0.35f, fz * 0.92f}, {sd * 0.1f, py + T * 0.86f, fz * 0.95f}, 0.012f, 0.012f, webbing, false);
+        m.capsule({sd * 0.1f, py + T * 0.86f, fz * 0.95f}, {sd * 0.12f, py + T + 0.02f, 0.0f}, 0.012f, 0.012f, webbing, false);
+        m.capsule({sd * 0.12f, py + T + 0.02f, 0.0f}, {sd * 0.09f, py + T * 0.8f, bz - 0.01f}, 0.012f, 0.012f, webbing, false);
+    }
+    m.box({0, py + T * 0.68f, fz + 0.012f}, {0.1f, 0.012f, 0.006f}, webbing);
+    m.box({0, py + T * 0.68f, fz + 0.02f}, {0.02f, 0.016f, 0.006f}, steel);
+    // the biohazard patch
+    m.ellipsoid({0.0f, py + T * 0.56f, fz * 0.97f}, {0.045f, 0.045f, 0.012f}, rubber, 0.6f);
+    m.ellipsoid({0.0f, py + T * 0.56f, fz * 0.97f + 0.006f}, {0.028f, 0.028f, 0.01f}, suit, 0.5f);
+    // the air tank: a cylinder with domed ends on a back plate, a valve, a regulator, a stripe
+    const Rgb tank{0.78f * g, 0.78f * g, 0.74f * g};
+    const float tz = bz - 0.085f;
+    m.box({0, py + T * 0.62f, bz - 0.012f}, {0.11f, 0.19f, 0.014f}, rubber2);
+    m.tube({0, py + T * 0.32f, tz}, {0, py + T * 0.92f, tz}, 0.072f, tank, false);
+    m.ellipsoid({0, py + T * 0.92f, tz}, {0.072f, 0.05f, 0.072f}, tank, 0.6f);
+    m.ellipsoid({0, py + T * 0.32f, tz}, {0.072f, 0.04f, 0.072f}, tank, 0.6f);
+    const ModelBuilder::Ring stripe[2] = {{{0, py + T * 0.7f, tz}, 0.075f, 0.075f}, {{0, py + T * 0.74f, tz}, 0.075f, 0.075f}};
+    m.loft(stripe, 2, accent);                                                                                                            // stripe
+    m.tube({0, py + T * 0.92f + 0.04f, tz}, {0, py + T * 0.92f + 0.08f, tz}, 0.016f, steel);                                              // valve
+    if (close) {
+        m.torus({0, py + T * 0.92f + 0.09f, tz}, {0, 1, 0}, 0.026f, 0.006f, rubber2);                                                    // its hand wheel
+        m.box({0.035f, py + T * 0.92f + 0.06f, tz}, {0.02f, 0.016f, 0.016f}, steel);                                                      // regulator
+    }
+    for (int sd = -1; sd <= 1; sd += 2) m.box({sd * 0.075f, py + T * 0.5f, tz}, {0.008f, 0.012f, 0.08f}, webbing);                        // tank straps
+    // the belt, its buckle, a pouch on each hip
+    m.torus({0, py + 0.07f, 0.0f}, {0, 1, 0}, (h.hip_w + h.limb_r * 1.2f) * B, 0.016f, webbing);
+    m.box({0, py + 0.07f, h.belly.z * 0.98f * B + 0.012f}, {0.03f, 0.02f, 0.008f}, steel);
+    for (int sd = -1; sd <= 1; sd += 2) {
+        m.box({sd * (h.hip_w + h.limb_r * 1.2f) * B, py + 0.03f, 0.04f}, {0.025f, 0.05f, 0.05f}, suit2);
+        if (close) m.box({sd * ((h.hip_w + h.limb_r * 1.2f) * B + 0.005f), py + 0.075f, 0.04f}, {0.026f, 0.012f, 0.052f}, seam);
+    }
     m.pop_pose();
-    m.box(h.hip_c + Vec3{0, 0.06f, 0}, {0.2f, 0.035f, 0.14f}, rubber);                               // belt
-    // the hood, the visor, the respirator and its two filters
-    m.ellipsoid(h.head_c + Vec3{0, 0.02f, -0.02f}, {0.15f, 0.17f, 0.16f}, suit);
-    m.ellipsoid(h.head_c + Vec3{0, 0.03f, 0.1f}, {0.105f, 0.075f, 0.05f}, {0.05f, 0.06f, 0.07f}, 0.8f);  // visor
-    m.ellipsoid(h.head_c + Vec3{0, -0.06f, 0.12f}, {0.065f, 0.055f, 0.06f}, rubber, 0.7f);           // respirator
-    for (int s2 = -1; s2 <= 1; s2 += 2) m.tube(h.head_c + Vec3{s2 * 0.06f, -0.08f, 0.13f}, h.head_c + Vec3{s2 * 0.1f, -0.1f, 0.17f}, 0.032f, rubber);
-    m.box(h.shoulder[1] + Vec3{0.012f, -0.13f, 0}, {0.053f, 0.03f, 0.053f}, accent);                 // arm band (who's who)
+    // ----- the hose from the regulator over the right shoulder round to the mask's side
+    {
+        Vec3 up{0, std::cos(h.lean), std::sin(h.lean)}, fwd{0, -std::sin(h.lean), std::cos(h.lean)};
+        Vec3 a = h.hip_c + up * (T * 0.92f + 0.06f) + fwd * (bz - 0.085f) + Vec3{0.04f, 0, 0};
+        Vec3 c = h.head_c + Vec3{0.075f, -0.11f, 0.08f};
+        Vec3 b = h.shoulder[1] + Vec3{-0.02f, 0.08f, -0.06f};
+        const int N = close ? 6 : 3;
+        Vec3 prev = a;
+        for (int k = 1; k <= N; k++) {
+            float t = (float)k / N;
+            Vec3 p = a * ((1 - t) * (1 - t)) + b * (2 * (1 - t) * t) + c * (t * t);
+            m.tube(prev, p, 0.014f, rubber2, false, 0.5f);
+            prev = p;
+        }
+    }
+    // ----- arms and legs: knee pads, heavy gloves with tape at the cuff, boots with tape at the top
+    for (int sd = 0; sd < 2; sd++) {
+        Vec3 d = h.hand_dir[sd];
+        m.capsule(h.wrist[sd] - d * 0.075f, h.wrist[sd] + d * 0.02f, h.arm_r * 1.1f * B, h.arm_r * 0.95f * B, rubber, false);  // glove gauntlet
+        m.torus(h.wrist[sd] - d * 0.07f, d, h.arm_r * 1.12f * B, 0.012f, tape);
+        Vec3 kd = h.ankle[sd] - h.knee[sd];
+        float kl = kd.len();
+        kd = kl > 1e-4f ? kd * (1.0f / kl) : Vec3{0, -1, 0};
+        m.capsule(h.ankle[sd] + Vec3{0, -0.02f, 0}, h.ankle[sd] - kd * 0.2f, h.limb_r * 0.8f * B, h.limb_r * 0.82f * B, rubber, false);  // boot shaft
+        m.torus(h.ankle[sd] - kd * 0.2f, kd, h.limb_r * 0.84f * B, 0.012f, tape);
+        if (close) {
+            Vec3 kf = h.knee[sd] + Vec3{0, 0.0f, h.limb_r * 0.95f * B};
+            m.ellipsoid(kf, {h.limb_r * 0.85f, h.limb_r * 0.95f, 0.02f}, rubber2, 0.6f);                                           // knee pad
+            Vec3 mid = h.knee[sd] + (h.hip_c + Vec3{(sd ? 1.0f : -1.0f) * h.hip_w, 0, 0} - h.knee[sd]) * 0.45f;
+            m.box(mid + Vec3{(sd ? 1.0f : -1.0f) * h.limb_r * 1.18f * B, 0, 0}, {0.012f, 0.055f, 0.045f}, suit2);                   // cargo pocket
+        }
+    }
+    m.box(h.shoulder[1] + Vec3{0.014f, -0.13f, 0}, {0.056f, 0.032f, 0.056f}, accent);                                               // arm band (who's who)
+    // ----- the head: hood, neck seal, mask
+    m.push_pose(h.head_c, h.head_tilt);
+    const Vec3 hc = h.head_c;
+    m.ellipsoid(hc + Vec3{0, 0.02f, -0.025f}, {0.148f, 0.168f, 0.158f}, suit);                                                         // the hood
+    m.torus(hc + Vec3{0, -0.15f, -0.01f}, {0, 1, 0.15f}, 0.1f, 0.018f, seam);                                                          // where it meets the suit
+    // the mask: a rubber face seal, a big lens in a frame, the respirator, two filters
+    m.ellipsoid(hc + Vec3{0, -0.01f, 0.085f}, {0.118f, 0.13f, 0.07f}, rubber);
+    m.ellipsoid(hc + Vec3{0, 0.035f, 0.13f}, {0.09f, 0.062f, 0.03f}, glass, 0.8f);
+    if (close) m.ellipsoid(hc + Vec3{-0.035f, 0.055f, 0.152f}, {0.025f, 0.012f, 0.008f}, {0.32f, 0.38f, 0.42f}, 0.5f);               // a glint on the lens
+    m.torus(hc + Vec3{0, 0.035f, 0.13f}, {0, 0, 1}, 0.088f, 0.013f, rubber2);                                                          // the lens frame
+    m.ellipsoid(hc + Vec3{0, -0.07f, 0.15f}, {0.05f, 0.046f, 0.045f}, rubber, 0.7f);                                                   // respirator
+    m.box(hc + Vec3{0, -0.085f, 0.192f}, {0.022f, 0.018f, 0.006f}, rubber2);                                                           // exhale valve
+    for (int sd = -1; sd <= 1; sd += 2) {
+        Vec3 f0 = hc + Vec3{sd * 0.055f, -0.085f, 0.15f}, f1 = hc + Vec3{sd * 0.105f, -0.115f, 0.185f};
+        m.tube(f0, f1, 0.034f, filter);
+        if (close) {
+            m.torus(f0 + (f1 - f0) * 0.35f, f1 - f0, 0.035f, 0.005f, rubber2);
+            m.torus(f0 + (f1 - f0) * 0.7f, f1 - f0, 0.035f, 0.005f, rubber2);
+            // head straps: from the mask's edge back round the hood
+            m.capsule(hc + Vec3{sd * 0.11f, 0.06f, 0.07f}, hc + Vec3{sd * 0.12f, 0.09f, -0.09f}, 0.008f, 0.008f, webbing, false);
+            m.capsule(hc + Vec3{sd * 0.115f, -0.04f, 0.07f}, hc + Vec3{sd * 0.12f, -0.03f, -0.1f}, 0.008f, 0.008f, webbing, false);
+        }
+    }
+    if (close) m.ellipsoid(hc + Vec3{0, 0.03f, -0.165f}, {0.06f, 0.05f, 0.012f}, webbing, 0.6f);                                     // the straps' back pad
+    m.pop_pose();
 }
 
 void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
@@ -720,9 +851,10 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
     h.crouch = p.crouch;
     const ItemType held = (ItemType)p.held;
     const bool holding = held != ItemType::None;
-    if (holding) { h.arm_a[1] = 0.7f; h.arm_eb[1] = 0.8f; } // the right hand held out in front
+    if (holding) { h.arm_a[1] = 0.7f; h.arm_eb[1] = 0.8f; h.grip[1] = 0.9f; } // the right hand held out in front, closed round it
     if (p.light_on) { h.arm_a[1] = 1.2f; h.arm_eb[1] = 0.25f; }
-    if (is_gun(held)) { h.arm_a[1] = 1.25f; h.arm_eb[1] = 0.4f; h.arm_a[0] = 1.35f; h.arm_eb[0] = 0.25f; }
+    if (is_gun(held)) { h.arm_a[1] = 1.25f; h.arm_eb[1] = 0.4f; h.arm_a[0] = 1.35f; h.arm_eb[0] = 0.25f; h.grip[0] = h.grip[1] = 0.9f; }
+    if (p.light_on) h.grip[1] = 0.9f;
     if (p.use_t < 0.9f) { float u = std::sin(p.use_t / 0.9f * PI); h.arm_a[1] = 0.7f + u * 1.6f; h.arm_eb[1] = 0.8f + u * 1.2f; } // drinking / throwing
     // emotes: a wave, a point, sitting down, a dance
     float et = p.emote_t;
@@ -734,19 +866,35 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
                 m.push_pose({0, 0, 0}, 0, std::sin(et * 3.5f) * 0.6f); break;
         default: break;
     }
-    hazmat_suit(m, h, {c[0], c[1], c[2]}, (float)(p.id & 1) * 0.4f);
+    const float pd = (Vec2{p.pos.x, p.pos.z} - Vec2{cam_.eye.x, cam_.eye.z}).len();
+    hazmat_suit(m, h, {c[0], c[1], c[2]}, (float)(p.id & 1) * 0.4f, pd < (s_.entity_detail < 0.8f ? 4.5f : 9.0f)); // (the small parts only up close)
     if (p.emote == 4) m.pop_pose();
-    // what's in the right hand
-    Vec3 hd = h.hand[1];
+    // what's in the right hand (1.4: it sits in the closed fist and follows the hand: torches and guns point
+    // along the forearm, bottles and tools stand across the grip, nothing floats or pokes into the body)
+    Vec3 hd = h.hand[1], d = h.hand_dir[1];
+    Vec3 grip_ax = Vec3{0, 1, 0} - d * d.y;                 // across the fist (thumb up)
+    float gl = grip_ax.len();
+    grip_ax = gl > 0.2f ? grip_ax * (1.0f / gl) : Vec3{0, 0, 1};
     const Rgb dark{0.12f, 0.12f, 0.13f}, steel{0.45f, 0.46f, 0.5f};
-    if (p.light_on || held == ItemType::Flashlight) m.tube(hd, hd + Vec3{0, 0.02f, 0.22f}, 0.025f, dark);
-    else if (held == ItemType::Crowbar) m.tube(hd + Vec3{0, -0.25f, 0.05f}, hd + Vec3{0, 0.35f, 0.12f}, 0.014f, {0.6f, 0.08f, 0.06f});
-    else if (is_gun(held)) { m.box(hd + Vec3{0, 0.03f, 0.18f}, {0.025f, 0.04f, 0.17f}, dark); m.tube(hd + Vec3{0, 0.04f, 0.33f}, hd + Vec3{0, 0.04f, held == ItemType::Pistol ? 0.4f : 0.62f}, 0.012f, steel); }
-    else if (holding) { // a bottle, a can, a box: something small
+    if (p.light_on || held == ItemType::Flashlight) {
+        m.tube(hd - d * 0.05f, hd + d * 0.12f, 0.022f, dark);                       // body
+        m.tube(hd + d * 0.12f, hd + d * 0.17f, 0.032f, dark);                       // head
+        if (p.light_on) m.ellipsoid(hd + d * 0.172f, {0.026f, 0.026f, 0.026f}, {1.0f, 0.96f, 0.8f}, 0.5f);
+    } else if (held == ItemType::Crowbar) {
+        Vec3 a = hd - grip_ax * 0.18f, b = hd + grip_ax * 0.45f;
+        m.tube(a, b, 0.013f, {0.6f, 0.08f, 0.06f});
+        m.tube(b, b + d * 0.06f + grip_ax * 0.02f, 0.011f, {0.6f, 0.08f, 0.06f}); // the hook
+    } else if (is_gun(held)) {
+        Vec3 c = hd + d * 0.12f + grip_ax * 0.03f;
+        m.box(c, {0.025f, 0.04f, 0.17f}, dark);
+        m.tube(c + d * 0.15f, c + d * (held == ItemType::Pistol ? 0.24f : 0.46f), 0.012f, steel);
+    } else if (holding) { // a bottle, a can, a box: something small, standing in the hand
         bool drink = held == ItemType::AlmondWater || held == ItemType::EnergyDrink || held == ItemType::MemoryJuice || held == ItemType::SuperAlmond ||
                      held == ItemType::LiquidPain || held == ItemType::CashewWater || held == ItemType::LuckyMilk || held == ItemType::LiquidSilence;
-        if (drink) m.tube(hd + Vec3{0, -0.03f, 0.02f}, hd + Vec3{0, 0.14f, 0.02f}, 0.03f, {0.7f, 0.82f, 0.92f});
-        else m.box(hd + Vec3{0, 0.02f, 0.04f}, {0.04f, 0.035f, 0.05f}, {0.8f, 0.78f, 0.7f});
+        if (drink) {
+            m.tube(hd - grip_ax * 0.06f, hd + grip_ax * 0.1f, 0.03f, {0.7f, 0.82f, 0.92f});
+            m.tube(hd + grip_ax * 0.1f, hd + grip_ax * 0.13f, 0.012f, {0.9f, 0.9f, 0.9f}); // the cap
+        } else m.box(hd + grip_ax * 0.02f, {0.04f, 0.035f, 0.05f}, {0.8f, 0.78f, 0.7f});
     }
     if (!p.alive) m.pop_pose();
     flush_dyn(spr_[SPR_GRIT]);
@@ -793,6 +941,25 @@ void Renderer::draw_viewmodel(const ViewModel& vm_in) {
         m.ellipsoid(hand, {0.045f, 0.04f, 0.055f}, skin);
         for (int k = 0; k < 4; k++) m.capsule(hand + Vec3{-0.03f + k * 0.02f, 0.0f, -0.04f}, hand + Vec3{-0.03f + k * 0.02f, -0.02f + u * 0.02f, -0.09f}, 0.011f, 0.009f, skin);
     }
+    // 1.4: a gloved fist round whatever you're holding: curled fingers and a thumb, a rubber gauntlet taped at
+    // the cuff, then the suit's sleeve back toward the elbow
+    const Rgb tape{0.5f, 0.5f, 0.48f}, crease{0.66f, 0.54f, 0.1f};
+    auto glove = [&](Vec3 c, Vec3 elbow) {
+        Vec3 back = elbow - c;
+        float bl = back.len();
+        back = bl > 1e-4f ? back * (1.0f / bl) : Vec3{0, 0, 1};
+        m.ellipsoid(c, {0.032f, 0.036f, 0.046f}, skin, 0.8f);
+        for (int k = 0; k < 4; k++) {
+            float x = -0.019f + k * 0.0125f;
+            m.capsule(c + Vec3{x, 0.016f, -0.03f}, c + Vec3{x, -0.006f, -0.042f}, 0.0095f, 0.009f, skin, false);
+            m.capsule(c + Vec3{x, -0.006f, -0.042f}, c + Vec3{x * 0.9f, -0.026f, -0.026f}, 0.009f, 0.008f, skin);
+        }
+        m.capsule(c + Vec3{-0.03f, 0.008f, 0.004f}, c + Vec3{-0.03f, 0.022f, -0.032f}, 0.0105f, 0.009f, skin);   // thumb
+        m.capsule(c + back * 0.03f, c + back * 0.095f, 0.035f, 0.04f, skin, false);                               // gauntlet
+        m.torus(c + back * 0.09f, back, 0.041f, 0.0065f, tape);
+        m.capsule(c + back * 0.095f, elbow, 0.036f, 0.045f, sleeve, false);
+        m.torus(c + back * (0.095f + (bl - 0.095f) * 0.55f), back, 0.042f, 0.006f, crease);                      // a fold in the sleeve
+    };
     // hand position: lower right, bobbing with your steps, kicking back when you fire
     float bx = 0.17f + vm.sway_x, by = -0.17f + std::sin(vm.bob) * 0.008f + vm.sway_y, bz = -0.42f + vm.kick * 0.06f;
     Vec3 grip{bx, by, bz};
@@ -807,8 +974,7 @@ void Renderer::draw_viewmodel(const ViewModel& vm_in) {
         float u = vm.use, arc = std::sin(u * PI);
         Vec3 hand = thrown ? Vec3{0.18f - u * 0.1f, -0.2f + arc * 0.25f, -0.42f - u * 0.4f}
                            : Vec3{0.16f - arc * 0.13f, -0.22f + arc * 0.16f, -0.4f + arc * 0.17f};
-        m.capsule(hand + Vec3{0.06f, -0.12f, 0.25f}, hand + Vec3{0.01f, -0.03f, 0.06f}, 0.04f, 0.035f, sleeve);
-        m.ellipsoid(hand, {0.04f, 0.045f, 0.05f}, skin);
+        glove(hand, hand + Vec3{0.06f, -0.14f, 0.27f});
         if (!(thrown && u > 0.55f)) { // (the thrown thing has left your hand)
             m.push_pose(hand, drink ? -arc * 0.9f : 0.0f);
             if (drink) {
@@ -842,8 +1008,7 @@ void Renderer::draw_viewmodel(const ViewModel& vm_in) {
             m.push_pose(grip + Vec3{0, 0.03f, 0.1f}, 0.25f);
             m.box(grip + Vec3{0, 0.0f, 0.2f}, {0.02f, 0.04f, 0.12f}, wood);                           // stock
             m.pop_pose();
-            m.capsule(grip + Vec3{-0.02f, 0.0f, -0.28f}, grip + Vec3{-0.12f, -0.2f, -0.1f}, 0.022f, 0.035f, sleeve); // other hand on the pump
-            m.ellipsoid(grip + Vec3{-0.012f, 0.012f, -0.28f}, {0.03f, 0.03f, 0.045f}, skin, 0.8f);
+            glove(grip + Vec3{-0.012f, 0.012f, -0.28f}, grip + Vec3{-0.12f, -0.2f, -0.1f}); // other hand on the pump
         } else { // rifle
             m.box(grip + Vec3{0, 0.05f, -0.05f}, {0.02f, 0.035f, 0.12f}, olive);                     // receiver
             m.box(grip + Vec3{0, 0.05f, -0.26f}, {0.022f, 0.028f, 0.1f}, polymer);                   // handguard
@@ -854,12 +1019,10 @@ void Renderer::draw_viewmodel(const ViewModel& vm_in) {
             m.box(grip + Vec3{0, -0.04f, -0.07f}, {0.012f, 0.05f, 0.022f}, polymer);                 // magazine
             m.pop_pose();
             m.box(grip + Vec3{0, 0.04f, 0.15f}, {0.02f, 0.035f, 0.08f}, olive);                      // stock
-            m.capsule(grip + Vec3{-0.02f, 0.02f, -0.25f}, grip + Vec3{-0.12f, -0.2f, -0.1f}, 0.022f, 0.035f, sleeve);
-            m.ellipsoid(grip + Vec3{-0.012f, 0.025f, -0.25f}, {0.03f, 0.03f, 0.045f}, skin, 0.8f);
+            glove(grip + Vec3{-0.012f, 0.025f, -0.25f}, grip + Vec3{-0.12f, -0.2f, -0.1f});
         }
         // your hand on the grip and the arm running out of frame
-        m.ellipsoid(grip + Vec3{0, -0.005f, 0.01f}, {0.03f, 0.035f, 0.045f}, skin, 0.8f);
-        m.capsule(grip + Vec3{0, -0.02f, 0.03f}, grip + Vec3{0.06f, -0.2f, 0.25f}, 0.03f, 0.042f, sleeve);
+        glove(grip + Vec3{0, -0.005f, 0.01f}, grip + Vec3{0.06f, -0.2f, 0.25f});
         m.pop_pose();
     } else if (vm.item == ItemType::Crowbar) {
         float sw = vm.swing; // 0..1 through the swing arc
@@ -872,16 +1035,14 @@ void Renderer::draw_viewmodel(const ViewModel& vm_in) {
         m.tube(b, b + Vec3{0.0f, 0.04f, -0.06f}, 0.011f, red);                 // the hook
         m.tube(b + Vec3{0.0f, 0.04f, -0.06f}, b + Vec3{0.0f, 0.0f, -0.09f}, 0.01f, steel);
         m.tube(a, a + Vec3{0, -0.03f, 0.03f}, 0.011f, steel);                   // the flat end
-        m.ellipsoid(g2, {0.03f, 0.035f, 0.045f}, skin, 0.8f);
-        m.capsule(g2 + Vec3{0, -0.02f, 0.03f}, g2 + Vec3{0.06f, -0.2f, 0.25f}, 0.03f, 0.042f, sleeve);
+        glove(g2, g2 + Vec3{0.06f, -0.2f, 0.25f});
         m.pop_pose();
     } else { // flashlight
         Vec3 g = grip + Vec3{0.02f, 0.03f, 0};
         m.tube(g + Vec3{0, 0, 0.08f}, g + Vec3{0, 0, -0.1f}, 0.019f, {0.13f, 0.13f, 0.14f});
         m.capsule(g + Vec3{0, 0, -0.1f}, g + Vec3{0, 0, -0.15f}, 0.022f, 0.03f, {0.2f, 0.2f, 0.22f}, false);
         m.tube(g + Vec3{0, 0, -0.15f}, g + Vec3{0, 0, -0.152f}, 0.029f, vm.light_on ? Rgb{2.0f, 2.0f, 1.8f} : Rgb{0.4f, 0.4f, 0.4f});
-        m.ellipsoid(g + Vec3{0, -0.01f, 0}, {0.03f, 0.035f, 0.05f}, skin, 0.8f);
-        m.capsule(g + Vec3{0, -0.02f, 0.03f}, g + Vec3{0.06f, -0.2f, 0.25f}, 0.03f, 0.042f, sleeve);
+        glove(g + Vec3{0, -0.01f, 0}, g + Vec3{0.06f, -0.2f, 0.25f});
     }
     } // (holding)
     flush_dyn(spr_[SPR_GRIT]);

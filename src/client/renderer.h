@@ -241,7 +241,7 @@ private:
     void billboard(Vec3 center, float w, float h, uint32_t rgba, float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1);
     void draw_entity(const World& w, const DrawEntity& e, float time);
     void draw_player(const World& w, const DrawPlayer& p, float time);
-    void hazmat_suit(class ModelBuilder& m, struct Humanoid& h, struct Rgb accent, float wear);
+    void hazmat_suit(class ModelBuilder& m, struct Humanoid& h, struct Rgb accent, float wear, bool close = true);
 };
 
 uint32_t rgba(float r, float g, float b, float a = 1);

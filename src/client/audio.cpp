@@ -824,6 +824,26 @@ void Audio::mix(int16_t* out, int frames) {
         }
     };
     for (Voice& v : voices_) run(v);
+    // 1.4: the room answers back: sound effects (not music or voices) go through a damped feedback delay with
+    // two taps, so a tiled hall rings and a cramped office stays dry
+    if (room_wet_ > 0.01f) {
+        const size_t cap = (size_t)rate_; // a second, stereo interleaved below
+        if (echo_.size() != cap * 2) { echo_.assign(cap * 2, 0.0f); echo_pos_ = 0; }
+        size_t d1 = (size_t)(std::max(0.02f, std::min(0.45f, room_size_)) * rate_);
+        size_t d2 = (size_t)(d1 * 1.37f) % cap;
+        const float fb = 0.32f + room_wet_ * 0.5f, damp = 0.35f;
+        for (int i = 0; i < frames; i++) {
+            for (int c = 0; c < 2; c++) {
+                size_t r1 = ((echo_pos_ + cap - d1) % cap) * 2 + c, r2 = ((echo_pos_ + cap - d2) % cap) * 2 + (1 - c);
+                float e = (echo_[r1] + echo_[r2]) * 0.5f;
+                echo_lp_[c] += damp * (e - echo_lp_[c]);            // each bounce loses its highs
+                float in = acc[(size_t)i * 2 + c];
+                echo_[echo_pos_ * 2 + c] = in + echo_lp_[c] * fb;
+                acc[(size_t)i * 2 + c] = in + echo_lp_[c] * room_wet_;
+            }
+            echo_pos_ = (echo_pos_ + 1) % cap;
+        }
+    }
     // voices: each speaker's stream, 60 ms buffered before it starts (so packets arriving unevenly don't stutter)
     for (VoiceOut& v : vout_) {
         if (v.ring.empty()) continue;

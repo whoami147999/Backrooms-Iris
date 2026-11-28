@@ -892,8 +892,9 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
         for (int i = 0; i < IRIS_MAX_PLAYERS; i++)
             if (players[i].active && (Vec2{players[i].st.pos.x, players[i].st.pos.z} - goal).len() < 1.5f) gy = players[i].st.pos.y;
         bool on_stairs = world.mall_stair(e.pos.x, e.pos.z) >= 0;
-        if (gy - e.y > 2.0f) goal = world.mall_stair_end(e.pos, on_stairs);
-        else if (e.y - gy > 2.0f) goal = world.mall_stair_end(e.pos, !on_stairs);
+        Vec2 foot = world.mall_stair_end(e.pos, false), head = world.mall_stair_end(e.pos, true);
+        if (gy - e.y > 2.0f) goal = (on_stairs || (foot - e.pos).len() < 1.2f) ? head : foot;      // to the foot, then up
+        else if (e.y - gy > 2.0f) goal = (on_stairs || (head - e.pos).len() < 1.2f) ? foot : head; // to the top, then down
     }
     Vec2 aim = goal;
     bool blocked = world.segment_blocked(e.pos, goal) || world.info().wall_h < 1.7f; // low walls: always path
