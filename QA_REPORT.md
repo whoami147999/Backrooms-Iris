@@ -1,0 +1,136 @@
+# QA report, version 1.6
+
+This covers the bugs reported against 1.5 and the ones found while testing 1.6. Each entry has a severity,
+how to reproduce it, what caused it, what changed and how the fix was checked. "Test" means a check in
+`tests/core_tests.cpp`, which runs with `ctest` (or `./build/iris_core_tests`).
+
+Severity: S1 breaks a run or multiplayer, S2 is a serious gameplay or visual problem, S3 is minor.
+
+## Audio
+
+### QA-01 Gunshots sometimes make no sound (S2)
+
+Steps: hold the rifle and fire quickly, or watch another player shoot in multiplayer.
+
+Cause: there was no "a shot happened" event. The client guessed a shot by watching the weapon cooldown
+timer drop between frames. Fast rifle fire, or a frame landing at the wrong moment, made the drop too small
+to notice. Other players' shots were never played at all.
+
+Fix: each player now has a shot counter (with the item and whether it was a dry click), set by the host's
+sim and sent over the network. The client plays one sound per step of the counter. Your own shots play at
+your position and other players' shots play from where they stand, muffled by walls like other sounds.
+The protocol version went from 12 to 13.
+
+Verification: `test_16_shots` fires the pistol, shotgun, rifle and crowbar 40 times each and checks that
+every shot moves the counter by exactly one, names the right item and survives a network round trip. It
+also checks that an empty shotgun sends a dry click. `test_16_anim_sync` checks that a second client sees
+the first client's shot count.
+
+## Level transitions
+
+### QA-02 Skipping levels, double transitions (S1)
+
+Steps: walk into an exit with two players at once, stand in an exit after arriving, or touch an exit from
+behind its wall.
+
+Cause: any touch that passed the checks set the next level directly, inside the per-player update. Two
+touches in one tick, or a spawn point close to a door, could fire more than once.
+
+Fix: level changes go through a small state machine in `GameSim`: normal, requested, loading, then resumed
+with a 1.5 second grace period before any exit can fire again. `request_exit` checks the player, distance,
+side of the wall, the objective lock and the current state. `request_level` checks the level id. Only the
+host's sim runs this; clients only send movement.
+
+Verification: `test_16_transit` covers a junk level id, a missing player slot, the wrong side of the wall,
+too far away, a locked exit (ticking for two seconds at the door without moving on), two players touching
+in the same tick (one transition), a level request during a change, everyone moved to the new spawn, and
+the grace period after arriving.
+
+## Animation and held items
+
+### QA-03 Multiplayer animation state (S2)
+
+Steps: two players, one shooting, swinging, crouching, jumping or waving.
+
+Cause: remote players showed walking, crouching, held items and emotes, but not shots, swings or jumps.
+
+Fix: remote players now kick their gun up and show a muzzle flash after a shot, bring the crowbar down in
+an arc after a swing and pull their knees up in a jump. All of it comes from synced state (shot timer, shot
+counter, height), so a late joiner or a lost packet catches up on the next snapshot.
+
+Verification: `test_16_anim_sync` connects two clients to a host, the second one a second late, drops every
+fifth input packet and checks held item, shot count, shot item, emote and position on the second client.
+
+### QA-04 Shoot, swing and throw only with the right item (S3)
+
+The host already rejects a held item the player doesn't own, and attack actions are tied to the selected
+item. The first-person recoil only plays for guns and the arc only for the crowbar. Nothing changed here
+beyond checking it.
+
+## Gameplay
+
+### QA-05 Stamina drains while running into a wall (S3)
+
+Cause: stamina drained whenever sprint was held and the stick was forward, even when the player didn't move.
+
+Fix: stamina is worked out after collision, from how fast you actually moved. Pushing into a wall recovers
+stamina instead.
+
+Verification: `test_stamina` checks that open sprinting still drains it and that 3 seconds against a wall
+leaves it above 0.97.
+
+### QA-06 Objectives only near spawn, wrong markers and text (S2)
+
+Cause: objectives were picked from cells close to the start, only three of them, and the text, the marker
+and the model came from different tables.
+
+Fix: 5 to 8 objectives per level, spread by distance from spawn with a minimum gap. The label ("TOKEN",
+"PUMP", "SEED BAG") comes from one function that the HUD, marker and prop model all use. Optional
+objectives say so. Objective props are always sent to clients, however far away they are. The Level 7
+field recorder became a waterproof log. Markers have a dark backing so they read on bright levels.
+
+## Collision
+
+### QA-07 Mall hitboxes (S2)
+
+Steps: walk along the mall's upper walkway above a bench, planter or kiosk.
+
+Cause: furniture collision ignored height, so things on the ground floor blocked you on the floor above.
+
+Fix: furniture only collides with what's at your height. The car park uses the same rule per deck.
+
+Verification: the mall walk tool (400 random walks over all three floors, 0 stuck) and the new flight test
+(both flights climbed, 0 m to 9.2 m).
+
+## Visuals
+
+### QA-08 Levels 3, 6, 8, 36 and 51 nearly black (S2)
+
+Fix: higher ambient light on those levels, a small automatic lift on the darkest ones, and a brightness
+setting under Graphics. Dark levels are still dark.
+
+### QA-09 Airport floor looks missing (S2)
+
+Cause: the window texture painted everything below the horizon black, so the apron outside looked like a
+hole.
+
+Fix: a floodlit apron with a taxi line, stop bar and blue edge lights.
+
+### QA-10 THE END grey void (S3)
+
+Cause: a plain grey floor blending into grey fog.
+
+Fix: carpet tiles laid in alternating directions, with seams and stains.
+
+### QA-11 Hotbar numbers covering the icons (S3)
+
+Fix: the key number sits on a tab above each slot and the item count has its own backing.
+
+## Not fixed in 1.6
+
+- Reload animations: the guns don't reload in this game, so there is nothing to animate.
+- Fall damage: there isn't any in the game, so the dev menu's "no fall damage" switch does nothing yet.
+- Extra floors on Level 5 and Level 188 are still not done.
+- The friend's list also asked for screenshot automation, a multi-seed tester, a network sync test and a
+  benchmark as separate tools. The network sync test is in the test suite; the dev flags (`--shot`, `--pos`,
+  `--seed`, `--dev-menu`) cover screenshots; the other tools live in a scratch folder and aren't in the repo.
