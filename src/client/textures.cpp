@@ -1128,13 +1128,25 @@ Image hazard_wall(int N) {
 Image decal_atlas(int N) {
     const int C = N / 4;
     Image im(N, N, 0);
+    // 1.6.1+: how solid each decal is. Stains, mould, cracks and scuffs used to be fully opaque near-black cut-outs, which
+    // looked like holes in pale surfaces (worst on the Vita, which has no film pass to soften them). Now they blend in.
+    auto opacity = [&](int k) {
+        switch (k) {
+            case DECAL_STAIN: case DECAL_STAIN2: case DECAL_MOLD: return 0.55f;
+            case DECAL_STREAK: case DECAL_SCUFF: case DECAL_PRINTS: return 0.45f;
+            case DECAL_CRACK: return 0.7f;
+            case DECAL_PUDDLE: return 0.75f;
+            case DECAL_VENT: return 0.85f;
+            default: return 1.0f;
+        }
+    };
     auto cell = [&](int k, auto fn) {
         int ox = (k % 4) * C, oy = (k / 4) * C;
         for (int y = 2; y < C - 2; y++)
             for (int x = 2; x < C - 2; x++) {
                 float u = (x + 0.5f) / C, v = (y + 0.5f) / C, r = 0, g = 0, b = 0, a = 0;
                 fn(x, y, u, v, r, g, b, a);
-                if (a > 0.5f) im.set(ox + x, oy + y, r, g, b, 1);
+                if (a > 0.5f) im.set(ox + x, oy + y, r, g, b, opacity(k));
             }
     };
     cell(DECAL_PAPER, [&](int x, int y, float u, float v, float& r, float& g, float& b, float& a) {
@@ -1239,6 +1251,21 @@ Image decal_atlas(int N) {
         }
         (void)x; (void)y;
     });
+    // transparent texels take the average colour of their cell, so filtering and mipmaps never darken a decal's edge
+    for (int k = 0; k < 16; k++) {
+        int ox = (k % 4) * C, oy = (k / 4) * C;
+        double sr = 0, sg = 0, sb = 0; int n = 0;
+        for (int y = 0; y < C; y++) for (int x = 0; x < C; x++) {
+            const uint8_t* p = &im.rgba[((size_t)(oy + y) * N + ox + x) * 4];
+            if (p[3]) { sr += p[0]; sg += p[1]; sb += p[2]; n++; }
+        }
+        if (!n) continue;
+        uint8_t ar = (uint8_t)(sr / n), ag = (uint8_t)(sg / n), ab = (uint8_t)(sb / n);
+        for (int y = 0; y < C; y++) for (int x = 0; x < C; x++) {
+            uint8_t* p = &im.rgba[((size_t)(oy + y) * N + ox + x) * 4];
+            if (!p[3]) { p[0] = ar; p[1] = ag; p[2] = ab; }
+        }
+    }
     return im;
 }
 

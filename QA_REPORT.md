@@ -184,3 +184,17 @@ doesn't show.
 ### QA-17 README screenshots showed fixed bugs (S3)
 
 The 1.6 screenshots were taken before the 1.6.1 fix. All of them were retaken with the current build.
+
+# Version 1.6.3
+
+### QA-18 Black cut-out shapes on pale surfaces, seen on a Vita (S3)
+
+Steps: PS Vita, Level 33, look at the upper walkway's ledge and the shop shutters.
+
+Cause (likely): decals were hard-edged and fully opaque, and stains, cracks and vent slots are drawn at 6 to
+22 percent brightness. The PC's film pass softens them; the Vita has none. Not reproduced on a PC.
+
+Fix: decals blend (stains and mould about half opaque, cracks 70 percent), and the clear texels around a decal
+take the decal's own average colour so filtering can't darken the edge.
+
+Verification: before and after screenshots on a PC in the Vita-style render path. Not tested on Vita hardware.

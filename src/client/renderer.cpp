@@ -1301,7 +1301,12 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
         glBindTexture(GL_TEXTURE_2D, tex_[mat]);
         bool emissive = mat == MAT_LIGHT;
         if (emissive) glFogf(GL_FOG_DENSITY, fog_density_ * 0.45f); // lights cut through the haze a bit
-        if (mat == MAT_DECAL || mat == MAT_CROP) { glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.5f); } // hard-edged details
+        if (mat == MAT_CROP) { glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.5f); } // hard-edged details
+        if (mat == MAT_DECAL) { // 1.6.1+: decals blend (stains, cracks and mould are translucent), only fully clear texels are dropped
+            glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.04f);
+            glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+        }
         // decals and light panels lie a hair off a wall / ceiling: always win the depth test (no z-fighting)
         const bool overlay = mat == MAT_DECAL || mat == MAT_LIGHT;
         if (overlay) { glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-1.0f, -4.0f); }
@@ -1314,6 +1319,7 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
                            (const void*)(uintptr_t)(g->first[mat] * sizeof(uint32_t)));
         }
         if (emissive) glFogf(GL_FOG_DENSITY, fog_density_);
+        if (mat == MAT_DECAL) { glDisable(GL_BLEND); glDepthMask(GL_TRUE); }
         if (mat == MAT_DECAL || mat == MAT_CROP) { glDisable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.02f); }
         if (overlay) glDisable(GL_POLYGON_OFFSET_FILL);
     }
