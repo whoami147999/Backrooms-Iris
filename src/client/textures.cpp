@@ -669,8 +669,17 @@ Image court_wall(int N) {
         float conc = 0.86f + (fbm(u, v, 3, 6, 3, 7081) - 0.5f) * 0.06f + grain(x, y, 7082) * 0.02f;
         bool frame = u > 0.26f && u < 0.74f && v > 0.18f && v < 0.72f;
         bool glass = u > 0.29f && u < 0.71f && v > 0.21f && v < 0.69f;
-        if (glass) { float l = 0.07f + (1.0f - v) * 0.05f; r = l; g = l; b = l * 1.1f; return; }
-        if (frame) { r = g = b = 0.62f; return; }
+        // 1.6: every window the same as the ground floor's real ones: a wooden frame, four panes, a lit room behind
+        bool mull = std::fabs(u - 0.5f) < 0.012f || std::fabs(v - 0.45f) < 0.012f;
+        if (glass && !mull) {
+            float t = (v - 0.21f) / 0.48f;                          // 0 top of the glass, 1 the sill
+            float wall = 0.34f + (1.0f - t) * 0.12f;               // the room's far wall, lamp-lit from above
+            r = wall; g = wall * 0.86f; b = wall * 0.62f;
+            if (t > 0.78f) { r *= 0.45f; g *= 0.42f; b *= 0.4f; }   // furniture against it
+            if (std::fabs((u - 0.29f) - (v - 0.21f) * 0.6f - 0.05f) < 0.02f) { r += 0.12f; g += 0.12f; b += 0.13f; } // a glint on the glass
+            return;
+        }
+        if (frame || (glass && mull)) { float l = 0.85f + grain(x, y, 7083) * 0.06f; r = 0.46f * l; g = 0.31f * l; b = 0.18f * l; return; }
         float sill = (v > 0.72f && v < 0.75f && u > 0.24f && u < 0.76f) ? -0.12f : 0.0f;
         r = g = b = conc + sill;
     });
