@@ -63,6 +63,14 @@ if(IRIS_BUILD_TESTS AND NOT VITA AND NOT CMAKE_CROSSCOMPILING)
   add_executable(iris_core_tests tests/core_tests.cpp src/client/tailscale.cpp)
   target_link_libraries(iris_core_tests PRIVATE iris_net)
   add_test(NAME core COMMAND iris_core_tests)
+  # 1.6.1: the multi-seed tester (also a ctest) and the chunk-building benchmark
+  add_executable(iris_seedcheck tools/seedcheck.cpp)
+  target_link_libraries(iris_seedcheck PRIVATE iris_core)
+  target_include_directories(iris_seedcheck PRIVATE src)
+  add_test(NAME seeds COMMAND iris_seedcheck 8)
+  add_executable(iris_bench tools/bench.cpp src/client/chunk_mesh.cpp)
+  target_link_libraries(iris_bench PRIVATE iris_core)
+  target_include_directories(iris_bench PRIVATE src)
 endif()
 
 # --------------------------------------------------------------------- client
