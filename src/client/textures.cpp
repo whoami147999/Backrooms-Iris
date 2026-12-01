@@ -722,7 +722,7 @@ Image planks(int N, float tone, float rr, float gg, float bb, uint32_t seed) {
         float edge = (y % P < 2) ? -0.2f : 0.0f;
         float butt = seam_x < 2 ? -0.18f : 0.0f;
         float gr = (vnoise(u * 3, v * 64 + row * 3.0f, 3, 64, seed + (uint32_t)row) - 0.5f) * 0.2f;
-        float knot = vnoise(u * 12, v * 12, 12, 12, seed + 7) > 0.83f ? -0.12f : 0.0f;
+        float knot = vnoise(u * 12, v * 12, 12, 12, seed + 7) > 0.86f ? -0.05f : 0.0f; // (1.6.1: fainter: the same knots repeated every metre)
         float l = tone + gr + edge + butt + knot + (hash01(seed, row, (x + off) / (N / 2), 2) - 0.5f) * 0.12f + grain(x, y, seed) * 0.03f;
         r = l * rr; g = l * gg; b = l * bb;
     });
@@ -1834,7 +1834,7 @@ void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
         case LevelId::Hub:
             out[MAT_WALL] = concrete(N / 2, N, 0.58f, 3701, true);
             out[MAT_FLOOR] = concrete(N, N, 0.50f, 3702, false);
-            out[MAT_CEIL] = concrete(N / 2, N / 2, 0.36f, 3703, false);
+            out[MAT_CEIL] = concrete(N, N, 0.42f, 3703, true); // (1.6.1: full resolution with formwork seams; it was a blurry half-size blotch)
             out[MAT_LIGHT] = light_panel(N / 4, N / 16, 0);
             out[MAT_BLOCK] = crate(N / 2);
             out[MAT_ROOF] = out[MAT_BLOCK];

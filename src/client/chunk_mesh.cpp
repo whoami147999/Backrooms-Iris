@@ -1591,7 +1591,8 @@ const DecalSet& decal_set(LevelId id) {
                                      {DECAL_STREAK, DECAL_CRACK, DECAL_MOLD, DECAL_VENT}, 4, 0.24f};
     static const DecalSet HOTEL{{DECAL_STAIN, DECAL_PAPER, DECAL_GLASS, DECAL_STAIN2}, 4, 0.10f, {DECAL_STREAK, DECAL_SCUFF, DECAL_OUTLET}, 3, 0.12f};
     static const DecalSet STONE{{DECAL_CRACK, DECAL_LEAVES, DECAL_STAIN, DECAL_STAIN2}, 4, 0.16f, {DECAL_CRACK, DECAL_MOLD, DECAL_STREAK}, 3, 0.14f};
-    static const DecalSet OUTSIDE{{DECAL_CRACK, DECAL_LEAVES, DECAL_STAIN2, DECAL_TRASH}, 4, 0.12f, {DECAL_STREAK, DECAL_CRACK}, 2, 0.06f};
+    // 1.6.1: outdoors only leaves and litter on the ground (cracks and stains were being stamped on grass and snow)
+    static const DecalSet OUTSIDE{{DECAL_LEAVES, DECAL_LEAVES, DECAL_TRASH}, 3, 0.08f, {DECAL_STREAK}, 1, 0.05f};
     static const DecalSet PARTY{{DECAL_PAPER, DECAL_CAN, DECAL_TRASH, DECAL_STAIN, DECAL_CRUMPLED}, 5, 0.20f, {DECAL_SCUFF, DECAL_OUTLET, DECAL_STREAK}, 3, 0.12f};
     static const DecalSet MOON{{DECAL_CRACK}, 1, 0.05f, {DECAL_CRACK}, 1, 0.03f};
     static const DecalSet NONE{{0}, 0, 0, {0}, 0, 0};

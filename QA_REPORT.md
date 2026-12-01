@@ -168,3 +168,19 @@ and 2Two's heat were changed to match. `test_sim_soak` now expects entities only
 - Level 22 is still an intact car park, where Wikidot's is a collapsed ruin.
 - Several wiki entities have no model in the game (Deathmoths, Death Rats, Clickers, The Thing, window
   entities), so those levels are empty instead.
+
+# Version 1.6.2
+
+### QA-15 Indoor decals on outdoor ground (S3)
+
+Cause: the outdoor decal set included cracks and stains, so they were stamped on grass and snow.
+Fix: outdoor levels only get leaves and litter on the ground, and streaks on walls.
+
+### QA-16 Blurry lobby ceiling, repeating knots on wooden walls (S3)
+
+Fix: the M.E.G. base ceiling texture is full resolution with seams; plank knots are fainter so the repeat
+doesn't show.
+
+### QA-17 README screenshots showed fixed bugs (S3)
+
+The 1.6 screenshots were taken before the 1.6.1 fix. All of them were retaken with the current build.
