@@ -70,6 +70,7 @@ if(IRIS_BUILD_CLIENT)
   set(IRIS_CLIENT_SOURCES
     src/client/main.cpp
     src/client/app.cpp
+    src/client/dev_menu.cpp
     src/client/session.cpp
     src/client/effects.cpp
     src/client/settings.cpp

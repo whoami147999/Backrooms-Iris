@@ -158,6 +158,24 @@ public:
     // sandbox tools (single player calls these directly; multiplayer sends them to the host)
     enum SandboxAction : uint8_t { SB_SPAWN_ENTITY, SB_SPAWN_ITEM, SB_GOD, SB_NOCLIP, SB_AUTOSPAWN, SB_FREEZE, SB_CLEAR, SB_HEAL, SB_TO_EXIT, SB_NEXT, SB_COUNT };
     void sandbox_cmd(int player, uint8_t action, uint8_t arg, float yaw);
+    // 1.6: the developer sandbox (Settings > Controls > N). Host-authoritative: every command comes in through
+    // dev_cmd, is checked (allowed? action and numbers in range?) and applied here; the state goes out to everyone.
+    enum DevAction : uint8_t {
+        DEV_GOD, DEV_STAMINA, DEV_SANITY, DEV_NOFALL, DEV_SPEED, DEV_JUMP, DEV_FLY, DEV_NOCLIP, DEV_INVISIBLE, DEV_FREEZE_ME, DEV_HEAL,
+        DEV_PAUSE, DEV_TIME, DEV_FOG, DEV_GRAVITY, DEV_TELEPORT, DEV_LEVEL, DEV_SEED,
+        DEV_ENT_SPAWN, DEV_ENT_CLEAR, DEV_ENT_REMOVE_NEAR, DEV_ENT_FREEZE, DEV_ENT_PASSIVE, DEV_ENT_AGGRO, DEV_ENT_SPEED, DEV_ENT_BRING, DEV_ENT_GOTO, DEV_AUTOSPAWN,
+        DEV_GIVE, DEV_DROP_ITEM, DEV_INF_AMMO, DEV_CLEAR_INV, DEV_GIVE_WEAPONS, DEV_GIVE_RARE,
+        DEV_PERMIT, DEV_COUNT
+    };
+    enum class DevResult : uint8_t { Ok, Denied, BadAction, BadArg, BadPlayer };
+    // player: who asked; host: it came from the host's own game (full rights); a: an integer argument
+    // (type, count, level, player slot...), x / y: numbers (multiplier, seconds, coordinates)
+    DevResult dev_cmd(int player, bool host, uint8_t action, int32_t a, float x, float y);
+    bool dev_allowed[IRIS_MAX_PLAYERS] = {}; // the host can hand the dev menu to other players
+    bool dev_paused = false, dev_passive = false, dev_inf_ammo = false;
+    float dev_gravity = 1.0f, dev_fog = 1.0f, dev_ent_speed = 1.0f, dev_aggro = 1.0f;
+    uint32_t dev_seed = 0;   // the seed the next DEV_LEVEL / DEV_SEED uses (0: a fresh one)
+
     // the host starts a run from the lobby (or sends everyone back to it)
     void start_run(LevelId level, Difficulty d, bool sandbox_mode, uint32_t seed);
     Entity& spawn_entity(EntityType t, Vec2 pos, float yaw);
@@ -169,6 +187,7 @@ public:
     bool looking_at(const PlayerState& p, Vec2 target, float max_dist, float cos_fov) const;
     float light_at(Vec3 p) const;              // static lights + flares + flashlights pointed at it
     void event(const std::string& text);
+    void damage(int i, float amount, DeathCause c);
 
 private:
     Rng rng_;
@@ -200,7 +219,6 @@ private:
     void toast(int i, const std::string& s);
     void kill(int i, DeathCause c);
     void lethal_touch(int i, Entity& e, DeathCause c); // kills, except on easy where it badly hurts
-    void damage(int i, float amount, DeathCause c);
     void update_player_stats(int i, float dt);
     void update_entity(Entity& e, float dt);
     void spawn_entities();

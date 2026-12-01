@@ -28,6 +28,7 @@ enum PacketType : uint8_t {
     PKT_SANDBOX = 8,   // 1.2: a sandbox action (only while the host has sandbox on)
     PKT_HOSTCMD = 9,   // 1.2: the host starts a run from the lobby (carries the host's secret token)
     PKT_VOICE = 10,    // 1.3: proximity chat. client -> host: one frame; host -> nearby clients: the frame + who said it
+    PKT_DEV = 11,      // 1.6: a developer-sandbox request (the host's token for full rights, else the host's permission)
 };
 constexpr int MAX_PACKET = 1400;
 constexpr int QUERY_SIZE = 320;    // "IRIS?" + zero padding
@@ -173,6 +174,7 @@ inline void write_player(Writer& w, const PlayerState& s) {
     w.f32(s.pos.y); // 1.4: the mall's upper floor
     w.f32(s.jump); w.f32(s.vy); // 1.5: jumping
     w.u8(s.shots); w.u8((uint8_t)(s.shot_item | (s.shot_dry ? 0x80 : 0))); // 1.6: shot / swing events
+    w.u8(s.dev); w.f32(s.speed_mult); w.f32(s.jump_mult); w.f32(s.grav_mult); // 1.6: developer sandbox
 }
 
 inline void read_player(Reader& r, PlayerState& s) {
@@ -197,6 +199,10 @@ inline void read_player(Reader& r, PlayerState& s) {
     s.pos.y = clampf(finite_or(r.f32()), -50.0f, 50.0f);
     s.jump = clampf(finite_or(r.f32()), 0.0f, 3.0f); s.vy = clampf(finite_or(r.f32()), -30.0f, 30.0f);
     s.shots = r.u8(); { uint8_t b = r.u8(); s.shot_dry = (b & 0x80) != 0; s.shot_item = (uint8_t)(b & 0x7f); if (s.shot_item >= ITEM_COUNT) s.shot_item = 0; }
+    s.dev = r.u8();
+    s.speed_mult = clampf(finite_or(r.f32(), 1.0f), 0.1f, 5.0f);
+    s.jump_mult = clampf(finite_or(r.f32(), 1.0f), 0.1f, 5.0f);
+    s.grav_mult = clampf(finite_or(r.f32(), 1.0f), 0.05f, 4.0f);
 }
 
 } // namespace iris

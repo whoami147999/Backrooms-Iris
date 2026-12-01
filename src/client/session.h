@@ -30,6 +30,11 @@ struct GameView {
     float won_t = 0;
     bool sandbox = false, god = false, auto_spawn = true, freeze = false; // 1.2 (multiplayer sandbox)
     bool host = false;           // this machine is hosting (it picks levels in the lobby)
+    // 1.6: the developer sandbox, as the host's sim has it
+    bool dev_paused = false, dev_passive = false, dev_inf_ammo = false;
+    uint8_t dev_mask = 0;        // which players the host let use it
+    float dev_fog = 1, dev_gravity = 1, dev_aggro = 1, dev_ent_speed = 1;
+    bool dev_rights() const { return !multiplayer || host || (dev_mask >> my_id) & 1; }
     Objective objective;
     float respawn_t = 0;
     bool multiplayer = false;
@@ -56,6 +61,7 @@ public:
     virtual void sandbox(uint8_t action, uint8_t arg, float yaw) { (void)action; (void)arg; (void)yaw; }
     virtual void host_start(LevelId level, Difficulty d, bool sandbox_mode) { (void)level; (void)d; (void)sandbox_mode; }
     virtual void resync() {}                    // after poking the sim directly
+    virtual void dev(uint8_t action, int32_t a, float x, float y) { (void)action; (void)a; (void)x; (void)y; } // 1.6
     // 1.3 proximity chat (multiplayer only)
     virtual void send_voice(uint16_t seq, AdpcmState st, const uint8_t* payload) { (void)seq; (void)st; (void)payload; }
     virtual void take_voice(std::vector<VoiceFrame>& out) { out.clear(); }

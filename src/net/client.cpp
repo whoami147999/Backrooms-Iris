@@ -109,6 +109,17 @@ void NetClient::send_voice(uint16_t seq, AdpcmState state, const uint8_t* payloa
     sock_.send(server_, w.buf, w.n);
 }
 
+void NetClient::send_dev(uint32_t token, uint8_t action, int32_t a, float x, float y) {
+    if (state != State::Connected) return;
+    Writer w;
+    w.header(PKT_DEV);
+    w.u32(token);
+    w.u8(action);
+    w.u32((uint32_t)a);
+    w.f32(x); w.f32(y);
+    sock_.send(server_, w.buf, w.n);
+}
+
 void NetClient::send_hostcmd(uint32_t token, LevelId level, Difficulty d, bool sandbox) {
     if (state != State::Connected) return;
     Writer w;
@@ -190,6 +201,10 @@ void NetClient::handle(const uint8_t* data, int len, double now) {
         {
             uint8_t fl = r.u8();
             s.sandbox = fl & 1; s.god = (fl & 2) != 0; s.auto_spawn = (fl & 4) != 0; s.freeze = (fl & 8) != 0;
+            uint8_t df = r.u8(); // 1.6: developer sandbox
+            s.dev_paused = df & 1; s.dev_passive = (df & 2) != 0; s.dev_inf_ammo = (df & 4) != 0;
+            s.dev_mask = r.u8();
+            s.dev_fog = finite_or(r.f32(), 1); s.dev_gravity = finite_or(r.f32(), 1); s.dev_aggro = finite_or(r.f32(), 1); s.dev_ent_speed = finite_or(r.f32(), 1);
         }
         s.won_t = finite_or(r.f32());
         s.my_id = r.u8();

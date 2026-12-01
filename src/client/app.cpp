@@ -246,6 +246,7 @@ void App::dev_setup() {
 #endif
         else if (s == "settings") go(Screen::Settings);
         else if (s == "controls") go(Screen::Controls);
+        else if (s == "graphics") { go(Screen::Settings); go(Screen::Graphics); }
         else if (s == "journal") go(Screen::Journal);
         return;
     } else if (dev_.level >= 0 || dev_.screen == "pause" || dev_.screen == "pause-settings") {
@@ -333,6 +334,7 @@ void App::dev_setup() {
     }
     if (dev_.screen == "pause-settings") { paused_ = true; go(Screen::Settings); }
     if (dev_.sandbox_menu) sb_open_ = true;
+    if (dev_.dev_menu >= 0) { dev_unlocked_ = dev_open_ = true; dev_tab_ = std::min(5, dev_.dev_menu); dev_search_ = dev_.dev_search; }
 }
 
 // =================================================================== menus
@@ -696,6 +698,11 @@ void App::menu_geom(float& y0, float& row, int& first, int& vis) const {
 }
 
 void App::menu_input() {
+    if (screen() == Screen::Controls && !dev_unlocked_ &&
+        (in_.text.find('n') != std::string::npos || in_.text.find('N') != std::string::npos || (platform_is_vita() && in_.sandbox_menu))) {
+        dev_unlocked_ = true; // 1.6: the secret way in. No message, just a click.
+        audio_.play(SFX_CLICK, 0.5f, 0.0f, 0.6f);
+    }
     int sel_before = menu_.sel;
     bool ui_activate = (in_.accept || in_.click) && !editing_ && error_.empty();
     struct UiSound { App* a; int before; bool act; ~UiSound() {
@@ -1147,10 +1154,17 @@ void App::game_input() {
             in_.pause = in_.interact = in_.use_item = false;
         }
     }
+    if (dev_open_) { // 1.6: the dev console takes the keyboard while it's open
+        dev_input();
+        cmd_.move_x = cmd_.move_z = 0; cmd_.buttons = 0;
+        return;
+    }
+    if (dev_unlocked_ && (in_.text.find('n') != std::string::npos || in_.text.find('N') != std::string::npos || (platform_is_vita() && in_.sandbox_menu && !v.sandbox))) { dev_open_ = true; dev_search_.clear(); return; }
     if (in_.pause && !paused_) { paused_ = true; sb_open_ = false; build_menu(); return; }
     if (in_.sandbox_menu && v.sandbox) { sb_open_ = !sb_open_; sb_sel_ = 0; }
     if (v.escaped && !v.multiplayer && v.won_t > 3.0f && (in_.accept || in_.interact || v.won_t > 30.0f)) { leave_game(); return; } // the end: back to the menu
     if (sb_open_) { sandbox_input(); cmd_.move_x = cmd_.move_z = 0; cmd_.buttons = 0; return; }
+    if (freecam_) { freecam_input(); return; } // 1.6 dev: the camera flies, you stay put
 
     // look: mouse is applied every frame (no tick latency), stick is rate-based
     float inv = cfg_.invert_y ? -1.0f : 1.0f;
@@ -1673,6 +1687,7 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
         ren_.text(W / 2, 4 * s, s, buf, rgba(0.6f, 1, 0.6f, 0.8f), 1);
     }
     if (sb_open_) draw_sandbox_menu();
+    if (dev_open_) draw_dev_menu();
     (void)fx;
 }
 
@@ -1732,8 +1747,8 @@ void App::draw_game(bool overlay_menu) {
     if (v.multiplayer) update_voice(v, cam.eye, cam.yaw);
     else audio_.stop_loops();
     cam.roll = fx.roll;
-    cam.fov_deg = cfg_.fov + fx.fov_add;
-    float fog = fx.fog_mult;
+    cam.fov_deg = (devcam_fov_ > 0 ? devcam_fov_ : cfg_.fov) + fx.fov_add;
+    float fog = fx.fog_mult * v.dev_fog; // (1.6: the dev menu's fog, from the host)
     const LevelInfo& li = v.world.info();
     bool dark = li.dark || li.ambient[0] < 0.15f;
     if (li.dark) fog *= 1.0f + 0.06f * std::sin((float)now_ * 7.3f) * std::sin((float)now_ * 2.1f);
@@ -1755,7 +1770,7 @@ void App::draw_game(bool overlay_menu) {
     const std::vector<DrawPlayer>* others = &v.others;
     std::vector<DrawPlayer> with_puppet;
     // 1.5: emotes (dancing, waving...) pull the camera out behind you so you can see yourself doing it
-    third_person_ = v.me.alive && v.me.emote != 0 && v.me.emote_t < 8.0f;
+    third_person_ = (v.me.alive && v.me.emote != 0 && v.me.emote_t < 8.0f) || (devcam_third_ && !freecam_);
     if (third_person_) {
         with_puppet = v.others;
         DrawPlayer self{v.my_id, v.me.pos, v.me.yaw, v.me.crouch, v.me.bob, true, cfg_.name, v.me.light_on};
@@ -1763,14 +1778,23 @@ void App::draw_game(bool overlay_menu) {
         with_puppet.push_back(self);
         others = &with_puppet;
         // the camera: behind and above, swinging slowly round, pulled in if a wall's in the way
-        float ang = cmd_.yaw + 0.6f + std::sin((float)v.me.emote_t * 0.4f) * 0.5f;
+        float ang = devcam_third_ && v.me.emote == 0 ? cmd_.yaw : cmd_.yaw + 0.6f + std::sin((float)v.me.emote_t * 0.4f) * 0.5f;
         Vec2 back = yaw_forward(ang) * -1.0f;
         Vec2 at{v.me.pos.x, v.me.pos.z};
         float dist = 2.8f;
         while (dist > 0.8f && v.world.segment_blocked(at, at + back * (dist + 0.3f))) dist -= 0.2f;
         cam.eye = Vec3{at.x + back.x * dist, v.me.pos.y + 1.55f, at.z + back.z * dist};
         cam.yaw = ang;
-        cam.pitch = -0.22f;
+        cam.pitch = devcam_third_ && v.me.emote == 0 ? cmd_.pitch * 0.6f - 0.15f : -0.22f;
+    }
+    if (freecam_) { // 1.6 dev: free camera (you see yourself standing there)
+        if (with_puppet.empty()) with_puppet = v.others;
+        DrawPlayer self{v.my_id, v.me.pos, v.me.yaw, v.me.crouch, v.me.bob, true, cfg_.name, v.me.light_on};
+        self.held = (uint8_t)selected_; self.speed = v.me.speed;
+        with_puppet.push_back(self);
+        others = &with_puppet;
+        cam.eye = freecam_pos_;
+        cam.yaw = cmd_.yaw; cam.pitch = cmd_.pitch;
     }
     if (!dev_.puppet.empty()) { // dev: a stand-in player to look at (animations, crouching, holding things)
         with_puppet = v.others;
@@ -1796,7 +1820,7 @@ void App::draw_game(bool overlay_menu) {
     ren_.night_dim(nightk * (v.world.id() == LevelId::TSG0 ? 0.8f : 0.55f));
     ren_.post_warp(fx.wobble, fx.ghost, (float)now_);
     // what's in your hands, in 3D
-    if (v.me.alive && dev_.hud) {
+    if (v.me.alive && dev_.hud && !screenshot_mode_ && !freecam_) {
         ViewModel vm;
         if (is_weapon(selected_)) vm.item = selected_;
         else if (v.me.light_on) vm.item = ItemType::Flashlight;
@@ -1901,7 +1925,7 @@ void App::draw_game(bool overlay_menu) {
         ren_.text(W - 52 * s, 7 * s, s, "REC", rgba(1, 0.95f, 0.9f, 0.9f));
         ren_.text(W - 8 * s, 16 * s, s, buf, rgba(1, 0.95f, 0.9f, 0.8f), 2);
     }
-    if (dev_.hud) draw_hud(v, fx);
+    if (dev_.hud && !screenshot_mode_) draw_hud(v, fx);
     if (overlay_menu) draw_menu();
     ren_.end_2d();
 }
@@ -1938,7 +1962,7 @@ void App::run() {
 
         bool playing = session_ && screen() == Screen::Playing;
         bool game = in_game();               // also true in Settings/Controls opened from the pause menu
-        platform_set_mouse_capture(playing && !paused_ && !sb_open_ && dev_.shot_path.empty());
+        platform_set_mouse_capture(playing && !paused_ && !sb_open_ && !dev_open_ && dev_.shot_path.empty());
 
         // connecting -> playing / failed
         if (session_ && screen() == Screen::Connecting) {

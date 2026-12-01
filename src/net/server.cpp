@@ -209,6 +209,14 @@ void Server::handle(const NetAddr& from, const uint8_t* data, int len) {
         uint8_t action = r.u8(), arg = r.u8();
         float yaw = finite_or(r.f32());
         if (!r.bad && sim.sandbox) sim.sandbox_cmd(cl->pid, action, arg, yaw);
+    } else if (type == PKT_DEV) { // 1.6: checked in full by the sim (rights, action, numbers)
+        uint32_t token = r.u32();
+        uint8_t action = r.u8();
+        int32_t a = (int32_t)r.u32();
+        float x = r.f32(), y = r.f32();
+        if (r.bad) return;
+        bool host = cfg_.host_token != 0 && token == cfg_.host_token;
+        sim.dev_cmd(cl->pid, host, action, a, x, y);
     } else if (type == PKT_HOSTCMD) {
         uint32_t token = r.u32();
         uint8_t level = r.u8(), diff = r.u8(), sb = r.u8();
@@ -248,6 +256,13 @@ bool Server::send_snapshot_sized(Client& c, int max_ents, int max_props, int max
     w.u8(s.objective.required);
     w.u8(s.objective.level); w.u8(s.objective.theme); // 1.5
     w.u8((uint8_t)((s.sandbox ? 1 : 0) | (s.god ? 2 : 0) | (s.auto_spawn ? 4 : 0) | (s.freeze_ents ? 8 : 0)));
+    { // 1.6: the developer sandbox's world switches, and who may use it
+        uint8_t mask = 0;
+        for (int i = 0; i < IRIS_MAX_PLAYERS; i++) if (s.dev_allowed[i]) mask |= (uint8_t)(1 << i);
+        w.u8((uint8_t)((s.dev_paused ? 1 : 0) | (s.dev_passive ? 2 : 0) | (s.dev_inf_ammo ? 4 : 0)));
+        w.u8(mask);
+        w.f32(s.dev_fog); w.f32(s.dev_gravity); w.f32(s.dev_aggro); w.f32(s.dev_ent_speed);
+    }
     w.f32(s.won_t);
     w.u8((uint8_t)c.pid);
     w.u32(c.last_seq);

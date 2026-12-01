@@ -1345,6 +1345,67 @@ static void test_16_transit() {
     std::printf("  1.6: shot sounds for every weapon, level changes (locked, wrong side, doubles, grace, bad ids) ok\n");
 }
 
+// 1.6: the developer sandbox: rights, validation, and that the switches do what they say
+static void test_16_dev() {
+    using R = GameSim::DevResult;
+    GameSim sim(31);
+    sim.auto_spawn = false;
+    sim.multiplayer = true;
+    sim.start_level(LevelId::L0, 31);
+    int host = sim.add_player("HOST"), guest = sim.add_player("GUEST");
+    PlayerState& h = sim.players[host].st;
+    PlayerState& g = sim.players[guest].st;
+    // rights: the guest can't until the host says so, and can't hand it out
+    CHECK(sim.dev_cmd(guest, false, GameSim::DEV_GOD, 0, 0, 0) == R::Denied && !g.devf(PlayerState::DF_GOD), "a guest used the dev menu without permission");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_PERMIT, guest, 0, 0) == R::Ok && sim.dev_allowed[guest], "the host couldn't hand out the dev menu");
+    CHECK(sim.dev_cmd(guest, false, GameSim::DEV_PERMIT, host, 0, 0) == R::Denied, "a guest changed who gets the dev menu");
+    CHECK(sim.dev_cmd(guest, false, GameSim::DEV_GOD, 0, 0, 0) == R::Ok && g.devf(PlayerState::DF_GOD), "an allowed guest couldn't use it");
+    // validation
+    CHECK(sim.dev_cmd(host, true, 250, 0, 0, 0) == R::BadAction, "a junk action went through");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_SPEED, 0, 99.0f, 0) == R::BadArg && h.speed_mult == 1.0f, "speed x99 went through");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_SPEED, 0, std::nanf(""), 0) == R::BadArg, "NaN went through");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_ENT_SPAWN, 200, 1, 0) == R::BadArg, "a junk entity type went through");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_ENT_SPAWN, 0, 50, 0) == R::BadArg, "50 entities at once went through");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_LEVEL, 999, 0, 0) == R::BadArg, "a junk level went through");
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_GIVE, ITEM_COUNT + 3, 1, 0) == R::BadArg, "a junk item went through");
+    CHECK(sim.dev_cmd(9, true, GameSim::DEV_GOD, 0, 0, 0) == R::BadPlayer, "a missing player used the dev menu");
+    // god: no damage
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_GOD, 0, 0, 0) == R::Ok, "god mode");
+    sim.damage(host, 500, DeathCause::Bacteria);
+    CHECK(h.alive && h.health == 100, "god mode still took damage");
+    // spawn 3 at once, then passive, then remove all
+    size_t before = sim.ents.size();
+    CHECK(sim.dev_cmd(host, true, GameSim::DEV_ENT_SPAWN, (int)EntityType::Hound, 3, 0) == R::Ok && sim.ents.size() == before + 3, "multi-spawn didn't make 3");
+    sim.dev_cmd(host, true, GameSim::DEV_ENT_CLEAR, 0, 0, 0);
+    CHECK(sim.ents.empty(), "remove all left some");
+    // pause: level time stops, players still move
+    sim.dev_cmd(host, true, GameSim::DEV_PAUSE, 0, 0, 0);
+    float t0 = sim.level_time;
+    for (int k = 0; k < 60; k++) sim.tick(1.0f / 60);
+    CHECK(sim.level_time == t0, "the paused world kept time");
+    sim.dev_cmd(host, true, GameSim::DEV_PAUSE, 0, 0, 0);
+    // items: give + infinite ammo
+    sim.dev_cmd(host, true, GameSim::DEV_GIVE, (int)ItemType::AlmondWater, 3, 0);
+    CHECK(h.inv[(int)ItemType::AlmondWater] >= 3, "give didn't give");
+    sim.dev_cmd(host, true, GameSim::DEV_GIVE_WEAPONS, 0, 0, 0);
+    CHECK(h.has(ItemType::Shotgun) && h.has(ItemType::Rifle), "give all weapons");
+    // fly: jump takes you up and stays up
+    sim.dev_cmd(guest, false, GameSim::DEV_FLY, 0, 0, 0);
+    InputCmd c; c.buttons = BTN_JUMP;
+    for (int k = 0; k < 30; k++) sim.apply_input(guest, c);
+    c.buttons = 0;
+    for (int k = 0; k < 30; k++) sim.apply_input(guest, c);
+    CHECK(g.jump > 0.5f, "flying didn't go up (%.2f)", g.jump);
+    // the state crosses the network
+    Writer w; write_player(w, g);
+    Reader rd(w.buf, w.n); PlayerState back; read_player(rd, back);
+    CHECK(back.dev == g.dev, "dev flags got lost on the network");
+    // a new player in a slot doesn't inherit permission
+    sim.remove_player(guest);
+    CHECK(!sim.dev_allowed[guest], "dev permission stayed with an empty slot");
+    std::printf("  1.6: dev sandbox rights, validation, god, multi-spawn, pause, items, fly ok\n");
+}
+
 int main() {
     test_determinism();
     test_connectivity();
@@ -1372,6 +1433,7 @@ int main() {
     test_15();
     test_16_shots();
     test_16_transit();
+    test_16_dev();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;

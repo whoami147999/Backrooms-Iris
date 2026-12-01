@@ -385,6 +385,7 @@ int GameSim::add_player(const std::string& name) {
 }
 
 void GameSim::remove_player(int i) {
+    if (i >= 0 && i < IRIS_MAX_PLAYERS) dev_allowed[i] = false; // (1.6: a new player in this slot starts without it)
     if (i < 0 || i >= IRIS_MAX_PLAYERS) return;
     players[i].active = false;
     for (auto& e : ents)
@@ -718,8 +719,8 @@ void GameSim::shoot(int i, ItemType gun) {
     float cd = gun == ItemType::Pistol ? 0.3f : gun == ItemType::Shotgun ? 0.85f : 0.1f;
     if (p.swing < cd) return;
     if (gun == ItemType::Shotgun && !sandbox) { // outside the sandbox it needs shells
-        if (!p.has(ItemType::Shells)) { p.swing = cd - 0.4f; p.shots++; p.shot_item = (uint8_t)gun; p.shot_dry = true; toast(i, "CLICK. NO SHELLS"); return; }
-        p.inv[(int)ItemType::Shells]--;
+        if (!p.has(ItemType::Shells) && !dev_inf_ammo) { p.swing = cd - 0.4f; p.shots++; p.shot_item = (uint8_t)gun; p.shot_dry = true; toast(i, "CLICK. NO SHELLS"); return; }
+        if (!dev_inf_ammo) p.inv[(int)ItemType::Shells]--;
     }
     p.swing = 0;
     p.shots++; p.shot_item = (uint8_t)gun; p.shot_dry = false; // 1.6: the shot's sound event
@@ -843,7 +844,7 @@ void GameSim::lethal_touch(int i, Entity& e, DeathCause c) {
 
 void GameSim::damage(int i, float amount, DeathCause c) {
     PlayerState& p = players[i].st;
-    if (!p.alive || god || p.juice >= 0) return;
+    if (!p.alive || god || p.juice >= 0 || p.devf(PlayerState::DF_GOD)) return;
     amount *= world.diff().damage * std::pow(0.85f, (float)p.perk(Perk::Tough)) * (p.painkill > 0 ? 0.5f : 1.0f);
     p.health -= amount;
     p.hurt = 0;
@@ -910,6 +911,7 @@ void GameSim::update_player_stats(int i, float dt) {
     if (drain > 0) drain *= world.diff().sanity * std::pow(0.8f, (float)p.perk(Perk::Nerves));
     if (god) drain = std::min(drain, 0.0f);
     p.sanity = clampf(p.sanity - drain * dt, 0, 100);
+    if (p.devf(PlayerState::DF_SANITY)) p.sanity = 100; // 1.6 dev
     if (p.sanity <= 0) {
         damage(i, 3.0f * dt, DeathCause::Sanity);
         if (!p.alive) return;
@@ -955,7 +957,7 @@ int GameSim::closest_player(Vec2 pos, float* dist) const {
     float bd = 1e9f;
     for (int i = 0; i < IRIS_MAX_PLAYERS; i++) {
         const SimPlayer& sp = players[i];
-        if (!sp.active || !sp.st.alive) continue;
+        if (!sp.active || !sp.st.alive || sp.st.devf(PlayerState::DF_INVISIBLE)) continue; // (1.6 dev: invisible)
         float d = (Vec2{sp.st.pos.x, sp.st.pos.z} - pos).len();
         if (d < bd) { bd = d; best = i; }
     }
@@ -1001,6 +1003,7 @@ bool GameSim::plan_path(Entity& e, Vec2 goal) {
 }
 
 void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
+    speed *= dev_ent_speed; // 1.6 dev
     if (world.multi_floor()) { // 1.4: someone on the other floor: go by the stairs
         float gy = e.y;
         for (int i = 0; i < IRIS_MAX_PLAYERS; i++)
@@ -1082,6 +1085,19 @@ void GameSim::update_entity(Entity& e, float dt) {
     e.state_t += dt;
     e.attack_cd = std::max(0.0f, e.attack_cd - dt);
     if (e.type == EntityType::MegMedic || e.type == EntityType::MegScout) { update_meg(e, dt); return; }
+    if (dev_passive && !friendly(e.type)) { // 1.6 dev: everything just wanders
+        if (e.state != EntState::Wander) { e.state = EntState::Wander; e.state_t = 0; e.path.clear(); }
+        if (e.state_t > 6.0f || (e.goal - e.pos).len() < 0.8f || e.goal.x == 0) {
+            int cx = floor_to_int(e.pos.x / CELL), cz = floor_to_int(e.pos.z / CELL);
+            for (int tries = 0; tries < 8; tries++) {
+                int nx = cx + (int)rng_.range(-6, 7), nz = cz + (int)rng_.range(-6, 7);
+                if (world.open(nx, nz)) { e.goal = cell_center(nx, nz); break; }
+            }
+            e.state_t = 0;
+        }
+        move_entity(e, e.goal, 1.2f, dt);
+        return;
+    }
     if (e.state == EntState::Stunned) { // knocked down by a crowbar
         e.speed = 0;
         if (e.state_t > 4.0f) { e.state = EntState::Wander; e.state_t = 0; }
@@ -1103,7 +1119,7 @@ void GameSim::update_entity(Entity& e, float dt) {
     Vec2 ppos = tp ? Vec2{tp->pos.x, tp->pos.z} : e.pos;
     if (tp && world.multi_floor() && std::fabs(tp->pos.y - e.y) > 1.8f) pd += std::fabs(tp->pos.y - e.y) * 3.0f; // 1.4: up on the other floor: out of reach
     bool los = tp && pd < 30.0f && !world.segment_blocked(e.pos, ppos);
-    float sense = ((tp && tp->lucky > 0) ? 0.3f : 1.0f) * world.diff().hearing; // lucky o' milk
+    float sense = ((tp && tp->lucky > 0) ? 0.3f : 1.0f) * world.diff().hearing * dev_aggro; // lucky o' milk (1.6: dev aggression)
 
     auto wander = [&](float speed) {
         if (e.state_t > 6.0f || (e.goal - e.pos).len() < 0.8f || e.goal.x == 0) {
@@ -1647,12 +1663,129 @@ void GameSim::sandbox_cmd(int i, uint8_t action, uint8_t arg, float yaw) {
     }
 }
 
+// 1.6: the developer sandbox. Everything is checked here, on the host: who's asking, which action, and that
+// the numbers make sense. A client's menu only ever sends requests.
+GameSim::DevResult GameSim::dev_cmd(int i, bool host, uint8_t action, int32_t a, float x, float y) {
+    if (i < 0 || i >= IRIS_MAX_PLAYERS || !players[i].active) return DevResult::BadPlayer;
+    if (!host && !dev_allowed[i]) { toast(i, "THE HOST HASN'T LET YOU USE THE DEV MENU"); return DevResult::Denied; }
+    if (action >= DEV_COUNT) return DevResult::BadAction;
+    if (!std::isfinite(x) || !std::isfinite(y)) return DevResult::BadArg;
+    PlayerState& me = players[i].st;
+    const std::string& who = players[i].name;
+    Vec2 here{me.pos.x, me.pos.z}, f = yaw_forward(me.yaw);
+    auto flag = [&](uint8_t bit, const char* what) {
+        me.dev ^= bit;
+        toast(i, std::string(what) + ((me.dev & bit) ? " ON" : " OFF"));
+    };
+    auto in_front = [&](float dist) {
+        Vec2 at = here;
+        for (float d = 0.5f; d <= dist; d += 0.25f) {
+            Vec2 c = here + f * d;
+            if (world.segment_blocked(here, c) || world.solid(floor_to_int(c.x / CELL), floor_to_int(c.z / CELL))) break;
+            at = c;
+        }
+        return at;
+    };
+    auto nearest_ent = [&]() -> Entity* {
+        Entity* best = nullptr; float bd = 1e9f;
+        for (Entity& e : ents) { float d = (e.pos - here).len(); if (d < bd) { bd = d; best = &e; } }
+        return best;
+    };
+    switch (action) {
+        case DEV_GOD: flag(PlayerState::DF_GOD, "GOD MODE"); break;
+        case DEV_STAMINA: flag(PlayerState::DF_STAMINA, "INFINITE STAMINA"); break;
+        case DEV_SANITY: flag(PlayerState::DF_SANITY, "INFINITE SANITY"); break;
+        case DEV_NOFALL: flag(PlayerState::DF_NOFALL, "NO FALL DAMAGE"); break;
+        case DEV_FLY: flag(PlayerState::DF_FLY, "FLY"); if (!me.devf(PlayerState::DF_FLY)) { me.vy = -0.1f; } break; // (drop back down)
+        case DEV_INVISIBLE: flag(PlayerState::DF_INVISIBLE, "INVISIBLE"); break;
+        case DEV_FREEZE_ME: flag(PlayerState::DF_FROZEN, "FROZEN"); break;
+        case DEV_NOCLIP: me.noclip = !me.noclip; toast(i, std::string("NOCLIP ") + (me.noclip ? "ON" : "OFF")); break;
+        case DEV_SPEED: if (x < 0.1f || x > 5.0f) return DevResult::BadArg; me.speed_mult = x; break;
+        case DEV_JUMP: if (x < 0.1f || x > 5.0f) return DevResult::BadArg; me.jump_mult = x; break;
+        case DEV_HEAL: me.health = 100; me.sanity = 100; me.stamina = 1; me.juice = -1; me.slow = 0; break;
+        case DEV_PAUSE: dev_paused = !dev_paused; event(std::string("WORLD ") + (dev_paused ? "PAUSED BY " : "RESUMED BY ") + who); break;
+        case DEV_TIME: if (x < 0 || x > 100000) return DevResult::BadArg; level_time = x; break;
+        case DEV_FOG: if (x < 0.2f || x > 3.0f) return DevResult::BadArg; dev_fog = x; break;
+        case DEV_GRAVITY: if (x < 0.05f || x > 4.0f) return DevResult::BadArg; dev_gravity = x; break;
+        case DEV_TELEPORT: {
+            if (std::fabs(x) > 20000 || std::fabs(y) > 20000) return DevResult::BadArg;
+            me.pos.x = x; me.pos.z = y; me.vel = {0, 0};
+            break;
+        }
+        case DEV_LEVEL: {
+            if (a < 0 || a >= (int)LevelId::COUNT) return DevResult::BadArg;
+            if (transit == Transit::Requested || transit == Transit::Loading) return DevResult::Denied;
+            event(who + " SENT EVERYONE TO " + level_label((LevelId)a));
+            start_level((LevelId)a, dev_seed ? dev_seed : mix32(world.seed() + 0x9e37u + (uint32_t)a));
+            transitions++;
+            break;
+        }
+        case DEV_SEED: {
+            uint32_t s = a > 0 ? (uint32_t)a : mix32(world.seed() ^ 0x5eedu);
+            dev_seed = a > 0 ? s : 0;
+            event(who + " REBUILT THE LEVEL (SEED " + std::to_string(s) + ")");
+            start_level(world.id(), s);
+            break;
+        }
+        case DEV_ENT_SPAWN: {
+            if (a < 0 || a >= (int)EntityType::COUNT) return DevResult::BadArg;
+            int n = (int)std::lround(x);
+            if (n < 1 || n > 10) return DevResult::BadArg;
+            for (int k = 0; k < n && ents.size() < 48; k++) {
+                Entity& e = spawn_entity((EntityType)a, in_front(4.5f + k * 0.6f), me.yaw + PI);
+                e.home = e.pos;
+            }
+            event(who + " SPAWNED " + std::to_string(n) + " " + entity_name((EntityType)a));
+            break;
+        }
+        case DEV_ENT_CLEAR: ents.clear(); outposts_up.clear(); event("ENTITIES CLEARED"); break;
+        case DEV_ENT_REMOVE_NEAR: { Entity* e = nearest_ent(); if (!e) return DevResult::BadArg; uint16_t id = e->id; ents.erase(std::remove_if(ents.begin(), ents.end(), [id](const Entity& q) { return q.id == id; }), ents.end()); break; }
+        case DEV_ENT_FREEZE: freeze_ents = !freeze_ents; event(std::string("ENTITIES ") + (freeze_ents ? "FROZEN" : "MOVING")); break;
+        case DEV_ENT_PASSIVE: dev_passive = !dev_passive; event(std::string("ENTITIES ") + (dev_passive ? "PASSIVE" : "HOSTILE")); break;
+        case DEV_ENT_AGGRO: if (x < 0 || x > 3.0f) return DevResult::BadArg; dev_aggro = x; break;
+        case DEV_ENT_SPEED: if (x < 0.1f || x > 3.0f) return DevResult::BadArg; dev_ent_speed = x; break;
+        case DEV_ENT_BRING: { Entity* e = nearest_ent(); if (!e) return DevResult::BadArg; e->pos = in_front(3.0f); e->y = me.pos.y - me.jump; e->path.clear(); break; }
+        case DEV_ENT_GOTO: { Entity* e = nearest_ent(); if (!e) return DevResult::BadArg; me.pos.x = e->pos.x + 1.5f; me.pos.z = e->pos.z; break; }
+        case DEV_AUTOSPAWN: auto_spawn = !auto_spawn; event(std::string("ENTITIES SPAWN: ") + (auto_spawn ? "ON" : "OFF")); break;
+        case DEV_GIVE: {
+            if (a <= 0 || a >= ITEM_COUNT) return DevResult::BadArg;
+            int n = std::max(1, std::min(9, (int)std::lround(x)));
+            if (item_info((ItemType)a).tool) me.inv[a] = 1;
+            else me.inv[a] = (uint8_t)std::min(99, me.inv[a] + n);
+            break;
+        }
+        case DEV_DROP_ITEM: if (a <= 0 || a >= ITEM_COUNT || props.size() >= 120) return DevResult::BadArg; spawn_item((ItemType)a, in_front(1.5f)); break;
+        case DEV_INF_AMMO: dev_inf_ammo = !dev_inf_ammo; event(std::string("INFINITE AMMO ") + (dev_inf_ammo ? "ON" : "OFF")); break;
+        case DEV_CLEAR_INV: for (int k = 0; k < ITEM_COUNT; k++) me.inv[k] = 0; break;
+        case DEV_GIVE_WEAPONS:
+            for (ItemType t : {ItemType::Crowbar, ItemType::Pistol, ItemType::Shotgun, ItemType::Rifle}) me.inv[(int)t] = 1;
+            me.inv[(int)ItemType::Shells] = (uint8_t)std::min(99, me.inv[(int)ItemType::Shells] + 24);
+            break;
+        case DEV_GIVE_RARE:
+            for (ItemType t : {ItemType::MemoryJuice, ItemType::RoyalRation, ItemType::NightVision, ItemType::MusicBox, ItemType::Compass})
+                me.inv[(int)t] = item_info(t).tool ? 1 : (uint8_t)std::min(99, me.inv[(int)t] + 2);
+            break;
+        case DEV_PERMIT: { // only the host hands out (or takes back) the dev menu
+            if (!host) return DevResult::Denied;
+            if (a < 0 || a >= IRIS_MAX_PLAYERS || !players[a].active || a == i) return DevResult::BadArg;
+            dev_allowed[a] = !dev_allowed[a];
+            event(players[a].name + (dev_allowed[a] ? " CAN USE THE DEV MENU" : " CAN'T USE THE DEV MENU ANY MORE"));
+            break;
+        }
+        default: return DevResult::BadAction;
+    }
+    return DevResult::Ok;
+}
+
 // The host picks a level in the lobby (or the game sends everyone back there).
 void GameSim::start_run(LevelId level, Difficulty d, bool sandbox_mode, uint32_t seed) {
     if ((int)level >= (int)LevelId::COUNT) level = LevelId::L0;
     difficulty = d;
     sandbox = sandbox_mode;
     god = false; auto_spawn = true; freeze_ents = false;
+    dev_paused = dev_passive = dev_inf_ammo = false; // 1.6: a fresh run drops the dev switches
+    dev_gravity = dev_fog = dev_ent_speed = dev_aggro = 1.0f; dev_seed = 0;
+    for (SimPlayer& sp : players) { sp.st.dev = 0; sp.st.speed_mult = sp.st.jump_mult = 1.0f; }
     escaped = false; won_t = 0;
     objectives_done = 0;
     for (int i = 0; i < IRIS_MAX_PLAYERS; i++) {
@@ -1767,7 +1900,9 @@ void GameSim::spawn_entities() {
 }
 
 void GameSim::tick(float dt) {
-    level_time += dt;
+    const float wdt = dev_paused ? 0.0f : dt; // 1.6 dev: the world can be paused (players still move)
+    for (SimPlayer& sp : players) sp.st.grav_mult = dev_gravity;
+    level_time += wdt;
     if (escaped) won_t += dt;
     if (objective.type == ObjType::Survive && !objective.done) {
         bool anyone = false;
@@ -1776,8 +1911,8 @@ void GameSim::tick(float dt) {
         if (objective.have >= objective.need) complete_objective();
     }
     for (int i = 0; i < IRIS_MAX_PLAYERS; i++)
-        if (players[i].active) update_player_stats(i, dt);
-    if (!freeze_ents)
+        if (players[i].active) update_player_stats(i, wdt);
+    if (!freeze_ents && !dev_paused)
         for (Entity& e : ents) update_entity(e, dt);
     // 1.5: tossed items fly, bounce and come to rest
     for (Prop& p : props) {
@@ -1801,8 +1936,8 @@ void GameSim::tick(float dt) {
     props.erase(std::remove_if(props.begin(), props.end(), [](const Prop& p) {
         return (p.kind == PropKind::Flare || p.kind == PropKind::Glow || p.kind == PropKind::Lure) && p.life <= 0;
     }), props.end());
-    spawn_t_ -= dt;
-    if (spawn_t_ <= 0) {
+    spawn_t_ -= wdt;
+    if (spawn_t_ <= 0 && !dev_paused) {
         spawn_entities();
         spawn_t_ = 2.0f;
     }

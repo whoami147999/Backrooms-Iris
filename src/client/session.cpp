@@ -70,6 +70,10 @@ public:
     void clear_escaped() override { sim_.escaped = false; }
     GameSim* sim() override { return &sim_; }
     void sandbox(uint8_t action, uint8_t arg, float yaw) override { sim_.sandbox_cmd(0, action, arg, yaw); if (action == GameSim::SB_TO_EXIT) resync(); }
+    void dev(uint8_t action, int32_t a, float x, float y) override { // 1.6: single player: you're the host
+        sim_.dev_cmd(0, true, action, a, x, y);
+        resync();
+    }
     void resync() override { refresh(); v_.me_prev = v_.me; }
 
 private:
@@ -89,6 +93,8 @@ private:
         v_.escaped = sim_.escaped;
         v_.won_t = sim_.won_t;
         v_.sandbox = sim_.sandbox; v_.god = sim_.god; v_.auto_spawn = sim_.auto_spawn; v_.freeze = sim_.freeze_ents;
+        v_.dev_paused = sim_.dev_paused; v_.dev_passive = sim_.dev_passive; v_.dev_inf_ammo = sim_.dev_inf_ammo;
+        v_.dev_fog = sim_.dev_fog; v_.dev_gravity = sim_.dev_gravity; v_.dev_aggro = sim_.dev_aggro; v_.dev_ent_speed = sim_.dev_ent_speed;
         v_.objective = sim_.objective;
         v_.multiplayer = false;
     }
@@ -127,6 +133,7 @@ public:
     uint32_t host_token = 0;
     void sandbox(uint8_t action, uint8_t arg, float yaw) override { net_.send_sandbox(action, arg, yaw); }
     void host_start(LevelId level, Difficulty d, bool sandbox_mode) override { if (host) net_.send_hostcmd(host_token, level, d, sandbox_mode); }
+    void dev(uint8_t action, int32_t a, float x, float y) override { net_.send_dev(host ? host_token : 0, action, a, x, y); } // 1.6
     void send_voice(uint16_t seq, AdpcmState st, const uint8_t* payload) override { net_.send_voice(seq, st, payload); }
     void take_voice(std::vector<VoiceFrame>& out) override {
         out.swap(net_.voice_in);
@@ -286,6 +293,8 @@ private:
         v_.escaped = s.escaped;
         v_.won_t = s.won_t;
         v_.sandbox = s.sandbox; v_.god = s.god; v_.auto_spawn = s.auto_spawn; v_.freeze = s.freeze;
+        v_.dev_paused = s.dev_paused; v_.dev_passive = s.dev_passive; v_.dev_inf_ammo = s.dev_inf_ammo; v_.dev_mask = s.dev_mask;
+        v_.dev_fog = s.dev_fog; v_.dev_gravity = s.dev_gravity; v_.dev_aggro = s.dev_aggro; v_.dev_ent_speed = s.dev_ent_speed;
         v_.host = host != nullptr;
         v_.objective = s.objective;
         v_.respawn_t = s.players[net_.my_id].respawn_t;

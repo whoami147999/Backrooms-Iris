@@ -39,6 +39,8 @@ struct Snapshot {
     bool escaped = false;
     float won_t = 0;
     bool sandbox = false, god = false, auto_spawn = true, freeze = false;
+    bool dev_paused = false, dev_passive = false, dev_inf_ammo = false; uint8_t dev_mask = 0; // 1.6
+    float dev_fog = 1, dev_gravity = 1, dev_aggro = 1, dev_ent_speed = 1;
     Objective objective;
     int my_id = 0;
     uint32_t ack = 0;
@@ -82,6 +84,7 @@ public:
     void send_input(uint32_t seq, const InputCmd* cmds, const uint32_t* seqs, int count);
     void send_sandbox(uint8_t action, uint8_t arg, float yaw);
     void send_hostcmd(uint32_t token, LevelId level, Difficulty d, bool sandbox);
+    void send_dev(uint32_t token, uint8_t action, int32_t a, float x, float y); // 1.6
     // 1.3 proximity chat
     std::vector<VoiceFrame> voice_in;     // frames heard since last time (the game drains this)
     void send_voice(uint16_t seq, AdpcmState state, const uint8_t* payload);

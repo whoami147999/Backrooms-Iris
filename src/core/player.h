@@ -75,6 +75,11 @@ struct PlayerState {
     bool nv_on = false;    // night vision goggles
     bool light_on = false; // flashlight
     bool noclip = false;   // sandbox: walk through walls
+    // 1.6: the developer sandbox, per player (set by the host's sim, sent to everyone so prediction agrees)
+    enum DevFlag : uint8_t { DF_GOD = 1, DF_STAMINA = 2, DF_SANITY = 4, DF_NOFALL = 8, DF_FLY = 16, DF_INVISIBLE = 32, DF_FROZEN = 64 };
+    uint8_t dev = 0;
+    float speed_mult = 1.0f, jump_mult = 1.0f, grav_mult = 1.0f;
+    bool devf(uint8_t f) const { return (dev & f) != 0; }
     uint8_t inv[ITEM_COUNT] = {};
     uint8_t perks[PERK_COUNT] = {};
     bool alive = true;

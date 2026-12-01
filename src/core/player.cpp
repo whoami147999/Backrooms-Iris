@@ -60,6 +60,7 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     p.crouch = approach(p.crouch, crouching ? 1.0f : 0.0f, dt * 5.0f);
 
     float mx = clampf(cmd.move_x, -1, 1), mz = clampf(cmd.move_z, -1, 1);
+    if (p.devf(PlayerState::DF_FROZEN)) { mx = mz = 0; } // 1.6 dev: frozen in place
     float mag = std::sqrt(mx * mx + mz * mz);
     if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
 
@@ -71,6 +72,7 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
 
     float speed = crouching ? CROUCH_SPEED : (sprinting ? SPRINT_SPEED : WALK_SPEED);
     if (boosted) speed *= juiced ? 1.65f : BOOST_MULT;
+    speed *= clampf(p.speed_mult, 0.1f, 5.0f); // 1.6 dev: speed
     if (p.slow > 0) speed *= 0.72f;
     if (world.water(floor_to_int(p.pos.x / CELL), floor_to_int(p.pos.z / CELL))) speed *= 0.62f; // wading through the sea
     if (world.terrain()) {
@@ -92,11 +94,21 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings (by where your feet would land)
         if (!multi_floor_move(world, before, pos, p.pos.y - p.jump, PLAYER_RADIUS, floor_h)) pos = before;
     }
+    // 1.6 dev: flying. JUMP goes up, CROUCH goes down, no gravity
+    if (p.devf(PlayerState::DF_FLY)) {
+        float top = world.info().outdoor ? 40.0f : std::max(0.0f, world.ceiling_at(pos.x, pos.z) - p.eye_height() - 0.15f);
+        if (p.noclip) top = 60.0f;
+        float vy = ((cmd.buttons & BTN_JUMP) ? 1.0f : 0.0f) - (crouching ? 1.0f : 0.0f);
+        p.vy = 0;
+        p.jump = clampf(p.jump + vy * 4.0f * clampf(p.speed_mult, 0.3f, 5.0f) * dt, 0.0f, top);
+        p.crouch = 0; // (crouch is "down" here)
+    } else
     // 1.5: jumping. A hop of about half a metre (floaty on the moon); not while crouched or in deep water.
     {
-        const float g = world.id() == LevelId::L24 ? 3.2f : 14.0f;
+        const float g = (world.id() == LevelId::L24 ? 3.2f : 14.0f) * clampf(p.grav_mult, 0.05f, 4.0f);
         bool grounded = p.jump <= 1e-4f && p.vy <= 0;
-        if (grounded && (cmd.buttons & BTN_JUMP) && p.crouch < 0.4f && !p.noclip) p.vy = world.id() == LevelId::L24 ? 3.4f : 4.4f;
+        if (grounded && (cmd.buttons & BTN_JUMP) && p.crouch < 0.4f && !p.noclip)
+            p.vy = (world.id() == LevelId::L24 ? 3.4f : 4.4f) * clampf(p.jump_mult, 0.1f, 5.0f);
         if (p.jump > 0 || p.vy > 0) {
             p.vy -= g * dt;
             p.jump += p.vy * dt;
@@ -139,7 +151,8 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     // stamina, by how you actually moved (1.6: running into a wall used to drain it while you stood still)
     bool running = sprinting && p.speed > WALK_SPEED * 0.8f;
     bool blocked = sprinting && !running && std::sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z) > WALK_SPEED * 0.8f;
-    if (running && !boosted) {
+    if (p.devf(PlayerState::DF_STAMINA)) { p.stamina = 1; p.exhausted = false; } // 1.6 dev
+    else if (running && !boosted) {
         p.stamina -= STAMINA_DRAIN * dt / (1.0f + 0.25f * p.perk(Perk::Stamina));
         if (p.stamina <= 0) { p.stamina = 0; p.exhausted = true; }
     } else if (!sprinting || blocked) {

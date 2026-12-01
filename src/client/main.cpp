@@ -64,6 +64,8 @@ int main(int argc, char** argv) {
         else if (a == "--name") dev.name = next();
         else if (a == "--sandbox") dev.sandbox = true;
         else if (a == "--sandbox-menu") { dev.sandbox = true; dev.sandbox_menu = true; }
+        else if (a == "--dev-menu" && i + 1 < argc) dev.dev_menu = std::atoi(argv[++i]); // 1.6: open the dev sandbox on this tab
+        else if (a == "--dev-search" && i + 1 < argc) dev.dev_search = argv[++i];
         else if (a == "--light") dev.light = true;
         else if (a == "--give-all") dev.give_all = true;
         else if (a == "--select") dev.select = std::atoi(next());

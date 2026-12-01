@@ -39,6 +39,8 @@ struct DevOptions {          // command-line switches used for testing / screens
     bool hud = true;
     bool sandbox = false;
     bool sandbox_menu = false;
+    int dev_menu = -1;          // 1.6: open the developer sandbox on this tab
+    std::string dev_search;
     bool light = false;      // start with the flashlight on
     bool give_all = false;   // fill the inventory
     int select = -1;         // select this item type in the hotbar
@@ -183,6 +185,26 @@ private:
     // sandbox spawn menu
     bool sb_open_ = false;
     int sb_tab_ = 0, sb_sel_ = 0;
+    // 1.6: the developer sandbox. Unlocked by pressing N on the controls screen (no hint anywhere);
+    // after that N opens and closes it in game. Requests go to the host's sim, which checks them.
+    struct DevRow {
+        int tab;
+        std::string label, hint;
+        std::function<std::string()> value;          // what it's set to now ("" for a plain button)
+        std::function<void(int dir, bool activate)> act;
+    };
+    bool dev_unlocked_ = false, dev_open_ = false;
+    int dev_tab_ = 0, dev_sel_ = 0, dev_first_ = 0;
+    std::string dev_search_;
+    int dev_ent_type_ = 0, dev_ent_count_ = 1, dev_item_ = 1, dev_item_count_ = 1, dev_level_ = 0, dev_seed_ = 0;
+    float dev_tp_x_ = 0, dev_tp_z_ = 0;
+    bool freecam_ = false, devcam_third_ = false, screenshot_mode_ = false;
+    float devcam_fov_ = 0, freecam_speed_ = 6.0f;
+    Vec3 freecam_pos_{0, 1.6f, 0};
+    std::vector<DevRow> dev_rows();
+    void dev_input();
+    void draw_dev_menu();
+    void freecam_input();
 
     Screen screen() const { return stack_.back(); }
     bool in_game() const;
