@@ -213,24 +213,25 @@ void App::draw_dev_menu() {
     std::vector<DevRow> rows = dev_rows();
     float s = ui(), W = (float)ren_.width, H = (float)ren_.height;
     float pw = std::min(W - 16 * s, 300 * s), px = (W - pw) / 2, py = 12 * s, ph = H - 24 * s;
-    const uint32_t GREEN = rgba(0.55f, 1.0f, 0.6f), DIM = rgba(0.4f, 0.62f, 0.45f), AMBER = rgba(1.0f, 0.82f, 0.4f);
+    // 1.6.1: an amber phosphor screen, the colour of the Lobby's lights (it was a stock green terminal)
+    const uint32_t GREEN = rgba(1.0f, 0.8f, 0.38f), DIM = rgba(0.6f, 0.47f, 0.26f), AMBER = rgba(1.0f, 0.95f, 0.75f);
     ren_.rect(0, 0, W, H, rgba(0, 0, 0, 0.35f));
-    ren_.rect(px, py, pw, ph, rgba(0.02f, 0.04f, 0.03f, 0.93f));
+    ren_.rect(px, py, pw, ph, rgba(0.05f, 0.035f, 0.015f, 0.94f));
     ren_.rect(px, py, pw, s, GREEN);
-    ren_.rect(px, py + ph - s, pw, s, rgba(0.3f, 0.6f, 0.35f, 0.6f));
+    ren_.rect(px, py + ph - s, pw, s, rgba(0.6f, 0.45f, 0.2f, 0.6f));
     ren_.text(px + 6 * s, py + 5 * s, s, "// DEV SANDBOX", GREEN);
     std::string who = !v.multiplayer ? "LOCAL" : (v.host ? "HOST" : (v.dev_rights() ? "ALLOWED BY THE HOST" : "READ ONLY"));
     ren_.text(px + pw - 6 * s, py + 5 * s, s, who, v.dev_rights() ? DIM : rgba(1, 0.4f, 0.35f), 2);
     // search
     std::string q = "> " + dev_search_ + ((int)(now_ * 2) % 2 ? "_" : " ");
-    ren_.rect(px + 4 * s, py + 14 * s, pw - 8 * s, 10 * s, rgba(0.1f, 0.18f, 0.12f, 0.8f));
+    ren_.rect(px + 4 * s, py + 14 * s, pw - 8 * s, 10 * s, rgba(0.16f, 0.11f, 0.04f, 0.85f));
     ren_.text(px + 7 * s, py + 15 * s, s, dev_search_.empty() ? std::string("> TYPE TO SEARCH") + ((int)(now_ * 2) % 2 ? "_" : "") : q, dev_search_.empty() ? DIM : GREEN);
     // tabs
     float tx = px + 6 * s, ty = py + 28 * s;
     for (int t = 0; t < 6; t++) {
         bool on = dev_search_.empty() && t == dev_tab_;
         float w = ren_.text_w(s, DEV_TABS[t]);
-        if (on) ren_.rect(tx - 2 * s, ty - 2 * s, w + 4 * s, 10 * s, rgba(0.3f, 0.8f, 0.4f, 0.25f));
+        if (on) ren_.rect(tx - 2 * s, ty - 2 * s, w + 4 * s, 10 * s, rgba(1.0f, 0.75f, 0.3f, 0.2f));
         ren_.text(tx, ty, s, DEV_TABS[t], on ? GREEN : DIM);
         tx += w + 9 * s;
     }
@@ -241,7 +242,7 @@ void App::draw_dev_menu() {
         else if (rows[(size_t)i].tab == dev_tab_) vis.push_back(i);
     }
     float ry = py + 42 * s, rh = 11 * s;
-    int fit = std::max(3, (int)((py + ph - 26 * s - ry) / rh));
+    int fit = std::max(3, (int)((py + ph - 36 * s - ry) / rh)); // (room for a two-line hint)
     int n = (int)vis.size();
     dev_sel_ = std::clamp(dev_sel_, 0, std::max(0, n - 1));
     if (dev_sel_ < dev_first_) dev_first_ = dev_sel_;
@@ -252,19 +253,28 @@ void App::draw_dev_menu() {
         const DevRow& row = rows[(size_t)vis[(size_t)k]];
         bool sel = k == dev_sel_;
         float y = ry + (k - dev_first_) * rh;
-        if (sel) ren_.rect(px + 3 * s, y - 2 * s, pw - 6 * s, 10 * s, rgba(0.3f, 0.8f, 0.4f, 0.2f));
+        if (sel) ren_.rect(px + 3 * s, y - 2 * s, pw - 6 * s, 10 * s, rgba(1.0f, 0.75f, 0.3f, 0.16f));
         std::string label = (sel ? "> " : "  ") + row.label;
         if (!dev_search_.empty()) label += std::string("   [") + DEV_TABS[row.tab] + "]";
-        ren_.text(px + 6 * s, y, s, label, sel ? GREEN : rgba(0.7f, 0.85f, 0.72f));
+        ren_.text(px + 6 * s, y, s, label, sel ? GREEN : rgba(0.86f, 0.74f, 0.52f));
         std::string val = row.value ? row.value() : "";
-        if (!val.empty()) ren_.text(px + pw - 7 * s, y, s, val, val == "ON" ? AMBER : (val == "OFF" ? DIM : rgba(0.85f, 0.95f, 0.85f)), 2);
+        if (!val.empty()) ren_.text(px + pw - 7 * s, y, s, val, val == "ON" ? AMBER : (val == "OFF" ? DIM : rgba(0.95f, 0.88f, 0.7f)), 2);
     }
     if (dev_first_ > 0) ren_.text(px + pw - 4 * s, ry - 6 * s, s, "^", DIM, 2);
     if (dev_first_ + fit < n) ren_.text(px + pw - 4 * s, ry + fit * rh - 6 * s, s, "V", DIM, 2);
     // the selected row's hint, and the keys
     if (n > 0) {
         const std::string& hint = rows[(size_t)vis[(size_t)dev_sel_]].hint;
-        if (!hint.empty()) ren_.text(px + 6 * s, py + ph - 21 * s, s, hint, AMBER);
+        if (!hint.empty()) { // (1.6.1: long hints wrap onto a second line instead of running off the panel)
+            std::string a = hint, b;
+            while (ren_.text_w(s, a) > pw - 12 * s && a.find(' ') != std::string::npos) {
+                size_t k = a.rfind(' ');
+                b = a.substr(k + 1) + (b.empty() ? "" : " " + b);
+                a = a.substr(0, k);
+            }
+            ren_.text(px + 6 * s, py + ph - (b.empty() ? 21 : 31) * s, s, a, AMBER);
+            if (!b.empty()) ren_.text(px + 6 * s, py + ph - 21 * s, s, b, AMBER);
+        }
     }
     ren_.text(px + 6 * s, py + ph - 11 * s, s, platform_is_vita() ? "UP/DOWN PICK   LEFT/RIGHT CHANGE   X DO IT   O CLOSE"
                                                                  : "1-6 TABS  ARROWS PICK/CHANGE  ENTER: DO IT  ESC", DIM);

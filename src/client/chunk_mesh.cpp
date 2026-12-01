@@ -578,6 +578,16 @@ struct Builder {
                 }
                 break;
             case FurnKind::Tree: { // trunk, a few branches of leaves
+                if (W.id() == LevelId::L188) { // 1.6.1: the courtyard's birches: thin white trunks with dark marks, a light crown
+                    set_tint(0xe8e6e0);
+                    cyl(M, mx, mz, 0.12f, 0.07f, 0, 4.2f, SHEET, false, false, 0.8f);
+                    set_tint(0x3a3a38);
+                    for (int k = 0; k < 4; k++) { float y = 0.6f + k * 0.85f + (hsh >> k & 1) * 0.2f; cyl(M, mx, mz, 0.125f, 0.12f, y, y + 0.06f, SHEET, false, false, 0.8f); }
+                    set_tint(0x9ab860);
+                    sphere(M, {mx, 4.3f, mz}, {0.7f, 1.1f, 0.7f}, LEAVES, 1.0f);
+                    clear_tint();
+                    break;
+                }
                 cyl(M, mx, mz, 0.24f, 0.14f, 0, 3.0f, BARK, false, false, 1.0f);
                 sphere(M, {mx, 3.6f, mz}, {1.5f, 1.2f, 1.5f}, LEAVES, 1.25f);
                 sphere(M, {mx + 0.7f, 3.0f, mz + 0.3f}, {0.9f, 0.8f, 0.9f}, LEAVES, 1.0f);

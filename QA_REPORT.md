@@ -134,3 +134,37 @@ Fix: the key number sits on a tab above each slot and the item count has its own
 - The friend's list also asked for screenshot automation, a multi-seed tester, a network sync test and a
   benchmark as separate tools. The network sync test is in the test suite; the dev flags (`--shot`, `--pos`,
   `--seed`, `--dev-menu`) cover screenshots; the other tools live in a scratch folder and aren't in the repo.
+
+# Version 1.6.1
+
+### QA-12 Triangles of light and dark on walls and ceilings (S2)
+
+Steps: play any level with the PS1 look on (the default) and look at a wall or ceiling up close.
+
+Cause: the PS1 look's chunky pixels snap the screen position the picture is read from. At every block edge
+that jump looked to the graphics card like a huge zoom out, so it read a blurry mipmap level there instead of
+the sharp one. Fog in the same mode was worked out per corner and blended, which is wrong across big triangles.
+
+Fix: the picture is always read from the sharpest level (the bloom still uses the blurred ones), fog is worked
+out per pixel, and the small affine texture swim is off.
+
+Verification: screenshots of Level 52, THE END and the airport with the PS1 look on, compared with it off.
+
+### QA-13 THE END's shelves were solid blocks (S3)
+
+Fix: open double-sided shelving with end panels, a back, shelves and a few books.
+
+### QA-14 Made-up level details (S2)
+
+Every level was checked against its Wikidot and Fandom pages (see
+`reports/Backrooms Iris level accuracy check.md`). Spawn tables, names, Level 6's light, Level 3's power,
+Level 10's vehicles and exit, the Moon's gravity, the Poolrooms' props, Level 188's centre, Level Fun's colours
+and 2Two's heat were changed to match. `test_sim_soak` now expects entities only where the tables put them.
+
+### Still not done
+
+- Level 188 has no extra floors. On Wikidot it's an atrium you see from the windows, so stacking floors on it
+  would be another invention.
+- Level 22 is still an intact car park, where Wikidot's is a collapsed ruin.
+- Several wiki entities have no model in the game (Deathmoths, Death Rats, Clickers, The Thing, window
+  entities), so those levels are empty instead.
