@@ -103,19 +103,25 @@ float turn_toward(float a, float target, float max_step) {
 
 } // namespace
 
-// 1.5: each level words its jobs its own way (the same jobs underneath), a few versions each, picked at random
-static const char* objective_name(const Objective& o) {
+// 1.5: each level words its jobs its own way (the same jobs underneath), a few versions each, picked at random.
+// 1.6: every version carries the name the markers and prompts use, so they always say the same thing.
+struct ObjWords { const char* name; const char* one; };
+static ObjWords objective_words(const Objective& o) {
     const LevelId lv = (LevelId)o.level;
     const int t = o.theme % 3;
     switch (o.type) {
         case ObjType::Tapes: {
-            static const char* DEF[3] = {"FIND THE LOST TAPES", "FIND THE SCATTERED POLAROIDS", "RECOVER THE FIELD RECORDERS"};
-            static const char* POOL[3] = {"FIND THE POOL TOKENS", "COLLECT THE LOST GOGGLES", "FIND THE LIFEGUARD'S WHISTLES"};
-            static const char* FARM[3] = {"FIND THE LOST TOOLS", "COLLECT THE SEED BAGS", "FIND THE FARMER'S TAPES"};
-            static const char* MOON[3] = {"FIND THE MISSION TAPES", "RECOVER THE SAMPLE CANISTERS", "COLLECT THE FLIGHT LOGS"};
-            static const char* MALL[3] = {"FIND THE LOST TAPES", "COLLECT THE SECURITY TAPES", "FIND THE SHOP RECEIPTS"};
-            static const char* OFFICE[3] = {"FIND THE LOST TAPES", "COLLECT THE MISSING FILES", "FIND THE FLOPPY DISKS"};
-            static const char* SNOW[3] = {"FIND THE LOST TAPES", "COLLECT THE FROZEN LETTERS", "FIND THE MISSING MITTENS"};
+            static const ObjWords DEF[3] = {{"FIND THE LOST TAPES", "TAPE"}, {"FIND THE SCATTERED POLAROIDS", "POLAROID"}, {"RECOVER THE FIELD RECORDERS", "RECORDER"}};
+            static const ObjWords POOL[3] = {{"FIND THE POOL TOKENS", "TOKEN"}, {"COLLECT THE LOST GOGGLES", "GOGGLES"}, {"FIND THE LIFEGUARD'S WHISTLES", "WHISTLE"}};
+            static const ObjWords FARM[3] = {{"FIND THE LOST TOOLS", "TOOL"}, {"COLLECT THE SEED BAGS", "SEED BAG"}, {"FIND THE FARMER'S TAPES", "TAPE"}};
+            static const ObjWords MOON[3] = {{"FIND THE MISSION TAPES", "TAPE"}, {"RECOVER THE SAMPLE CANISTERS", "CANISTER"}, {"COLLECT THE FLIGHT LOGS", "LOG"}};
+            static const ObjWords MALL[3] = {{"FIND THE LOST TAPES", "TAPE"}, {"COLLECT THE SECURITY TAPES", "TAPE"}, {"FIND THE SHOP RECEIPTS", "RECEIPT"}};
+            static const ObjWords OFFICE[3] = {{"FIND THE LOST TAPES", "TAPE"}, {"COLLECT THE MISSING FILES", "FILE"}, {"FIND THE FLOPPY DISKS", "DISK"}};
+            static const ObjWords SNOW[3] = {{"FIND THE LOST TAPES", "TAPE"}, {"COLLECT THE FROZEN LETTERS", "LETTER"}, {"FIND THE MISSING MITTENS", "MITTEN"}};
+            static const ObjWords WET[3] = {{"FIND THE WATERLOGGED TAPES", "TAPE"}, {"FIND THE MESSAGE BOTTLES", "BOTTLE"}, {"RECOVER THE SOAKED DIARIES", "DIARY"}};
+            static const ObjWords DARK[3] = {{"FIND THE LOST TAPES", "TAPE"}, {"FIND THE DEAD FLASHLIGHTS", "FLASHLIGHT"}, {"COLLECT THE CHALK MAPS", "MAP"}};
+            static const ObjWords CITY[3] = {{"FIND THE LOST TAPES", "TAPE"}, {"COLLECT THE NEWSPAPERS", "NEWSPAPER"}, {"FIND THE CAR KEYS", "CAR KEY"}};
+            static const ObjWords SEA[3] = {{"FIND THE DRIFTING TAPES", "TAPE"}, {"COLLECT THE STOPPED WATCHES", "WATCH"}, {"FIND THE MESSAGE BOTTLES", "BOTTLE"}};
             switch (lv) {
                 case LevelId::L37: return POOL[t];
                 case LevelId::L10: return FARM[t];
@@ -123,13 +129,17 @@ static const char* objective_name(const Objective& o) {
                 case LevelId::L33: return MALL[t];
                 case LevelId::L0: case LevelId::L1: case LevelId::L4: case LevelId::L21: return OFFICE[t];
                 case LevelId::L70: return SNOW[t];
+                case LevelId::L7: return WET[t];
+                case LevelId::L6: case LevelId::L8: case LevelId::L19: return DARK[t];
+                case LevelId::L11: case LevelId::L9: case LevelId::TSG4: return CITY[t];
+                case LevelId::TSG3: return SEA[t];
                 default: return DEF[t];
             }
         }
         case ObjType::Breakers: {
-            static const char* DEF[3] = {"TURN ON THE BREAKERS", "RESET THE FUSE BOXES", "RESTORE THE POWER"};
-            static const char* PIPES[3] = {"RESTART THE PUMPS", "OPEN THE STEAM VALVES", "TURN ON THE BREAKERS"};
-            static const char* PARK[3] = {"TURN ON THE BREAKERS", "RESET THE LIGHTING PANELS", "START THE GENERATORS"};
+            static const ObjWords DEF[3] = {{"TURN ON THE BREAKERS", "BREAKER"}, {"RESET THE FUSE BOXES", "FUSE BOX"}, {"SWITCH ON THE POWER PANELS", "PANEL"}};
+            static const ObjWords PIPES[3] = {{"RESTART THE PUMPS", "PUMP"}, {"OPEN THE STEAM VALVES", "VALVE"}, {"TURN ON THE BREAKERS", "BREAKER"}};
+            static const ObjWords PARK[3] = {{"TURN ON THE BREAKERS", "BREAKER"}, {"RESET THE LIGHTING PANELS", "PANEL"}, {"START THE GENERATORS", "GENERATOR"}};
             switch (lv) {
                 case LevelId::L2: case LevelId::L3: return PIPES[t];
                 case LevelId::L22: case LevelId::L36: return PARK[t];
@@ -137,22 +147,24 @@ static const char* objective_name(const Objective& o) {
             }
         }
         case ObjType::Keys: {
-            static const char* DEF[3] = {"FIND THE KEYCARDS", "FIND THE MAINTENANCE PASSES", "FIND THE ACCESS CARDS"};
-            static const char* HOTEL[3] = {"FIND THE ROOM KEYS", "FIND THE BELLHOP'S KEYS", "FIND THE MASTER KEYCARDS"};
+            static const ObjWords DEF[3] = {{"FIND THE KEYCARDS", "KEYCARD"}, {"FIND THE MAINTENANCE PASSES", "PASS"}, {"FIND THE ACCESS CARDS", "CARD"}};
+            static const ObjWords HOTEL[3] = {{"FIND THE ROOM KEYS", "ROOM KEY"}, {"FIND THE BELLHOP'S KEYS", "KEY"}, {"FIND THE MASTER KEYCARDS", "KEYCARD"}};
             switch (lv) {
                 case LevelId::L5: case LevelId::L188: case LevelId::L13: case LevelId::TSG1: return HOTEL[t];
                 default: return DEF[t];
             }
         }
-        default: return "";
+        default: return {"", ""};
     }
 }
+
+std::string objective_label(const Objective& o) { return objective_words(o).one; } // "PUMP", "TOKEN" (markers, prompts)
 
 std::string objective_text(const Objective& o) {
     char buf[96];
     switch (o.type) {
         case ObjType::Tapes: case ObjType::Breakers: case ObjType::Keys:
-            std::snprintf(buf, sizeof buf, "%s %d/%d", objective_name(o), o.have, o.need); break;
+            std::snprintf(buf, sizeof buf, "%s %d/%d", objective_words(o).name, o.have, o.need); break;
         case ObjType::Survive: {
             static const char* SV[3] = {"SURVIVE", "HOLD OUT", "STAY ALIVE"};
             int left = std::max(0, (int)o.need - (int)o.have);
@@ -163,6 +175,7 @@ std::string objective_text(const Objective& o) {
     }
     std::string s = buf;
     if (o.required && !o.done) s += " TO UNLOCK THE EXITS";
+    else if (!o.required && !o.done && o.type != ObjType::Survive) s += " (OPTIONAL)"; // 1.6: say so: the exits are open anyway
     return s;
 }
 
@@ -200,20 +213,20 @@ void GameSim::start_level(LevelId id, uint32_t seed) {
 
 // =================================================================== objectives
 // Open cells reachable from spawn, between min_depth and max_depth steps away.
-bool GameSim::reachable_cells(std::vector<std::pair<int, int>>& out, int min_depth, int max_depth) {
+bool GameSim::reachable_cells(std::vector<std::pair<int, int>>& out, int min_depth, int max_depth, std::vector<int>* depths, size_t limit) {
     std::unordered_map<int, int> depth;
     std::queue<int> q;
     int start = pack(0, 0);
     depth[start] = 0;
     q.push(start);
     const int DX[4] = {1, -1, 0, 0}, DZ[4] = {0, 0, 1, -1};
-    while (!q.empty() && depth.size() < 4000) {
+    while (!q.empty() && depth.size() < limit) {
         int cur = q.front();
         q.pop();
         int d = depth[cur];
         int cx, cz;
         unpack(cur, cx, cz);
-        if (d >= min_depth) out.push_back({cx, cz});
+        if (d >= min_depth) { out.push_back({cx, cz}); if (depths) depths->push_back(d); }
         if (d >= max_depth) continue;
         for (int k = 0; k < 4; k++) {
             int nx = cx + DX[k], nz = cz + DZ[k];
@@ -235,7 +248,6 @@ void GameSim::setup_objective() {
     bool safe = id == LevelId::L11 || id == LevelId::L37;
     int pick = safe ? 0 : (int)(h % 3u);
     objective.reward = (Perk)((h / 3u + objectives_done) % (uint32_t)PERK_COUNT);
-    bool hard = difficulty >= Difficulty::Hard;
     // 1.2: on these levels the exits won't open until the job's done
     switch (id) {
         case LevelId::L5: case LevelId::L13: case LevelId::TSG1: case LevelId::L188: case LevelId::L21:
@@ -257,24 +269,36 @@ void GameSim::setup_objective() {
     // tapes lie on the floor; breaker boxes hang on walls
     bool few_walls = id == LevelId::TSG3 || id == LevelId::L94 || id == LevelId::TSG2 || id == LevelId::TSG0; // nothing to hang a breaker box on
     objective.type = pick == 3 ? ObjType::Keys : ((pick == 0 || few_walls) ? ObjType::Tapes : ObjType::Breakers);
-    objective.need = (uint8_t)(hard ? 4 : 3);
+    // 1.6: more of them (5 to 8 by difficulty), spread out over the whole area round you: each one is
+    // looked for in its own band of walking distance, from a few rooms away out to a long trek
+    static const uint8_t NEED[4] = {5, 6, 7, 8};
+    objective.need = NEED[(int)difficulty];
     std::vector<std::pair<int, int>> cells;
-    reachable_cells(cells, 4, 20); // 1.3: closer to where you start
+    std::vector<int> depths;
+    reachable_cells(cells, 5, 60, &depths, 14000);
+    int far_d = 5;
+    for (int d : depths) far_d = std::max(far_d, d);
     Rng r(h | 1u);
     std::vector<Vec2> placed;
-    for (int tries = 0; tries < 600 && (int)placed.size() < objective.need && !cells.empty(); tries++) {
-        auto c = cells[(size_t)(r.f01() * cells.size()) % cells.size()];
+    for (int tries = 0; tries < 1500 && (int)placed.size() < objective.need && !cells.empty(); tries++) {
+        size_t pick_i = (size_t)(r.f01() * cells.size()) % cells.size();
+        auto c = cells[pick_i];
         int cx = c.first, cz = c.second;
+        { // which band this one belongs in
+            int k = (int)placed.size();
+            float b0 = 5 + (float)(far_d - 5) * k / objective.need, b1 = 5 + (float)(far_d - 5) * (k + 1) / objective.need;
+            if ((depths[pick_i] < b0 || depths[pick_i] > b1) && tries < 1000) continue;
+        }
         if (world.exit_cell(cx, cz) || world.item(cx, cz) != ItemType::None || world.pole(cx, cz)) continue;
         Vec2 at = cell_center(cx, cz);
         bool far_enough = true;
         for (Vec2 p : placed) if ((p - at).len() < 6 * CELL) far_enough = false;
-        if (!far_enough && tries < 400) continue;
+        if (!far_enough && tries < 1200) continue;
         Prop pr;
         pr.id = next_prop_id_++;
         if (next_prop_id_ == 0) next_prop_id_ = 1;
         if (objective.type == ObjType::Tapes || objective.type == ObjType::Keys) {
-            if (objective.type == ObjType::Keys && !world.guest_room(cx, cz) && tries < 450) continue; // keycards are left in the rooms
+            if (objective.type == ObjType::Keys && !world.guest_room(cx, cz) && tries < 1300) continue; // keycards are left in the rooms
             pr.kind = objective.type == ObjType::Keys ? PropKind::Key : PropKind::Tape;
             pr.pos = at + Vec2{r.range(-0.6f, 0.6f), r.range(-0.6f, 0.6f)};
             pr.item = (ItemType)(int)(r.f01() * 255); // just a random tilt for the renderer
@@ -488,16 +512,17 @@ void GameSim::try_pickup(int i) {
         float d = (pr.pos - me).len();
         if (d > (pr.kind == PropKind::Breaker ? 1.7f : PICKUP_RANGE)) continue;
         if (pr.kind == PropKind::Breaker && pr.life > 0.5f) continue; // already on
-        char buf[64];
+        char buf[80];
+        const std::string label = objective_label(objective); // (1.6: the objective's own word for them)
         if (pr.kind == PropKind::Tape || pr.kind == PropKind::Key) {
             bool key = pr.kind == PropKind::Key;
             props.erase(props.begin() + (long)k);
             if (objective.type == (key ? ObjType::Keys : ObjType::Tapes)) objective.have++;
-            std::snprintf(buf, sizeof buf, key ? "KEYCARD %d/%d" : "LOST TAPE %d/%d", objective.have, objective.need);
+            std::snprintf(buf, sizeof buf, "FOUND: %s %d/%d", label.c_str(), objective.have, objective.need);
         } else {
             pr.life = 1;
             if (objective.type == ObjType::Breakers) objective.have++;
-            std::snprintf(buf, sizeof buf, "BREAKER ON %d/%d", objective.have, objective.need);
+            std::snprintf(buf, sizeof buf, "ON: %s %d/%d", label.c_str(), objective.have, objective.need);
         }
         toast(i, buf);
         event(players[i].name + ": " + buf);

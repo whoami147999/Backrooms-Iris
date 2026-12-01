@@ -5,3 +5,5 @@ dryrun-root/
 .vscode/
 .idea/
 compile_commands.json
+research_notes/
+reports/

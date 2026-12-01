@@ -1376,9 +1376,12 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
         std::string obj_prompt;
         for (const DrawProp& p : v.props) {
             float d = (p.pos - Vec2{me.pos.x, me.pos.z}).len();
-            if (p.kind == PropKind::Tape && d < PICKUP_RANGE) obj_prompt = "PICK UP LOST TAPE";
-            if (p.kind == PropKind::Key && d < PICKUP_RANGE) obj_prompt = "PICK UP KEYCARD";
-            if (p.kind == PropKind::Breaker && d < 1.7f && p.life < 0.5f) obj_prompt = "SWITCH ON THE BREAKER";
+            // 1.6: prompts use the objective's own words ("PICK UP THE TOKEN", "RESTART THE PUMP")
+            if ((p.kind == PropKind::Tape || p.kind == PropKind::Key) && d < PICKUP_RANGE) obj_prompt = "PICK UP THE " + objective_label(v.objective);
+            if (p.kind == PropKind::Breaker && d < 1.7f && p.life < 0.5f) {
+                std::string l = objective_label(v.objective);
+                obj_prompt = (l == "PUMP" ? "RESTART THE " : l == "VALVE" ? "OPEN THE " : l == "GENERATOR" ? "START THE " : "SWITCH ON THE ") + l;
+            }
         }
         for (const DrawEntity& e : v.ents) // a M.E.G. official close by
             if ((e.type == EntityType::MegMedic || e.type == EntityType::MegScout) && (e.pos - Vec2{me.pos.x, me.pos.z}).len() < 2.2f)
@@ -1437,7 +1440,7 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
         // (only once you're within earshot of it, so you still have to look around)
         if (!v.objective.done && v.objective.type != ObjType::None && v.objective.type != ObjType::Survive) {
             const DrawProp* goal = nullptr;
-            float gd = 34.0f;
+            float gd = 60.0f; // (1.6: they're spread further out now)
             for (const DrawProp& p : v.props) {
                 bool want = p.kind == PropKind::Tape || p.kind == PropKind::Key || (p.kind == PropKind::Breaker && p.life < 0.5f);
                 if (!want) continue;
@@ -1450,12 +1453,15 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
                 float r = 14 * s;
                 float cx = W / 2 - std::sin(ang) * W * 0.30f, cy = H * 0.15f + (std::fabs(ang) > 1.6f ? r : 0);
                 float pulse = 0.65f + 0.35f * std::sin((float)now_ * 4.0f);
-                const char* what = goal->kind == PropKind::Tape ? "TAPE" : goal->kind == PropKind::Key ? "KEYCARD" : "BREAKER";
+                std::string what_s = objective_label(v.objective); // 1.6: the same name the objective uses
+                const char* what = what_s.c_str();
                 ren_.sprite(SPR_GLOW, cx - r, cy - r, 2 * r, 2 * r, rgba(0.5f, 0.85f, 1.0f, 0.25f * pulse));
                 ren_.rect(cx - 1.5f * s, cy - 1.5f * s, 3 * s, 3 * s, rgba(0.7f, 0.95f, 1.0f, 0.9f));
                 char buf[32];
                 std::snprintf(buf, sizeof buf, "%s %dM%s", what, (int)gd, std::fabs(ang) > 1.6f ? " (BEHIND)" : "");
-                ren_.text(cx, cy + 5 * s, s, buf, rgba(0.7f, 0.92f, 1.0f, 0.85f), 1);
+                float tw = ren_.text_w(s, buf); // 1.6: a dark backing so it reads on the white tiles of the Poolrooms
+                ren_.rect(cx - tw * 0.5f - 3 * s, cy + 3.5f * s, tw + 6 * s, 10 * s, rgba(0, 0, 0, 0.6f));
+                ren_.text(cx, cy + 5 * s, s, buf, rgba(0.7f, 0.92f, 1.0f, 0.95f), 1);
             }
         }
     }
@@ -1506,7 +1512,7 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
         std::string l2 = o.done ? std::string("FIND THE EXIT WHEN YOU'RE READY") : objective_text(o);
         std::string l3 = std::string(o.done ? "GOT: " : "REWARD: ") + pk.name + "  " + pk.text;
         float bw = std::max(ren_.text_w(s, l2), ren_.text_w(s, l3)) + 8 * s;
-        ren_.rect(6 * s, oy - 3 * s, bw, 30 * s, rgba(0, 0, 0, 0.4f));
+        ren_.rect(6 * s, oy - 3 * s, bw, 30 * s, rgba(0, 0, 0, 0.72f)); // (1.6: darker: readable on the bright levels too)
         ren_.text(9 * s, oy, s, o.done ? "OBJECTIVE COMPLETE" : "OBJECTIVE", o.done ? rgba(0.5f, 1, 0.55f, 0.9f) : rgba(0.95f, 0.8f, 0.45f, 0.9f));
         ren_.text(9 * s, oy + 9 * s, s, l2, rgba(0.95f, 0.93f, 0.85f, 0.9f));
         ren_.text(9 * s, oy + 18 * s, s, l3, rgba(0.6f, 0.85f, 1.0f, 0.75f));
@@ -1647,6 +1653,7 @@ void App::draw_game(bool overlay_menu) {
         if (v.level_time > 2) feed_.push_back({night_shown_ ? (v.world.id() == LevelId::TSG0 ? "IT'S NIGHT. HIDE." : "NIGHT FALLS") : "THE SUN IS UP", now_});
     }
     ren_.set_searched(v.searched);
+    ren_.set_objective_label(objective_label(v.objective));
     const std::vector<DrawPlayer>* others = &v.others;
     std::vector<DrawPlayer> with_puppet;
     // 1.5: emotes (dancing, waving...) pull the camera out behind you so you can see yourself doing it
@@ -2209,8 +2216,8 @@ void App::update_audio(const GameView& v, Vec3 eye, float yaw) {
     if (v.toast_seq != as_.toast_seq) {
         const std::string& t = v.toast;
         if (t.rfind("PICKED UP", 0) == 0) audio_.play(SFX_PICKUP, 0.6f);
-        else if (t.rfind("LOST TAPE", 0) == 0) audio_.play(SFX_TAPE, 0.8f);
-        else if (t.rfind("BREAKER", 0) == 0) audio_.play(SFX_BREAKER, 0.8f);
+        else if (t.rfind("FOUND: ", 0) == 0) audio_.play(SFX_TAPE, 0.8f);
+        else if (t.rfind("ON: ", 0) == 0) audio_.play(SFX_BREAKER, 0.8f);
         else if (t.rfind("OBJECTIVE DONE", 0) == 0) audio_.play(SFX_OBJECTIVE, 0.8f);
         else if (t.find("RABBIT") != std::string::npos) audio_.play(SFX_STING, 0.7f);
         else if (t.find("JAMMED") != std::string::npos) audio_.play(SFX_DOOR_JAM, 0.8f);

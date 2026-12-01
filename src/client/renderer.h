@@ -144,6 +144,7 @@ public:
     void set_darkness(float d) { darkness_ = d; }
     // 1.3: what's been searched (drawers drawn open), and the doors that started moving last frame (for the sounds)
     void set_searched(const std::unordered_set<uint32_t>* s) { searched_ = s; }
+    void set_objective_label(const std::string& l) { obj_label_ = l; } // 1.6: what the objective's things look like
     struct DoorEvent { Vec2 pos; bool opening; };
     const std::vector<DoorEvent>& door_events() const { return door_events_; }  // night on the levels with a day/night cycle (0..1)
     void night_dim(float amount);                  // after the world: darken the whole picture
@@ -187,6 +188,7 @@ private:
     struct DoorAnim { float t = 0; bool target = false; float seen = 0; };
     std::unordered_map<uint32_t, DoorAnim> door_anim_;
     std::vector<DoorEvent> door_events_;
+    std::string obj_label_;
     const std::unordered_set<uint32_t>* searched_ = nullptr;
     float pose_dt_ = 0.016f, last_world_time_ = 0;
     float ease(float& v, float target, float rate) const { v += (target - v) * (1.0f - std::exp(-pose_dt_ * rate)); return v; }

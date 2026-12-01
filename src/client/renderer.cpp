@@ -1490,12 +1490,36 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
         if (p.kind == PropKind::Tape) { // a VHS tape on the floor, with a faint glint so it can be found
             float light = clampf(w.light_level({p.pos.x, 0.5f, p.pos.z}) + 0.25f, 0.2f, 1.3f);
             float yaw = (uint8_t)p.item / 255.0f * 2 * PI;
-            Part case_{0, 0, 0, 0.19f, 0.026f, 0.105f, 0.06f, 0.06f, 0.07f, 0};
-            Part label{0, 0.026f, -0.01f, 0.13f, 0.004f, 0.06f, 0.85f, 0.82f, 0.7f, 0};
-            Part reel1{-0.045f, 0.026f, 0.03f, 0.04f, 0.003f, 0.03f, 0.25f, 0.25f, 0.27f, 0};
-            Part reel2{0.045f, 0.026f, 0.03f, 0.04f, 0.003f, 0.03f, 0.25f, 0.25f, 0.27f, 0};
-            for (const Part& pt : {case_, label, reel1, reel2}) add_part(dyn_, pt, p.pos, yaw, light);
-            flush_dyn(spr_[SPR_WHITE]);
+            const std::string& L = obj_label_;
+            if (L == "TAPE" || L.empty()) {
+                Part case_{0, 0, 0, 0.19f, 0.026f, 0.105f, 0.06f, 0.06f, 0.07f, 0};
+                Part label{0, 0.026f, -0.01f, 0.13f, 0.004f, 0.06f, 0.85f, 0.82f, 0.7f, 0};
+                Part reel1{-0.045f, 0.026f, 0.03f, 0.04f, 0.003f, 0.03f, 0.25f, 0.25f, 0.27f, 0};
+                Part reel2{0.045f, 0.026f, 0.03f, 0.04f, 0.003f, 0.03f, 0.25f, 0.25f, 0.27f, 0};
+                for (const Part& pt : {case_, label, reel1, reel2}) add_part(dyn_, pt, p.pos, yaw, light);
+                flush_dyn(spr_[SPR_WHITE]);
+            } else { // 1.6: the thing the objective actually asks for (tokens, tools, bottles, letters...)
+                ModelBuilder m(dyn_, 7);
+                m.place(p.pos, yaw, w.floor_y(p.pos.x, p.pos.z));
+                m.set_light(light, {0.35f, 0.85f, 0.45f});
+                const Rgb paper{0.88f, 0.86f, 0.78f}, dark{0.12f, 0.12f, 0.13f}, gold{0.85f, 0.7f, 0.25f}, glass{0.45f, 0.7f, 0.6f};
+                if (L == "POLAROID") { m.box({0, 0.004f, 0}, {0.05f, 0.003f, 0.06f}, {0.95f, 0.95f, 0.93f}); m.box({0, 0.008f, -0.006f}, {0.042f, 0.002f, 0.042f}, {0.25f, 0.22f, 0.2f}); }
+                else if (L == "RECORDER") { m.box({0, 0.04f, 0}, {0.08f, 0.04f, 0.05f}, dark); m.tube({-0.03f, 0.08f, 0}, {-0.03f, 0.09f, 0}, 0.025f, {0.5f, 0.5f, 0.5f}); m.tube({0.03f, 0.08f, 0}, {0.03f, 0.09f, 0}, 0.025f, {0.5f, 0.5f, 0.5f}); }
+                else if (L == "TOKEN" || L == "WATCH") { m.tube({0, 0, 0}, {0, 0.012f, 0}, 0.04f, gold); if (L == "WATCH") m.tube({0, 0.012f, 0}, {0, 0.015f, 0}, 0.032f, {0.95f, 0.95f, 0.92f}); }
+                else if (L == "GOGGLES") { m.ellipsoid({-0.04f, 0.03f, 0}, {0.035f, 0.025f, 0.03f}, glass); m.ellipsoid({0.04f, 0.03f, 0}, {0.035f, 0.025f, 0.03f}, glass); m.tube({-0.08f, 0.03f, 0}, {0.08f, 0.03f, 0}, 0.006f, dark); }
+                else if (L == "WHISTLE") { m.tube({-0.04f, 0.015f, 0}, {0.04f, 0.015f, 0}, 0.015f, {0.9f, 0.85f, 0.2f}); m.tube({0.04f, 0.015f, 0}, {0.07f, 0.015f, 0}, 0.004f, {0.8f, 0.1f, 0.1f}); }
+                else if (L == "TOOL") { m.tube({-0.12f, 0.012f, 0}, {0.08f, 0.012f, 0}, 0.012f, {0.55f, 0.56f, 0.6f}); m.box({0.11f, 0.012f, 0}, {0.03f, 0.01f, 0.03f}, {0.55f, 0.56f, 0.6f}); }
+                else if (L == "SEED BAG") { m.ellipsoid({0, 0.07f, 0}, {0.1f, 0.07f, 0.08f}, {0.7f, 0.6f, 0.4f}); m.tube({0, 0.13f, 0}, {0, 0.16f, 0}, 0.025f, {0.6f, 0.5f, 0.3f}); }
+                else if (L == "CANISTER") { m.tube({0, 0, 0}, {0, 0.14f, 0}, 0.035f, {0.8f, 0.82f, 0.85f}); m.tube({0, 0.14f, 0}, {0, 0.16f, 0}, 0.037f, {0.9f, 0.4f, 0.1f}); }
+                else if (L == "LOG" || L == "DIARY") { m.box({0, 0.02f, 0}, {0.07f, 0.02f, 0.09f}, L == "DIARY" ? Rgb{0.35f, 0.18f, 0.12f} : Rgb{0.2f, 0.25f, 0.45f}); m.box({0.003f, 0.02f, 0}, {0.068f, 0.016f, 0.087f}, paper); }
+                else if (L == "BOTTLE") { m.tube({0, 0.02f, 0}, {0.16f, 0.02f, 0}, 0.025f, glass); m.tube({0.16f, 0.02f, 0}, {0.21f, 0.02f, 0}, 0.01f, glass); m.box({0.06f, 0.02f, 0}, {0.03f, 0.012f, 0.012f}, paper); }
+                else if (L == "MITTEN") { m.ellipsoid({0, 0.02f, 0}, {0.06f, 0.02f, 0.08f}, {0.75f, 0.2f, 0.2f}); m.ellipsoid({0.05f, 0.02f, 0.03f}, {0.02f, 0.018f, 0.03f}, {0.75f, 0.2f, 0.2f}); }
+                else if (L == "DISK") { m.box({0, 0.003f, 0}, {0.045f, 0.003f, 0.045f}, dark); m.box({0, 0.007f, -0.02f}, {0.025f, 0.001f, 0.012f}, {0.7f, 0.7f, 0.72f}); }
+                else if (L == "FLASHLIGHT") { m.tube({-0.08f, 0.02f, 0}, {0.06f, 0.02f, 0}, 0.02f, dark); m.tube({0.06f, 0.02f, 0}, {0.09f, 0.02f, 0}, 0.028f, dark); }
+                else if (L == "CAR KEY") { m.box({0, 0.005f, 0}, {0.02f, 0.005f, 0.015f}, dark); m.box({0.04f, 0.003f, 0}, {0.025f, 0.002f, 0.005f}, {0.75f, 0.75f, 0.78f}); }
+                else { m.box({0, 0.002f, 0}, {0.07f, 0.002f, 0.09f}, paper); m.box({0, 0.005f, 0}, {0.05f, 0.001f, 0.002f}, {0.3f, 0.3f, 0.35f}); } // a sheet: receipt, file, letter, map, newspaper
+                flush_dyn(spr_[SPR_GRIT]);
+            }
             float pulse = 0.5f + 0.5f * std::sin(time * 2.5f + p.id);
             billboard({p.pos.x, 0.12f, p.pos.z}, 0.55f, 0.55f, rgba(0.6f, 0.85f, 1.0f, 0.10f + 0.12f * pulse));
             flush_dyn(spr_[SPR_GLOW], true, false);

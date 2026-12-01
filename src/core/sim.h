@@ -77,6 +77,7 @@ struct Objective {
     uint8_t level = 0, theme = 0; // 1.5: which level it's on, and which of that level's versions it is
 };
 std::string objective_text(const Objective& o); // "FIND THE LOST TAPES 1/3"
+std::string objective_label(const Objective& o); // 1.6: what one of the things is called ("TAPE", "PUMP")
 bool furniture_in_front(const World& w, const PlayerState& p, bool doors, Furn& out, float reach); // 1.3: doors / drawers
 constexpr float FLARE_TIME = 40.0f;
 constexpr float FLARE_RADIUS = 6.5f;
@@ -174,7 +175,7 @@ private:
     void update_meg(Entity& e, float dt);
     float exit_msg_t_[IRIS_MAX_PLAYERS] = {};
     void complete_objective();
-    bool reachable_cells(std::vector<std::pair<int, int>>& out, int min_depth, int max_depth);
+    bool reachable_cells(std::vector<std::pair<int, int>>& out, int min_depth, int max_depth, std::vector<int>* depths = nullptr, size_t limit = 4000);
     void use_item(int i, ItemType t);
     void try_pickup(int i);
     void swing(int i);

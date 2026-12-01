@@ -290,8 +290,11 @@ bool Server::send_snapshot_sized(Client& c, int max_ents, int max_props, int max
         std::vector<std::pair<float, const Prop*>> cand;
         for (const Prop& p : s.props) {
             float d = (p.pos - me).len();
-            if (d > 50.0f) continue;
-            float pri = p.kind == PropKind::Mark ? 1000.0f : 0.0f;
+            // 1.6: objective things go to everyone wherever they are (they're spread over the whole map now and
+            // there are only a handful); everything else only when it's near
+            bool objective = p.kind == PropKind::Tape || p.kind == PropKind::Key || p.kind == PropKind::Breaker;
+            if (d > 50.0f && !objective) continue;
+            float pri = p.kind == PropKind::Mark ? 1000.0f : (objective ? -1000.0f : 0.0f);
             cand.push_back({pri + d, &p});
         }
         std::sort(cand.begin(), cand.end(), [](const std::pair<float, const Prop*>& a, const std::pair<float, const Prop*>& b) { return a.first < b.first; });
