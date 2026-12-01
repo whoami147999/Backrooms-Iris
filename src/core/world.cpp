@@ -33,17 +33,20 @@ const LevelInfo LEVELS[(int)LevelId::COUNT] = {
     {"LEVEL 10",        "BUMPER CROP",       "10",      60.0f, 60.0f, true,  false, {0.60f, 0.58f, 0.48f},   0.035f, 0.050f, {0.68f, 0.66f, 0.56f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.05f, 0.008f, LevelId::L19},
     {"LEVEL 11",        "THE ENDLESS CITY",  "11",      60.0f, 60.0f, true,  false, {0.62f, 0.64f, 0.67f},   0.030f, 0.045f, {0.88f, 0.88f, 0.90f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, -0.60f, 0.006f, LevelId::L13},
     {"LEVEL 13",        "INFINITE APARTMENTS","13",     2.7f,  2.7f,  false, false, {0.13f, 0.11f, 0.08f},   0.070f, 0.085f, {0.13f, 0.11f, 0.09f},   {1.00f, 0.85f, 0.60f},  1.30f, 6.5f, 2.62f, 0.6f, 0.15f, 0.014f, LevelId::TSG0},
-    {"LEVEL 19",        "THE ATTIC",         "19",      2.75f, 2.75f, false, true,  {0.00f, 0.00f, 0.00f},   0.160f, 0.180f, {0.40f, 0.36f, 0.30f},   {1.00f, 0.75f, 0.45f},  0.95f, 5.5f, 2.15f, 0.6f, 0.30f, 0.014f, LevelId::L21},
+    {"LEVEL 19",        "THE ATTIC",         "19",      2.75f, 2.75f, false, true,  {0.00f, 0.00f, 0.00f},   0.160f, 0.180f, {0.40f, 0.36f, 0.30f},   {1.00f, 0.75f, 0.45f},  0.95f, 5.5f, 2.15f, 0.6f, 0.30f, 0.014f, LevelId::L20},
+    {"LEVEL 20",        "THE WAREHOUSE",     "20",      9.0f,  9.0f,  false, false, {0.13f, 0.15f, 0.18f},   0.042f, 0.058f, {0.20f, 0.22f, 0.25f},   {0.92f, 0.96f, 1.00f},  1.75f, 12.f, 8.60f, 0.7f, 0.10f, 0.016f, LevelId::L21},
     {"LEVEL 21",        "NUMBERED DOORS",    "21",      2.6f,  2.6f,  false, false, {0.16f, 0.17f, 0.15f},   0.060f, 0.075f, {0.15f, 0.16f, 0.14f},   {0.95f, 1.00f, 0.92f},  1.30f, 7.0f, 2.55f, 0.6f, 0.12f, 0.012f, LevelId::L22},
     {"LEVEL 22",        "THE CAR PARK",      "22",      2.8f,  2.8f,  false, false, {0.09f, 0.085f, 0.07f},  0.070f, 0.085f, {0.10f, 0.10f, 0.09f},   {1.00f, 0.70f, 0.35f},  1.40f, 8.0f, 2.75f, 0.7f, 0.18f, 0.012f, LevelId::L33},
     {"LEVEL 24",        "THE MOON",          "24",      60.0f, 60.0f, true,  false, {0.00f, 0.00f, 0.00f},   0.022f, 0.035f, {0.72f, 0.72f, 0.76f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.15f, 0.008f, LevelId::L11},
     {"LEVEL 33",        "THE INFINITE MALL", "33",      14.5f, 14.5f, false, false, {0.30f, 0.31f, 0.30f},   0.036f, 0.050f, {0.32f, 0.33f, 0.32f},   {1.00f, 0.92f, 0.80f},  1.55f, 11.f, 12.4f, 0.8f, 0.10f, 0.024f, LevelId::L36},
     {"LEVEL 36",        "AIRPORT",           "36",      4.5f,  4.5f,  false, false, {0.14f, 0.15f, 0.17f},   0.040f, 0.055f, {0.25f, 0.26f, 0.28f},   {0.92f, 0.96f, 1.00f},  1.40f, 9.0f, 4.40f, 0.9f, 0.08f, 0.012f, LevelId::L37},
     {"LEVEL 37",        "SUBLIMITY",         "37",      4.2f,  4.2f,  false, false, {0.42f, 0.55f, 0.55f},   0.030f, 0.050f, {0.34f, 0.42f, 0.42f},   {0.96f, 1.00f, 0.94f},  0.90f, 8.5f, 4.15f, 1.6f, -0.05f, 0.009f, LevelId::LFun},
-    {"LEVEL 51",        "THE FORGOTTEN CITY","51",      8.0f,  8.0f,  false, true,  {0.02f, 0.015f, 0.01f},  0.095f, 0.115f, {0.54f, 0.46f, 0.36f},   {1.00f, 0.60f, 0.25f},  1.30f, 8.0f, 1.70f, 0.7f, 0.25f, 0.012f, LevelId::L70},
+    {"LEVEL 51",        "THE FORGOTTEN CITY","51",      8.0f,  8.0f,  false, true,  {0.02f, 0.015f, 0.01f},  0.095f, 0.115f, {0.54f, 0.46f, 0.36f},   {1.00f, 0.60f, 0.25f},  1.30f, 8.0f, 1.70f, 0.7f, 0.25f, 0.012f, LevelId::L52},
+    {"LEVEL 52",        "SCHOOL HALLS",      "52",      3.0f,  3.0f,  false, false, {0.20f, 0.20f, 0.18f},   0.050f, 0.065f, {0.20f, 0.20f, 0.18f},   {1.00f, 0.98f, 0.90f},  1.35f, 7.5f, 2.95f, 0.6f, 0.12f, 0.016f, LevelId::L70},
     {"LEVEL 70",        "FROIDETOWN",        "70",      60.0f, 60.0f, true,  false, {0.74f, 0.77f, 0.82f},   0.032f, 0.048f, {0.80f, 0.82f, 0.88f},   {1.00f, 0.86f, 0.62f},  1.50f, 10.f, 5.00f, 0.6f, 0.10f, 0.009f, LevelId::L94},
     {"LEVEL 94",        "MOTION",            "94",      60.0f, 60.0f, true,  false, {0.70f, 0.78f, 0.88f},   0.024f, 0.040f, {0.88f, 0.86f, 0.80f},   {1.00f, 0.88f, 0.62f},  1.50f, 10.f, 4.20f, 0.6f, 0.04f, 0.010f, LevelId::L188},
-    {"LEVEL 188",       "COURTYARD OF WINDOWS","188",   24.0f, 24.0f, true,  false, {0.70f, 0.70f, 0.72f},   0.022f, 0.036f, {0.64f, 0.64f, 0.67f},   {1.00f, 0.92f, 0.76f},  1.20f, 7.0f, 3.20f, 0.6f, 0.32f, 0.012f, LevelId::L24},
+    {"LEVEL 188",       "COURTYARD OF WINDOWS","188",   24.0f, 24.0f, true,  false, {0.70f, 0.70f, 0.72f},   0.022f, 0.036f, {0.64f, 0.64f, 0.67f},   {1.00f, 0.92f, 0.76f},  1.20f, 7.0f, 3.20f, 0.6f, 0.32f, 0.012f, LevelId::L290},
+    {"LEVEL 290",       "MULTIPLEX",         "290",     4.6f,  4.6f,  false, false, {0.10f, 0.045f, 0.04f},  0.052f, 0.066f, {0.22f, 0.14f, 0.12f},   {1.00f, 0.78f, 0.55f},  1.35f, 8.0f, 4.40f, 0.6f, 0.12f, 0.015f, LevelId::L24},
     {"LEVEL FUN",       "=)",                "FUN",     2.7f,  2.7f,  false, false, {0.30f, 0.20f, 0.24f},   0.060f, 0.075f, {0.22f, 0.18f, 0.19f},   {1.00f, 0.90f, 0.85f},  1.40f, 7.5f, 2.65f, 0.6f, 0.30f, 0.012f, LevelId::LRun},
     {"LEVEL !",         "RUN FOR YOUR LIFE", "!",       2.7f,  2.7f,  false, false, {0.15f, 0.01f, 0.01f},   0.045f, 0.060f, {0.16f, 0.04f, 0.04f},   {1.00f, 0.15f, 0.10f},  1.50f, 7.0f, 2.65f, 0.6f, 0.60f, 0.040f, LevelId::L51},
     {"TSG - 0Z3R0",     "TH3 GR3Y JUNGL3",   "0ZERO",   60.0f, 60.0f, true,  false, {0.30f, 0.31f, 0.30f},   0.048f, 0.064f, {0.44f, 0.44f, 0.44f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.15f, 0.011f, LevelId::TSG1},
@@ -134,6 +137,10 @@ constexpr int CITY_GRID = 10;    // Level 11 blocks
 constexpr int ATTIC_GRID = 4;    // Level 19 lanes
 constexpr int DOOR_GRID = 4;     // Level 21 hallways
 constexpr int MALL_GRID = 8;     // Level 33 halls + stores
+constexpr int WH_GRID = 6;       // 1.6: Level 20, a rack pair and its aisles (along z)
+constexpr int WH_CROSS = 10;     // 1.6: ...and a cross aisle every 10 cells along x
+constexpr int SCHOOL_GRID = 8;   // 1.6: Level 52, 2-wide halls round 6x6 classrooms
+constexpr int CINEMA_GRID = 10;  // 1.6: Level 290, 2-wide corridors round 8x8 auditoriums
 constexpr int AIR_GRID = 10;     // Level 36 concourses + gates
 constexpr int RUIN_GRID = 7;     // Level 51 streets
 constexpr int RUN_LEN = 68;      // Level !: cells of corridor to the exit
@@ -338,6 +345,11 @@ bool World::office_wall(int line, int along, bool vertical) const {
     return !(c.side == want && c.idx == l);
 }
 
+// 1.6: Level 52's blocks: a classroom, or now and then the cafeteria. Level 290's: an auditorium, or a
+// concession lobby.
+static bool school_canteen(uint32_t seed, int bx, int bz) { return hash01(seed, bx, bz, 5201) < 0.15f; }
+static bool cinema_lobby(uint32_t seed, int bx, int bz) { return hash01(seed, bx, bz, 29001) < 0.2f; }
+
 // ------------------------------------------------------------------ geometry
 bool World::solid(int cx, int cz) const {
     switch (id_) {
@@ -449,6 +461,11 @@ bool World::solid(int cx, int cz) const {
             bool north;
             return !door_room_block(floor_div(cx, DOOR_GRID), floor_div(cz, DOOR_GRID), north); // a room behind one of the doors
         }
+        case LevelId::L20: { // 1.6: rows of pallet racking back to back, cross aisles every 10 cells
+            if (near_spawn(cx, cz, 1)) return false;
+            int mz = pmod(cz, WH_GRID), mx = pmod(cx, WH_CROSS);
+            return (mz == 1 || mz == 2) && mx >= 1 && mx <= 8;
+        }
         case LevelId::L22: { // parked cars in bays, stairwell cores
             if (near_spawn(cx, cz, 1)) return false;
             if (park_tower(cx, cz)) return false; // 1.6: the ramp towers stand in the open
@@ -499,6 +516,7 @@ bool World::solid(int cx, int cz) const {
 
 float World::block_h(int cx, int cz) const {
     switch (id_) {
+        case LevelId::L20: return 5.6f; // 1.6: pallet racking, four bays high
         case LevelId::L1: return 1.2f * (1 + (int)(hash3(seed_, cx, cz, S_HEIGHT) % 3u)); // 1-3 crates tall
         case LevelId::L4: return 0.76f;  // desk
         case LevelId::L9: case LevelId::L94: {
@@ -571,6 +589,18 @@ float World::block_h(int cx, int cz) const {
 
 bool World::wall_x(int gx, int cz) const {
     switch (id_) {
+        case LevelId::L52: { // 1.6: classroom walls; a door on the west side
+            int m = pmod(gx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
+            if (mz < 2) return false;
+            if (m == 2) return school_canteen(seed_, floor_div(gx, SCHOOL_GRID), floor_div(cz, SCHOOL_GRID)) ? !(mz == 3 || mz == 6) : mz != 4;
+            return m == 0;
+        }
+        case LevelId::L290: { // 1.6: auditorium walls; the way in at the back (west), a lobby open along its front
+            int m = pmod(gx, CINEMA_GRID), mz = pmod(cz, CINEMA_GRID);
+            if (mz < 2) return false;
+            if (m == 2) return cinema_lobby(seed_, floor_div(gx, CINEMA_GRID), floor_div(cz, CINEMA_GRID)) ? (mz < 4 || mz > 7) : mz != 8;
+            return m == 0;
+        }
         case LevelId::L0: case LevelId::L6: case LevelId::LFun: case LevelId::TSGFar: case LevelId::TSGHope:
             if (near_spawn(gx, cz, 1) && gx != -1) return false; // keep the spawn room open
             return edge_wall_rooms(gx, cz, true);
@@ -603,6 +633,18 @@ bool World::wall_x(int gx, int cz) const {
 
 bool World::wall_z(int cx, int gz) const {
     switch (id_) {
+        case LevelId::L52: {
+            int m = pmod(gz, SCHOOL_GRID), mx = pmod(cx, SCHOOL_GRID);
+            if (mx < 2) return false;
+            if (m == 2) return mx != 5; // a second door on the north side
+            return m == 0;
+        }
+        case LevelId::L290: {
+            int m = pmod(gz, CINEMA_GRID), mx = pmod(cx, CINEMA_GRID);
+            if (mx < 2) return false;
+            if (m == 2) return mx != 3;
+            return m == 0;
+        }
         case LevelId::L0: case LevelId::L6: case LevelId::LFun: case LevelId::TSGFar: case LevelId::TSGHope:
             if (near_spawn(cx, gz, 1) && gz != -1) return false;
             return edge_wall_rooms(gz, cx, false);
@@ -636,7 +678,7 @@ bool World::post(int gx, int gz) const {
         case LevelId::L0: case LevelId::L1: case LevelId::L4: case LevelId::L5: case LevelId::L6: case LevelId::L37: case LevelId::LFun: case LevelId::TheEnd:
         case LevelId::L7: case LevelId::L13: case LevelId::L21: case LevelId::L22: case LevelId::L36: case LevelId::TSGFar: case LevelId::TSG1: case LevelId::TSGHope:
         case LevelId::L9: case LevelId::L70: case LevelId::L94: case LevelId::TSG0: case LevelId::TSG2: case LevelId::L188:
-        case LevelId::L11: case LevelId::TSG4:
+        case LevelId::L11: case LevelId::TSG4: case LevelId::L52: case LevelId::L290:
             return wall_x(gx, gz - 1) || wall_x(gx, gz) || wall_z(gx - 1, gz) || wall_z(gx, gz);
         default: return false;
     }
@@ -644,6 +686,7 @@ bool World::post(int gx, int gz) const {
 
 bool World::pillar(int gx, int gz) const {
     switch (id_) {
+        case LevelId::L20: return pmod(gz, WH_GRID) == 3 && pmod(gx, 5) == 0 && !near_spawn(gx, gz, 1); // 1.6: columns along the aisles
         case LevelId::L22: { // the car park's grid of columns
             if (pmod(gx, 3) != 0 || pmod(gz, 4) != 0 || near_spawn(gx, gz, 1)) return false;
             for (int a = -1; a <= 0; a++) for (int b = -1; b <= 0; b++) if (park_tower(gx + a, gz + b)) return false; // (1.6)
@@ -713,6 +756,28 @@ LightState World::light(int cx, int cz) const {
     if (solid(cx, cz)) return LightState::None;
     float r = hash01(seed_, cx, cz, S_LIGHTSTATE);
     switch (id_) {
+        case LevelId::L20: { // 1.6: high-bay lamps over the wide aisles, buzzing, a few out
+            if (pmod(cz, WH_GRID) != 4 || pmod(cx, 3) != 1) return LightState::None;
+            if (near_spawn(cx, cz, 2)) return LightState::On;
+            if (r < 0.14f) return LightState::Dead;
+            return r < 0.3f ? LightState::Flicker : LightState::On;
+        }
+        case LevelId::L52: { // 1.6: fluorescent panels down the halls and over the desks
+            int mx = pmod(cx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
+            bool hall = mx < 2 || mz < 2;
+            if (hall ? ((cx + cz) & 1) != 0 || (mx != 0 && mz != 0) : !((mx == 3 || mx == 6) && (mz == 3 || mz == 6))) return LightState::None;
+            if (near_spawn(cx, cz, 1)) return LightState::On;
+            if (r < 0.1f) return LightState::Dead;
+            return r < 0.2f ? LightState::Flicker : LightState::On;
+        }
+        case LevelId::L290: { // 1.6: dim sconces in the corridors; in the auditoriums, only the screen's glow
+            int mx = pmod(cx, CINEMA_GRID), mz = pmod(cz, CINEMA_GRID);
+            bool hall = mx < 2 || mz < 2;
+            if (hall) { if (pmod(cx + cz, 3) != 0 || (mx != 0 && mz != 0)) return LightState::None; return r < 0.15f ? LightState::Dead : LightState::On; }
+            if (cinema_lobby(seed_, floor_div(cx, CINEMA_GRID), floor_div(cz, CINEMA_GRID))) return (mx & 1) && (mz & 1) ? LightState::On : LightState::None;
+            if (mx == 8 && (mz == 3 || mz == 5 || mz == 8)) return LightState::On;             // the screen's wash
+            return mz == 5 && (mx == 3 || mx == 6) ? LightState::Flicker : LightState::None;   // aisle lights
+        }
         case LevelId::TSGFar: { // 2 F4R: red emergency lamps, far apart, most of them dead
             if (pmod(cx, 3) != 0 || pmod(cz, 3) != 0) return LightState::None;
             if (near_spawn(cx, cz, 1)) return LightState::Flicker;
@@ -918,6 +983,17 @@ LightState World::light(int cx, int cz) const {
 
 int World::floor_mat(int cx, int cz) const {
     switch (id_) {
+        case LevelId::L20: { int mz = pmod(cz, WH_GRID); return mz == 3 ? 1 : (mz == 5 ? 2 : 0); } // 1.6: yellow lines down the aisle's sides
+        case LevelId::L52: {
+            int mx = pmod(cx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
+            if (mx < 2 || mz < 2) return 1;                                                                   // the halls
+            return school_canteen(seed_, floor_div(cx, SCHOOL_GRID), floor_div(cz, SCHOOL_GRID)) ? 2 : 0;    // canteen / classroom
+        }
+        case LevelId::L290: {
+            int mx = pmod(cx, CINEMA_GRID), mz = pmod(cz, CINEMA_GRID);
+            if (mx < 2 || mz < 2) return 0;                                                                   // red corridor carpet
+            return cinema_lobby(seed_, floor_div(cx, CINEMA_GRID), floor_div(cz, CINEMA_GRID)) ? 2 : 1;
+        }
         case LevelId::L1: return fbm2(seed_, cx / 3.0f, cz / 3.0f, S_NOISE + 20) > 0.66f ? 1 : 0; // standing water
         case LevelId::L2: { // metal grates at the junctions and in boiler rooms
             int mx = pmod(cx, PIPE_GRID), mz = pmod(cz, PIPE_GRID);
@@ -1094,6 +1170,7 @@ ExitStyle World::exit_style() const {
     switch (id_) {
         case LevelId::L10: return ExitStyle::LoneDoor; // 1.5: a door standing on its own out in the wheat
         case LevelId::TheEnd: return ExitStyle::LoneDoor; // 1.5: the last door, standing on its own between the shelves
+        case LevelId::L20: return ExitStyle::LoneDoor;    // 1.6: a door standing in an aisle (not set into a rack)
         case LevelId::TSG0: return ExitStyle::Hole;     // dig ten metres down
         case LevelId::TSG2: return ExitStyle::Angel;    // ask a fallen angel
         case LevelId::TSG3: return ExitStyle::Clock;    // touch an analog clock
@@ -2147,6 +2224,124 @@ int World::cell_props(int cx, int cz, Furn* out) const {
             }
             return n;
         }
+    }
+    // ----- 1.6: the three new levels
+    if (id_ == LevelId::L20) { // the warehouse aisles: forklifts left where they stopped, pallets, crates, spilled boxes
+        int mz = pmod(cz, WH_GRID);
+        float q = hash01(seed_, cx, cz, S_PROP + 200);
+        if (near_spawn(cx, cz, 1) || solid(cx, cz)) return n;
+        if (mz == 4 && q < 0.035f) {
+            bool east = hash3(seed_, cx, cz, S_PROP + 201) & 1;
+            put(FurnKind::Forklift, x0 + 0.15f, z0 + 0.6f, x0 + 2.35f, z0 + 1.9f, 0, 2.2f, true, {east ? 1.0f : -1.0f, 0});
+            return n;
+        }
+        if ((mz == 3 || mz == 5) && q < 0.10f) { // a pallet of boxes at the foot of the racks
+            float zz = mz == 3 ? z0 + 0.1f : z0 + CELL - 1.3f;
+            put(FurnKind::Pallet, x0 + 0.5f, zz, x0 + 1.7f, zz + 1.2f, 0, 0.15f, true, {0, 1});
+            put(FurnKind::Boxes, x0 + 0.6f, zz + 0.1f, x0 + 1.6f, zz + 1.1f, 0.15f, 0.15f + 0.4f * (1 + (int)(q * 30) % 3), true, {0, 1});
+            return n;
+        }
+        if (q < 0.14f) { put(FurnKind::Crate, x0 + 0.7f, z0 + 0.7f, x0 + 1.8f, z0 + 1.8f, 0, 1.1f, true, {0, 1}); return n; }
+        if (mz == 0 && q < 0.19f) { put(FurnKind::Boxes, x0 + 0.8f, z0 + 0.6f, x0 + 1.6f, z0 + 1.6f, 0, 0.45f, true, {0, 1}); return n; } // fell off the top shelf
+        return n;
+    }
+    if (id_ == LevelId::L52) { // classrooms, the canteen, lockers down every hall
+        int mx = pmod(cx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
+        int bx = floor_div(cx, SCHOOL_GRID), bz = floor_div(cz, SCHOOL_GRID);
+        float q = hash01(seed_, cx, cz, S_PROP + 210);
+        float x1 = x0 + CELL, z1 = z0 + CELL;
+        if (mx >= 2 && mz >= 2) { // inside a block
+            if (school_canteen(seed_, bx, bz)) {
+                if (mx >= 3 && mx <= 6 && mz >= 3 && mz <= 6) {
+                    put(FurnKind::Table, x0 + 0.2f, z0 + 0.8f, x0 + 2.3f, z0 + 1.7f, 0, 0.75f, true, {0, 1});
+                    put(FurnKind::Bench, x0 + 0.2f, z0 + 0.2f, x0 + 2.3f, z0 + 0.6f, 0, 0.45f, true, {0, 1});
+                    put(FurnKind::Bench, x0 + 0.2f, z0 + 1.9f, x0 + 2.3f, z0 + 2.3f, 0, 0.45f, true, {0, -1});
+                } else if (mx == 7 && (mz == 3 || mz == 6)) put(FurnKind::Counter, x1 - 0.8f, z0, x1, z1, 0, 0.95f, true, {-1, 0});
+                return n;
+            }
+            if (mz == 2 && (mx == 3 || mx == 4)) put(FurnKind::Chalkboard, x0, z0, x1, z0 + 0.06f, 0.9f, 2.2f, false, {0, 1});
+            if (mz == 2 && mx == 6) put(FurnKind::Clock, x0 + 1.0f, z0, x0 + 1.4f, z0 + 0.05f, 2.3f, 2.7f, false, {0, 1});
+            if (mz == 3 && mx == 3) {
+                put(FurnKind::Desk, x0 + 0.3f, z0 + 0.5f, x0 + 2.2f, z0 + 1.3f, 0, 0.76f, true, {0, 1}); // the teacher's desk
+                put(FurnKind::Chair, x0 + 1.0f, z0 + 0.0f, x0 + 1.5f, z0 + 0.45f, 0, 0.9f, true, {0, 1});
+            }
+            if (mx >= 3 && mx <= 6 && mz >= 4 && mz <= 7) { // rows of desks facing the board
+                if (q < 0.08f) put(FurnKind::Chair, x0 + 0.8f, z0 + 1.2f, x0 + 1.3f, z0 + 1.7f, 0, 0.9f, true, {1, 0}); // knocked over (just a chair)
+                else {
+                    put(FurnKind::Table, x0 + 0.6f, z0 + 0.4f, x0 + 1.9f, z0 + 1.0f, 0, 0.72f, true, {0, -1});
+                    put(FurnKind::Chair, x0 + 1.0f, z0 + 1.15f, x0 + 1.5f, z0 + 1.6f, 0, 0.88f, true, {0, -1});
+                }
+            }
+            if (mx == 7 && mz == 7) put(FurnKind::Bookcase, x1 - 0.45f, z0 + 0.2f, x1, z1 - 0.2f, 0, 1.9f, true, {-1, 0});
+            if (mx == 2 && mz == 7) put(FurnKind::Bin, x0 + 0.1f, z1 - 0.5f, x0 + 0.5f, z1 - 0.1f, 0, 0.6f, true, {0, 1});
+            return n;
+        }
+        // the halls: lockers against the classroom walls (not across a door), a drinking fountain, a trophy case
+        int wall = -1; // 0 +x, 1 +z, 2 -x, 3 -z
+        if (mx == 1 && mz >= 2 && mz != 4) wall = 0;
+        else if (mx == 0 && mz >= 2) wall = 2;
+        else if (mz == 1 && mx >= 2 && mx != 5) wall = 1;
+        else if (mz == 0 && mx >= 2) wall = 3;
+        if (wall >= 0 && !near_spawn(cx, cz, 1)) {
+            bool ax = wall == 1 || wall == 3;
+            Vec2 face{wall == 0 ? -1.0f : (wall == 2 ? 1.0f : 0.0f), wall == 1 ? -1.0f : (wall == 3 ? 1.0f : 0.0f)};
+            float d0 = wall == 0 ? x1 - 0.45f : x0, d1 = wall == 0 ? x1 : x0 + 0.45f;  // (x across a wall along z)
+            float e0 = wall == 1 ? z1 - 0.45f : z0, e1 = wall == 1 ? z1 : z0 + 0.45f;  // (z across a wall along x)
+            if (q < 0.07f) { // a drinking fountain
+                if (ax) put(FurnKind::WaterFountain, x0 + 0.9f, e0, x0 + 1.6f, e1, 0, 1.0f, true, face);
+                else put(FurnKind::WaterFountain, d0, z0 + 0.9f, d1, z0 + 1.6f, 0, 1.0f, true, face);
+            } else if (q < 0.1f) { // the trophy case
+                if (ax) put(FurnKind::Bookcase, x0 + 0.2f, e0, x1 - 0.2f, e1, 0, 1.9f, true, face);
+                else put(FurnKind::Bookcase, d0, z0 + 0.2f, d1, z1 - 0.2f, 0, 1.9f, true, face);
+            } else {
+                for (int k = 0; k < 3; k++) {
+                    float a0 = 0.04f + k * 0.81f, a1 = a0 + 0.77f;
+                    if (ax) put(FurnKind::Locker, x0 + a0, e0, x0 + a1, e1, 0, 1.85f, true, face);
+                    else put(FurnKind::Locker, d0, z0 + a0, d1, z0 + a1, 0, 1.85f, true, face);
+                }
+            }
+            return n;
+        }
+        if (q > 0.97f && !near_spawn(cx, cz, 1)) put(FurnKind::Bin, x0 + 1.0f, z0 + 1.0f, x0 + 1.4f, z0 + 1.4f, 0, 0.6f, true, {0, 1});
+        return n;
+    }
+    if (id_ == LevelId::L290) { // auditoriums with the film still running, concession lobbies, posters down every corridor
+        int mx = pmod(cx, CINEMA_GRID), mz = pmod(cz, CINEMA_GRID);
+        int bx = floor_div(cx, CINEMA_GRID), bz = floor_div(cz, CINEMA_GRID);
+        float q = hash01(seed_, cx, cz, S_PROP + 220);
+        float x1 = x0 + CELL, z1 = z0 + CELL;
+        if (mx >= 2 && mz >= 2) {
+            if (cinema_lobby(seed_, bx, bz)) { // the counter, a popcorn machine on it, benches, posters
+                if (mx == 6 && mz >= 3 && mz <= 8) {
+                    put(FurnKind::Counter, x0 + 0.6f, z0, x0 + 1.4f, z1, 0, 1.05f, true, {-1, 0});
+                    if (mz == 5) put(FurnKind::Popcorn, x0 + 0.7f, z0 + 0.6f, x0 + 1.3f, z0 + 1.4f, 1.05f, 1.95f, false, {-1, 0});
+                }
+                if (mx == 9 && (mz & 1)) put(FurnKind::Painting, x1 - 0.06f, z0 + 0.4f, x1, z1 - 0.4f, 1.1f, 2.7f, false, {-1, 0});
+                if (mx == 3 && (mz == 4 || mz == 7)) put(FurnKind::Bench, x0 + 0.9f, z0 + 0.3f, x0 + 1.4f, z1 - 0.3f, 0, 0.45f, true, {1, 0});
+                return n;
+            }
+            if (mx == 9 && mz >= 3 && mz <= 8) put(FurnKind::Screen, x1 - 0.08f, z0, x1, z1, 0.9f, 4.2f, false, {-1, 0}); // the screen, still lit
+            if (mx >= 3 && mx <= 7 && mz >= 3 && mz <= 8 && mz != 5) // rows of seats, an aisle down the middle
+                put(FurnKind::CinemaSeat, x0 + 0.7f, z0 + 0.05f, x0 + 1.55f, z1 - 0.05f, 0, 1.05f, true, {1, 0});
+            if ((mz == 2 || mz == 9) && (mx == 4 || mx == 7)) // light strips up the side walls
+                put(FurnKind::KioskSign, x0 + 1.15f, mz == 2 ? z0 : z1 - 0.05f, x0 + 1.35f, mz == 2 ? z0 + 0.05f : z1, 0.6f, 3.6f, false, {0, mz == 2 ? 1.0f : -1.0f});
+            return n;
+        }
+        // corridors: posters on the walls (each in its frame), a bin, a bench, spilled popcorn
+        int wall = -1;
+        if (mx == 1 && mz >= 2 && mz != 8) wall = 0;
+        else if (mx == 0 && mz >= 2) wall = 2;
+        else if (mz == 1 && mx >= 2 && mx != 3) wall = 1;
+        else if (mz == 0 && mx >= 2) wall = 3;
+        if (wall >= 0 && q < 0.4f && !near_spawn(cx, cz, 1)) {
+            if (wall == 0) put(FurnKind::Painting, x1 - 0.06f, z0 + 0.5f, x1, z1 - 0.5f, 1.0f, 2.5f, false, {-1, 0});
+            if (wall == 2) put(FurnKind::Painting, x0, z0 + 0.5f, x0 + 0.06f, z1 - 0.5f, 1.0f, 2.5f, false, {1, 0});
+            if (wall == 1) put(FurnKind::Painting, x0 + 0.5f, z1 - 0.06f, x1 - 0.5f, z1, 1.0f, 2.5f, false, {0, -1});
+            if (wall == 3) put(FurnKind::Painting, x0 + 0.5f, z0, x1 - 0.5f, z0 + 0.06f, 1.0f, 2.5f, false, {0, 1});
+            return n;
+        }
+        if (q > 0.96f && !near_spawn(cx, cz, 1)) put(FurnKind::Bin, x0 + 1.0f, z0 + 1.0f, x0 + 1.4f, z0 + 1.4f, 0, 0.7f, true, {0, 1});
+        return n;
     }
     if (id_ == LevelId::L37) { // the poolrooms: loungers and palms on the deck, rings floating, ladders, the odd slide
         float cxm = x0 + CELL * 0.5f, czm = z0 + CELL * 0.5f;

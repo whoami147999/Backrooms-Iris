@@ -18,7 +18,13 @@
 namespace iris {
 
 enum class LevelId : uint8_t {
-    L0, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L13, L19, L21, L22, L24, L33, L36, L37, L51, L70, L94, L188, LFun,
+    L0, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L13, L19,
+    L20,                                      // 1.6: The Warehouse
+    L21, L22, L24, L33, L36, L37, L51,
+    L52,                                      // 1.6: School Halls
+    L70, L94, L188,
+    L290,                                     // 1.6: Multiplex
+    LFun,
     LRun,                                     // Level ! - Run For Your Life
     // TH3 SH4DY GR3Y: the wiki's layers 0Zero .. 4Four, then L0ST H0P3, 2 F4R and TH3 3ND
     TSG0, TSG1, TSG2, TSG3, TSG4, TSGHope, TSGFar, TSGEnd,
@@ -129,6 +135,7 @@ enum class FurnKind : uint8_t {
     HayBale, Tractor,                                                           // 1.5: Level 10's farmyard
     Rowboat,                                                                    // 1.5: adrift on the clock sea
     Payphone, Arcade, Gumball, MallMap, PhotoBooth, NeonSign,                   // 1.6: the mall, as it was in 1989
+    Forklift, Chalkboard, WaterFountain, CinemaSeat, Screen, Popcorn,          // 1.6: the warehouse, the school, the multiplex
 };
 struct Furn {
     FurnKind kind;

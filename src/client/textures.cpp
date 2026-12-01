@@ -1403,6 +1403,96 @@ Image confetti_carpet(int N) {
 // =================================================================== levels
 static float id_bright(LevelId l) { return l == LevelId::TSGFar ? 0.45f : 0.95f; }
 
+// ------------------------------------------------------------------ 1.6: Level 20, The Warehouse
+// Pallet racking seen from the aisle: blue uprights at each side, orange beams, two bays of cardboard
+// boxes on pallets (the texture covers two of the four bay heights; it repeats up the rack).
+Image racking(int N) {
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        const float up = 0.06f;
+        if (u < up || u > 1 - up) { float l = 0.85f + grain(x, y, 2001) * 0.05f; r = 0.16f * l; g = 0.32f * l; b = 0.72f * l; // the uprights, punched
+            if (((y / 4) & 1) && std::fabs(u - (u < 0.5f ? up * 0.5f : 1 - up * 0.5f)) < 0.012f) { r *= 0.3f; g *= 0.3f; b *= 0.3f; } return; }
+        float bay = std::fmod(v * 2.0f, 1.0f);
+        int which = (int)(v * 2.0f);
+        if (bay < 0.07f) { float l = 0.9f + grain(x, y, 2002) * 0.04f; r = 0.92f * l; g = 0.42f * l; b = 0.1f * l; return; } // a beam
+        if (bay > 0.86f) { // the pallet under the boxes
+            bool slat = ((int)(u * 14) & 1) == 0 || bay > 0.95f;
+            float l = slat ? 0.62f : 0.18f; r = l * 0.85f; g = l * 0.68f; b = l * 0.45f; return;
+        }
+        // boxes: a few cartons per bay, taped, labelled, some missing (dark gaps behind)
+        int bx = (int)((u - up) / (1 - 2 * up) * 3.0f);
+        float bu = std::fmod((u - up) / (1 - 2 * up) * 3.0f, 1.0f);
+        uint32_t h = hash3(2003, bx, which, 0);
+        float top = 0.12f + (h % 5) * 0.06f;
+        if (bay < top || (h % 7) == 0) { float l = 0.08f + grain(x, y, 2004) * 0.03f; r = l; g = l; b = l * 1.1f; return; }
+        float l = 0.66f + grain(x, y, 2005) * 0.06f + (fbm(u, v, 6, 6, 3, 2006) - 0.5f) * 0.12f;
+        if (bu < 0.03f || bu > 0.97f) l -= 0.25f;
+        r = 0.78f * l; g = 0.6f * l; b = 0.38f * l;
+        if (std::fabs(bu - 0.5f) < 0.03f) { r += 0.12f; g += 0.1f; b += 0.06f; } // tape
+        if (bu > 0.15f && bu < 0.45f && std::fabs(bay - (top + 0.7f * (0.86f - top))) < 0.05f) { r = g = b = 0.85f; } // a label
+    });
+}
+Image wh_floor(int N, int line) { // polished concrete; line 1/2: a yellow aisle line along one side
+    Image im = concrete(N, N, 0.5f, 2010, false);
+    if (line)
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++) {
+                float v = (float)y / N;
+                if ((line == 1 && v > 0.04f && v < 0.12f) || (line == 2 && v > 0.88f && v < 0.96f)) im.set(x, y, 0.85f, 0.68f, 0.1f);
+            }
+    return im;
+}
+Image steel_deck(int N) { // the warehouse roof: corrugated steel deck between joists
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        float rib = std::sin(u * 6.2831f * 8) * 0.06f;
+        float joist = (std::fmod(v * 2, 1.0f) < 0.06f) ? -0.2f : 0.0f;
+        float l = 0.42f + rib + joist + grain(x, y, 2020) * 0.03f;
+        r = l * 0.9f; g = l * 0.92f; b = l * 0.96f;
+    });
+}
+// ------------------------------------------------------------------ 1.6: Level 52, School Halls
+Image cinderblock(int N) { // painted cinder block, cream over a coloured band at waist height
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        int bh = N / 8, row = y / bh, off = (row & 1) ? N / 4 : 0;
+        bool joint = (y % bh < 2) || ((x + off) % (N / 2) < 2);
+        float l = 0.86f + grain(x, y, 2101) * 0.04f + (joint ? -0.12f : 0.0f) + (hash01(2102, x / 3, y / 3, 1) < 0.03f ? -0.05f : 0.0f);
+        if (v > 0.55f && v < 0.68f) { r = 0.25f * l; g = 0.42f * l; b = 0.62f * l; return; } // the school colour
+        if (v > 0.93f) { r = 0.32f * l; g = 0.32f * l; b = 0.33f * l; return; }             // dark base
+        r = 0.92f * l; g = 0.88f * l; b = 0.76f * l;
+    });
+}
+Image vct_tile(int N, bool checker) { // vinyl tiles: speckled, or the hall's two-tone checks
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        int T = N / 4, tx = x / T, ty = y / T;
+        bool dark = checker && ((tx + ty) & 1);
+        float speck = hash01(2110, x, y, 1) < 0.06f ? -0.12f : (hash01(2111, x, y, 1) < 0.04f ? 0.08f : 0.0f);
+        float l = (dark ? 0.42f : 0.8f) + speck + grain(x, y, 2112) * 0.03f + (fbm(u, v, 3, 3, 3, 2113) - 0.5f) * 0.08f;
+        if (x % T < 1 || y % T < 1) l -= 0.08f;
+        if (dark) { r = l * 0.55f; g = l * 0.6f; b = l * 0.95f; } else { r = l * 0.97f; g = l * 0.95f; b = l * 0.88f; }
+    });
+}
+// ------------------------------------------------------------------ 1.6: Level 290, Multiplex
+Image cinema_carpet(int N, bool dark) { // red theatre carpet with gold motifs, or the auditoriums' near-black one
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        float fib = grain(x, y, 2901) * 0.1f + (fbm(u, v, 8, 8, 3, 2902) - 0.5f) * 0.1f;
+        if (dark) { float l = 0.16f + fib * 0.5f; r = l * 1.1f; g = l * 0.8f; b = l * 1.2f;
+            if (hash01(2903, x / 3, y / 3, 1) < 0.02f) { r = 0.5f; g = 0.2f; b = 0.6f; } return; } // confetti specks
+        float cu = std::fmod(u * 4, 1.0f) - 0.5f, cv = std::fmod(v * 4, 1.0f) - 0.5f;
+        float d = std::fabs(cu) + std::fabs(cv);
+        bool motif = std::fabs(d - 0.32f) < 0.04f || (std::fabs(cu) < 0.03f && std::fabs(cv) < 0.03f);
+        float l = 0.75f + fib;
+        if (motif) { r = 0.82f * l; g = 0.62f * l; b = 0.22f * l; }
+        else { r = 0.55f * l; g = 0.08f * l; b = 0.1f * l; }
+    });
+}
+Image acoustic_wall(int N) { // fabric acoustic panels, deep red, gold trim between them
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        bool trim = std::fmod(u * 2, 1.0f) < 0.03f || v > 0.93f || (v > 0.46f && v < 0.48f);
+        if (trim) { float l = 0.8f + grain(x, y, 2911) * 0.05f; r = 0.75f * l; g = 0.56f * l; b = 0.22f * l; return; }
+        float l = 0.6f + grain(x, y, 2912) * 0.06f + (fbm(u, v, 4, 8, 3, 2913) - 0.5f) * 0.1f;
+        r = 0.42f * l; g = 0.06f * l; b = 0.09f * l;
+    });
+}
+
 void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
     for (int i = 0; i < MAT_COUNT; i++) out[i] = Image();
     out[MAT_DOOR] = exit_door(N);
@@ -1486,6 +1576,35 @@ void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
             out[MAT_PROP] = parquet(N / 4);
             out[MAT_WALL] = hotel_cream(N);
             out[MAT_FURN] = furniture_atlas(N);
+            break;
+        case LevelId::L20:
+            out[MAT_WALL] = concrete(N / 2, N, 0.55f, 2030, true);
+            out[MAT_FLOOR] = wh_floor(N, 0);
+            out[MAT_FLOOR2] = wh_floor(N, 1);
+            out[MAT_FLOOR3] = wh_floor(N, 2);
+            out[MAT_CEIL] = steel_deck(N);
+            out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0.05f);
+            out[MAT_BLOCK] = racking(N);
+            out[MAT_ROOF] = crate(N / 2);
+            out[MAT_PROP] = metal(N / 2, 0.5f);
+            break;
+        case LevelId::L52:
+            out[MAT_WALL] = cinderblock(N);
+            out[MAT_FLOOR] = vct_tile(N, false);
+            out[MAT_FLOOR2] = vct_tile(N, true);
+            out[MAT_FLOOR3] = terrazzo(N);
+            out[MAT_CEIL] = ceiling_tiles(N);
+            out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0.0f);
+            out[MAT_PROP] = concrete(N / 2, N, 0.8f, 2120, true);
+            break;
+        case LevelId::L290:
+            out[MAT_WALL] = acoustic_wall(N);
+            out[MAT_FLOOR] = cinema_carpet(N, false);
+            out[MAT_FLOOR2] = cinema_carpet(N, true);
+            out[MAT_FLOOR3] = vct_tile(N, true);
+            out[MAT_CEIL] = paint(N / 2, N / 2, [&](int x, int y, float, float, float& r, float& g, float& b) { float l = 0.14f + grain(x, y, 2920) * 0.04f; r = l; g = l * 0.9f; b = l * 0.95f; });
+            out[MAT_LIGHT] = light_panel(N / 8, N / 8, 0.6f);
+            out[MAT_PROP] = concrete(N / 2, N, 0.3f, 2921, true);
             break;
         case LevelId::TheEnd:
             out[MAT_WALL] = end_wall(N);

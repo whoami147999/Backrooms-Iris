@@ -69,6 +69,9 @@ std::vector<Population> population(LevelId id, bool night) {
         case LevelId::L19: return {{EntityType::Smiler, 3}, {EntityType::Hound, 1}};
         case LevelId::L21: return {{EntityType::Bacteria, 1}, {EntityType::SkinStealer, 1}};
         case LevelId::L22: return {{EntityType::Hound, 3}, {EntityType::SkinStealer, 1}};
+        case LevelId::L20: return {{EntityType::Hound, 2}, {EntityType::Smiler, 2}};                          // 1.6
+        case LevelId::L52: return {{EntityType::Faceling, 2}, {EntityType::Smiler, 1}, {EntityType::Bacteria, 1}}; // 1.6: the halls' watchers
+        case LevelId::L290: return {{EntityType::Partygoer, 2}, {EntityType::SkinStealer, 1}, {EntityType::Smiler, 2}}; // 1.6
         case LevelId::L24: return {{EntityType::Hound, 2}};
         case LevelId::L33: return {{EntityType::SkinStealer, 2}, {EntityType::Smiler, 1}, {EntityType::Partygoer, 2}};
         case LevelId::L36: return {{EntityType::Bacteria, 1}, {EntityType::Smiler, 2}, {EntityType::Hound, 1}};

@@ -778,6 +778,119 @@ struct Builder {
                 clear_tint();
                 break;
             }
+            // ----- 1.6: the warehouse, the school, the multiplex
+            case FurnKind::Forklift: { // a yellow forklift: body, counterweight, a cage over the seat, the mast and its forks
+                const bool ax = std::fabs(fd.x) > 0.5f;           // facing along x (the forks point that way)
+                auto at = [&](float a, float b) { return ax ? Vec2{mx + a * fd.x, mz + b} : Vec2{mx + b, mz + a * fd.z}; };
+                auto bx = [&](float a0, float a1, float b0, float b1, float y0, float y1, UV uv) {
+                    Vec2 p = at(a0, b0), q = at(a1, b1);
+                    fbox(M, std::min(p.x, q.x), std::min(p.z, q.z), std::max(p.x, q.x), std::max(p.z, q.z), y0, y1, uv, uv, uv, fd);
+                };
+                set_tint(0xe0b020);
+                bx(-0.9f, 0.45f, -0.5f, 0.5f, 0.25f, 1.05f, PLASTIC);   // body
+                set_tint(0x404040);
+                bx(-1.05f, -0.75f, -0.5f, 0.5f, 0.25f, 1.15f, METAL);   // counterweight
+                set_tint(0x2a2a2a);
+                for (int s2 = -1; s2 <= 1; s2 += 2) for (int e = 0; e < 2; e++) { // wheels
+                    Vec2 w = at(e ? 0.25f : -0.7f, s2 * 0.5f);
+                    sphere(M, {w.x, 0.25f, w.z}, {0.25f, 0.25f, 0.12f}, RUBBER, 0.6f);
+                }
+                set_tint(0x303030);
+                for (int s2 = -1; s2 <= 1; s2 += 2) { // the cage's posts
+                    Vec2 a = at(-0.65f, s2 * 0.42f), b = at(0.2f, s2 * 0.42f);
+                    cyl(M, a.x, a.z, 0.03f, 0.03f, 1.05f, 2.15f, METAL, false, false, 0.4f);
+                    cyl(M, b.x, b.z, 0.03f, 0.03f, 1.05f, 2.15f, METAL, false, false, 0.4f);
+                }
+                set_tint(0xe0b020);
+                bx(-0.7f, 0.25f, -0.47f, 0.47f, 2.12f, 2.18f, PLASTIC); // the roof
+                set_tint(0x202020);
+                bx(-0.35f, -0.05f, -0.25f, 0.25f, 1.05f, 1.45f, FABRIC);  // the seat
+                set_tint(0x505050);
+                bx(0.5f, 0.6f, -0.45f, 0.45f, 0.05f, 2.1f, METAL);        // the mast
+                set_tint(0x707070);
+                bx(0.6f, 1.15f, -0.38f, -0.26f, 0.05f, 0.1f, METAL);      // forks
+                bx(0.6f, 1.15f, 0.26f, 0.38f, 0.05f, 0.1f, METAL);
+                clear_tint();
+                break;
+            }
+            case FurnKind::Chalkboard: { // a green chalkboard in a wooden frame, a chalk ledge, the last lesson still on it
+                set_tint(0x6a4a2a);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0 - 0.05f, f.y1 + 0.05f, WOOD, WOOD, WOOD, fd);
+                set_tint(0x2a4a34);
+                float ix = std::fabs(fd.z) * 0.05f, iz = std::fabs(fd.x) * 0.05f, ox = fd.x * 0.01f, oz = fd.z * 0.01f;
+                fbox(M, f.x0 + ix + ox, f.z0 + iz + oz, f.x1 - ix + ox, f.z1 - iz + oz, f.y0, f.y1, SHEET, SHEET, SHEET, fd);
+                set_tint(0xd8d8d0); // scrawls of chalk
+                for (int k = 0; k < 4; k++) {
+                    float t0 = 0.12f + 0.2f * (float)((hsh >> k) % 3), t1 = t0 + 0.25f + 0.1f * (float)((hsh >> (k + 3)) & 1);
+                    float y = f.y1 - 0.25f - k * 0.27f;
+                    float ax0 = f.x0 + (f.x1 - f.x0) * t0, ax1 = f.x0 + (f.x1 - f.x0) * t1, az0 = f.z0 + (f.z1 - f.z0) * t0, az1 = f.z0 + (f.z1 - f.z0) * t1;
+                    if (std::fabs(fd.z) > 0.5f) fbox(M, ax0, f.z0 + oz * 2, ax1, f.z1 + oz * 2, y - 0.03f, y, SHEET, SHEET, SHEET, fd);
+                    else fbox(M, f.x0 + ox * 2, az0, f.x1 + ox * 2, az1, y - 0.03f, y, SHEET, SHEET, SHEET, fd);
+                }
+                set_tint(0x7a5a3a);
+                fbox(M, f.x0 + fd.x * 0.06f, f.z0 + fd.z * 0.06f, f.x1 + fd.x * 0.06f, f.z1 + fd.z * 0.06f, f.y0 - 0.06f, f.y0 - 0.02f, WOOD, WOOD, WOOD, fd); // ledge
+                clear_tint();
+                break;
+            }
+            case FurnKind::WaterFountain: { // a steel drinking fountain on the wall
+                set_tint(0xb8bcc0);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, 0.75f, 0.95f, METAL, METAL, METAL, fd);
+                fbox(M, mx - 0.12f - std::fabs(fd.z) * 0.1f, mz - 0.12f - std::fabs(fd.x) * 0.1f, mx + 0.12f + std::fabs(fd.z) * 0.1f, mz + 0.12f + std::fabs(fd.x) * 0.1f,
+                     0.2f, 0.75f, METAL, METAL, METAL, fd);
+                set_tint(0x404448);
+                fbox(M, mx - 0.1f, mz - 0.1f, mx + 0.1f, mz + 0.1f, 0.94f, 0.955f, METAL, METAL, METAL, fd); // the basin
+                clear_tint();
+                break;
+            }
+            case FurnKind::CinemaSeat: { // three red velvet seats on a step, cup holders between, facing the screen
+                const bool ax = std::fabs(fd.x) > 0.5f; // facing along x: the row runs along z
+                float L = ax ? f.z1 - f.z0 : f.x1 - f.x0;
+                set_tint(0x3a1818);
+                fbox(M, f.x0 - (ax ? 0.25f : 0), f.z0 - (ax ? 0 : 0.25f), f.x1 + (ax ? 0.1f : 0), f.z1 + (ax ? 0 : 0.1f), 0, 0.12f, FABRIC, FABRIC, FABRIC, fd); // the step
+                for (int k = 0; k < 3; k++) {
+                    float a0 = (k + 0.08f) * L / 3, a1 = (k + 0.92f) * L / 3;
+                    auto seat = [&](float d0, float d1, float y0, float y1, uint32_t col) { // d: along the facing, from the back
+                        float s0 = ax ? (fd.x > 0 ? f.x0 + d0 : f.x1 - d1) : f.x0 + a0, s1 = ax ? (fd.x > 0 ? f.x0 + d1 : f.x1 - d0) : f.x0 + a1;
+                        float t0 = ax ? f.z0 + a0 : (fd.z > 0 ? f.z0 + d0 : f.z1 - d1), t1 = ax ? f.z0 + a1 : (fd.z > 0 ? f.z0 + d1 : f.z1 - d0);
+                        set_tint(col);
+                        fbox(M, s0, t0, s1, t1, y0, y1, FABRIC, FABRIC, FABRIC, fd);
+                    };
+                    seat(0.0f, 0.18f, 0.12f, 1.05f, 0x8a1418);  // back
+                    seat(0.18f, 0.8f, 0.38f, 0.52f, 0x9a1a1c);  // cushion
+                    seat(0.18f, 0.8f, 0.12f, 0.38f, 0x2a1010);  // base
+                }
+                set_tint(0x181818);
+                for (int k = 0; k <= 3; k++) { // armrests
+                    float a = k * L / 3;
+                    if (ax) fbox(M, f.x0 + 0.2f, f.z0 + a - 0.03f, f.x1, f.z0 + a + 0.03f, 0.12f, 0.68f, PLASTIC, PLASTIC, PLASTIC, fd);
+                    else fbox(M, f.x0 + a - 0.03f, f.z0 + 0.2f, f.x0 + a + 0.03f, f.z1, 0.12f, 0.68f, PLASTIC, PLASTIC, PLASTIC, fd);
+                }
+                clear_tint();
+                break;
+            }
+            case FurnKind::Screen: { // the cinema screen, still showing something: a pale flickering glow behind a black border
+                set_tint(0x101010); // (the black masking above and below only: the segments join up into one screen)
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0 - 0.15f, f.y0, SHEET, SHEET, SHEET, fd);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y1, f.y1 + 0.15f, SHEET, SHEET, SHEET, fd);
+                glow = true; glow_rgb = 0xb8c4d0;
+                float ox = fd.x * 0.01f, oz = fd.z * 0.01f;
+                fbox(M, f.x0 + ox, f.z0 + oz, f.x1 + ox, f.z1 + oz, f.y0, f.y1, SHEET, SHEET, SHEET, fd);
+                glow = false; glow_rgb = 0;
+                clear_tint();
+                break;
+            }
+            case FurnKind::Popcorn: { // a popcorn machine on the counter: a red cart, a glass case full, a warm light inside
+                set_tint(0xb01818);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0, f.y0 + 0.2f, METAL, METAL, METAL, fd);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y1 - 0.12f, f.y1, METAL, METAL, METAL, fd);
+                set_tint(0xd8e0e8);
+                fbox(M, f.x0 + 0.02f, f.z0 + 0.02f, f.x1 - 0.02f, f.z1 - 0.02f, f.y0 + 0.2f, f.y1 - 0.12f, SHEET, SHEET, SHEET, fd);
+                glow = true; glow_rgb = 0xf0d070;
+                fbox(M, f.x0 + 0.05f, f.z0 + 0.05f, f.x1 - 0.05f, f.z1 - 0.05f, f.y0 + 0.2f, f.y0 + 0.45f, SHEET, SHEET, SHEET, fd); // the popcorn
+                glow = false; glow_rgb = 0;
+                clear_tint();
+                break;
+            }
             case FurnKind::Rowboat: { // 1.5: a wooden rowboat drifting on the clock sea: a hull that narrows to the bow, ribs, two seats, oars
                 const bool ax = (f.x1 - f.x0) > (f.z1 - f.z0);
                 const float L = ax ? f.x1 - f.x0 : f.z1 - f.z0, Wd = ax ? f.z1 - f.z0 : f.x1 - f.x0;
@@ -1453,7 +1566,8 @@ const DecalSet& decal_set(LevelId id) {
     switch (id) {
         case LevelId::L0: case LevelId::L6: case LevelId::TSGFar: return LOBBY;
         case LevelId::L4: case LevelId::L21: case LevelId::L33: case LevelId::L36: case LevelId::LRun: case LevelId::TSGHope: return OFFICE;
-        case LevelId::L1: case LevelId::L2: case LevelId::L22: case LevelId::L8: return INDUSTRIAL;
+        case LevelId::L1: case LevelId::L2: case LevelId::L22: case LevelId::L8: case LevelId::L20: return INDUSTRIAL;
+        case LevelId::L52: case LevelId::L290: return OFFICE;
         case LevelId::L5: case LevelId::TSG1: case LevelId::L7: case LevelId::L19: case LevelId::L13: return HOTEL;
         case LevelId::L3: return INDUSTRIAL;
         case LevelId::L10: return OUTSIDE;
@@ -1482,6 +1596,7 @@ void block_tex(LevelId id, float& tw, float& th) {
         case LevelId::L19: tw = CELL; th = CELL; break;
         case LevelId::L21: tw = 4 * CELL; th = 2.6f; break; // four numbered doors, one per cell
         case LevelId::L22: tw = CELL; th = 1.35f; break;   // a car per cell
+        case LevelId::L20: tw = CELL; th = 2.8f; break;    // 1.6: one bay wide, two bays of boxes per repeat
         case LevelId::L33: tw = CELL; th = 5.0f; break;    // one shop front per cell
         case LevelId::L36: tw = CELL; th = 4.5f; break;    // one window bay per cell
         case LevelId::L51: tw = 3.0f; th = 3.0f; break;
