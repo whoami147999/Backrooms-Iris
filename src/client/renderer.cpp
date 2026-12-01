@@ -2040,6 +2040,7 @@ void main() {
     float r2 = dot(c, c);
     vec2 p = 0.5 + c * (1.0 - distort * r2);
     vec2 vres = pix > 0.0 ? vec2(floor(pix * res.x / res.y), pix) : res;
+    vec2 p0 = p; // (the bloom reads from here: unsnapped, so its blur levels are picked smoothly)
     if (pix > 0.0) p = (floor(p * vres) + 0.5) / vres; // chunky pixels
     if (cam > 0.0) { // a tracking band rolls up the picture; lines inside it jitter sideways
         float band = 1.0 - fract(time * 0.11);
@@ -2048,13 +2049,15 @@ void main() {
         p.x += sin(uv.y * 300.0 + time * 13.0) * 0.0007 * cam;
     }
     vec2 off = c * 2.0 * aberr / (pix > 0.0 ? vres * 2.0 : res);
-    vec3 col = vec3(tap(p + off, 0.0).r, tap(p, 0.0).g, tap(p - off, 0.0).b);
+    // 1.6.1: the picture itself always from the sharpest level. With chunky pixels the sample position jumps at
+    // every block edge, the GPU took that as a huge zoom-out and grabbed blurry mip levels in patches
+    vec3 col = vec3(tap(p + off, -16.0).r, tap(p, -16.0).g, tap(p - off, -16.0).b);
     if (dot(blur, blur) > 1e-7) { // camera motion blur: smear along how the view just turned
         vec3 acc = col;
-        for (int i = 1; i <= 6; i++) acc += tap(p - blur * (float(i) / 6.0), 0.0);
+        for (int i = 1; i <= 6; i++) acc += tap(p - blur * (float(i) / 6.0), -16.0);
         col = acc / 7.0;
     }
-    vec3 b1 = tap(p, 2.5), b2 = tap(p, 4.0), b3 = tap(p, 5.5);
+    vec3 b1 = tap(p0, 2.5), b2 = tap(p0, 4.0), b3 = tap(p0, 5.5);
     vec3 glow = max(b1 - 0.55, 0.0) * 0.5 + max(b2 - 0.42, 0.0) * 0.7 + max(b3 - 0.3, 0.0) * 0.9;
     col += glow * bloom;
     col = lift + col * (1.0 - lift);
@@ -2084,7 +2087,7 @@ uniform vec2 snap;
 varying vec4 col;
 varying vec2 uvp;
 varying vec3 uvw;
-varying float fogz;
+varying vec3 eyep;
 void main() {
     vec4 p = ftransform();
     if (snap.y > 0.0) {
@@ -2096,7 +2099,7 @@ void main() {
     col = gl_Color;
     uvp = gl_MultiTexCoord0.xy;
     uvw = vec3(gl_MultiTexCoord0.xy * p.w, p.w);
-    fogz = length((gl_ModelViewMatrix * gl_Vertex).xyz);
+    eyep = (gl_ModelViewMatrix * gl_Vertex).xyz; // (1.6.1: the distance is taken per pixel, see below)
 }
 )";
 const char* RETRO_FS = R"(#version 120
@@ -2105,11 +2108,13 @@ uniform float affine;
 varying vec4 col;
 varying vec2 uvp;
 varying vec3 uvw;
-varying float fogz;
+varying vec3 eyep;
 void main() {
     vec2 uv = mix(uvp, uvw.xy / uvw.z, affine);
     vec4 c = texture2D(tex, uv) * col;
-    float f = clamp(exp(-pow(gl_Fog.density * fogz, 2.0)), 0.0, 1.0);
+    // 1.6.1: fog from the distance at this pixel. Interpolating each vertex's distance across a big triangle
+    // came out too short in the middle, so every triangle got its own amount of haze (sharp light wedges)
+    float f = clamp(exp(-pow(gl_Fog.density * length(eyep), 2.0)), 0.0, 1.0);
     gl_FragColor = vec4(mix(gl_Fog.color.rgb, c.rgb, f), c.a);
 }
 )";
@@ -2154,7 +2159,7 @@ bool Renderer::use_retro_shader() {
     iris_glUniform1i(retro_loc_[0], 0);
     const float lines = 300.0f; // vertices land on a 300-line grid
     iris_glUniform2f(retro_loc_[1], lines * (float)width / (float)height, lines);
-    iris_glUniform1f(retro_loc_[2], 0.12f); // a hint of swim, not a broken ceiling
+    iris_glUniform1f(retro_loc_[2], 0.0f); // 1.6.1: no affine swim. Even a little made every triangle pick its own mipmap level (sharp light and dark triangles all over walls and ceilings)
     return true;
 #endif
 }

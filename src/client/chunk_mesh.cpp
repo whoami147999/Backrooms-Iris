@@ -1484,18 +1484,40 @@ struct Builder {
                 clear_tint();
                 break;
             }
-            case FurnKind::Bookshelf: { // a free-standing shelf unit, both sides, nearly empty
-                fbox(M, f.x0, f.z0, f.x1, f.z1, 0, f.y1, WOOD, WOOD, WOOD, fd);
-                bool along_x = (f.x1 - f.x0) > (f.z1 - f.z0);
-                for (int k = 0; k < 4; k++) {
-                    float y = 0.15f + k * (f.y1 - 0.2f) / 4.0f;
-                    if ((hsh >> k) & 3) continue; // most shelves are bare
-                    set_tint(((hsh >> (k + 4)) & 1) ? 0x8a3a2a : 0x2a4a6a);
-                    float o = (((hsh >> (k + 6)) % 5u) - 2.0f) * 0.25f;
-                    float bx = along_x ? mx + o : mx, bz = along_x ? mz : mz + o;
-                    fbox(M, bx - (along_x ? 0.2f : hx + 0.01f), bz - (along_x ? hz + 0.01f : 0.2f), bx + (along_x ? 0.2f : hx + 0.01f), bz + (along_x ? hz + 0.01f : 0.2f), y, y + 0.24f, FABRIC, FABRIC, FABRIC, fd);
-                    clear_tint();
+            case FurnKind::Bookshelf: { // 1.6.1: a free-standing double-sided shelf unit, open: end panels, a back down the
+                // middle, five shelves each side, nearly bare (a few books left). It used to be one solid block.
+                const bool along_x = (f.x1 - f.x0) > (f.z1 - f.z0);
+                const float L0 = along_x ? f.x0 : f.z0, L1 = along_x ? f.x1 : f.z1;   // along the unit
+                const float D0 = along_x ? f.z0 : f.x0, D1 = along_x ? f.z1 : f.x1;   // across it
+                const float DM = (D0 + D1) * 0.5f, H2 = f.y1;
+                auto piece = [&](float l0, float l1, float d0, float d1, float y0, float y1, UV uv) {
+                    if (along_x) fbox(M, l0, d0, l1, d1, y0, y1, uv, uv, uv, fd);
+                    else fbox(M, d0, l0, d1, l1, y0, y1, uv, uv, uv, fd);
+                };
+                set_tint(0xc8986a);
+                piece(L0, L0 + 0.04f, D0, D1, 0, H2, WOOD);               // end panels
+                piece(L1 - 0.04f, L1, D0, D1, 0, H2, WOOD);
+                piece(L0, L1, D0, D1, H2 - 0.03f, H2, WOOD);               // top
+                piece(L0, L1, D0, D1, 0, 0.1f, WOOD);                      // plinth
+                set_tint(0x86603e);
+                piece(L0 + 0.04f, L1 - 0.04f, DM - 0.01f, DM + 0.01f, 0.1f, H2 - 0.03f, WOOD); // the back, down the middle
+                set_tint(0xc8986a);
+                for (int k = 1; k <= 4; k++) {                             // shelves, both sides
+                    float y = 0.1f + k * (H2 - 0.13f) / 5.0f;
+                    piece(L0 + 0.04f, L1 - 0.04f, D0, D1, y - 0.025f, y, WOOD);
                 }
+                for (int side = 0; side < 2; side++)                       // a few books left behind
+                    for (int k = 0; k < 5; k++) {
+                        uint32_t hb = hsh * 2654435761u + (uint32_t)(k * 7 + side * 31);
+                        if ((hb >> 8) % 4u) continue;
+                        float y = 0.1f + k * (H2 - 0.13f) / 5.0f;
+                        float o = L0 + 0.1f + ((hb >> 12) % 100u) / 100.0f * (L1 - L0 - 0.5f);
+                        float bw = 0.12f + ((hb >> 20) % 4u) * 0.05f, bh = 0.18f + ((hb >> 24) % 3u) * 0.04f;
+                        set_tint(((hb >> 16) & 1) ? 0x8a3a2a : (((hb >> 17) & 1) ? 0x2a4a6a : 0x4a5a2a));
+                        if (side == 0) piece(o, o + bw, D0 + 0.03f, DM - 0.02f, y, y + bh, FABRIC);
+                        else piece(o, o + bw, DM + 0.02f, D1 - 0.03f, y, y + bh, FABRIC);
+                    }
+                clear_tint();
                 break;
             }
             case FurnKind::GlassLift: { // the rotunda's glass lift: a teal-framed glass shaft up to the gallery
