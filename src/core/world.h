@@ -128,6 +128,7 @@ enum class FurnKind : uint8_t {
     Cottage, GlassLift, Arch,                                                   // Motion's hills, the mall's lift, poolroom niches
     HayBale, Tractor,                                                           // 1.5: Level 10's farmyard
     Rowboat,                                                                    // 1.5: adrift on the clock sea
+    Payphone, Arcade, Gumball, MallMap, PhotoBooth, NeonSign,                   // 1.6: the mall, as it was in 1989
 };
 struct Furn {
     FurnKind kind;
@@ -256,15 +257,19 @@ public:
         return info().pillar_size * 0.5f * 1.1f;
     }
     bool multi_floor() const { return id_ == LevelId::L33; }
-    bool mall_upper(float x, float z) const;     // the upper walkway is over this point
+    bool mall_upper(float x, float z) const { return mall_deck(x, z, 1); } // the first-floor walkway is over this point
+    bool mall_deck(float x, float z, int floor) const; // 1.6: floor 1 (MALL_G) or floor 2 (2 x MALL_G) walks here
     float mall_stair(float x, float z) const;    // on the stairs: the height of the steps here, else -1
+    float mall_stair_base(float x, float z) const; // 1.6: which flight: 0 (ground to 1) or MALL_G (1 to 2), else -1
+    static constexpr int MALL_HALF = 3;          // 1.6: the mall is finite: 6 x 6 blocks of 20 m, walled in
+    bool mall_inside(int cx, int cz) const;
     bool mall_stair_cell(int cx, int cz) const;  // the stairs pass through this cell (nothing else is put there)
     // multi-floor levels: the height you'd stand at here, coming from height y. false: you can't go there
     // (a railing, the side of the stairs, a drop)
     bool surface(float x, float z, float y, float& h) const;
-    Vec2 mall_stair_end(Vec2 near, bool top) const; // the nearest staircase's foot (or head)
+    Vec2 mall_stair_end(Vec2 near, bool top, int flight = 0) const; // the nearest staircase's foot (or head): flight 0 ground-1, 1 for 1-2
     struct Rect { float x0, z0, x1, z1; };
-    static int mall_upper_rects(const Rect*& out);  // the walkway, in one 20 m tile (local metres)
+    static int mall_upper_rects(const Rect*& out, int floor = 1);  // the walkway, in one 20 m tile (local metres)
     bool exit_cell(int cx, int cz) const { return exit_door(cx, cz); }
     bool exit_on_edge(int gx, int gz, bool vertical) const; // the door sits on this thin wall
     bool wall_face(int cx, int cz, int side, float* offset = nullptr) const; // full-height surface on that side

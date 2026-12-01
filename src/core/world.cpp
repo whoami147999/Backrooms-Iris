@@ -37,7 +37,7 @@ const LevelInfo LEVELS[(int)LevelId::COUNT] = {
     {"LEVEL 21",        "NUMBERED DOORS",    "21",      2.6f,  2.6f,  false, false, {0.16f, 0.17f, 0.15f},   0.060f, 0.075f, {0.15f, 0.16f, 0.14f},   {0.95f, 1.00f, 0.92f},  1.30f, 7.0f, 2.55f, 0.6f, 0.12f, 0.012f, LevelId::L22},
     {"LEVEL 22",        "THE CAR PARK",      "22",      2.8f,  2.8f,  false, false, {0.09f, 0.085f, 0.07f},  0.070f, 0.085f, {0.10f, 0.10f, 0.09f},   {1.00f, 0.70f, 0.35f},  1.40f, 8.0f, 2.75f, 0.7f, 0.18f, 0.012f, LevelId::L33},
     {"LEVEL 24",        "THE MOON",          "24",      60.0f, 60.0f, true,  false, {0.00f, 0.00f, 0.00f},   0.022f, 0.035f, {0.72f, 0.72f, 0.76f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.15f, 0.008f, LevelId::L11},
-    {"LEVEL 33",        "THE INFINITE MALL", "33",      11.0f, 11.0f, false, false, {0.30f, 0.31f, 0.30f},   0.040f, 0.055f, {0.30f, 0.31f, 0.30f},   {1.00f, 0.92f, 0.80f},  1.30f, 9.0f, 7.40f, 0.8f, 0.10f, 0.012f, LevelId::L36},
+    {"LEVEL 33",        "THE INFINITE MALL", "33",      14.5f, 14.5f, false, false, {0.30f, 0.31f, 0.30f},   0.036f, 0.050f, {0.32f, 0.33f, 0.32f},   {1.00f, 0.92f, 0.80f},  1.55f, 11.f, 12.4f, 0.8f, 0.10f, 0.024f, LevelId::L36},
     {"LEVEL 36",        "AIRPORT",           "36",      4.5f,  4.5f,  false, false, {0.14f, 0.15f, 0.17f},   0.040f, 0.055f, {0.25f, 0.26f, 0.28f},   {0.92f, 0.96f, 1.00f},  1.40f, 9.0f, 4.40f, 0.9f, 0.08f, 0.012f, LevelId::L37},
     {"LEVEL 37",        "SUBLIMITY",         "37",      4.2f,  4.2f,  false, false, {0.42f, 0.55f, 0.55f},   0.030f, 0.050f, {0.34f, 0.42f, 0.42f},   {0.96f, 1.00f, 0.94f},  0.90f, 8.5f, 4.15f, 1.6f, -0.05f, 0.009f, LevelId::LFun},
     {"LEVEL 51",        "THE FORGOTTEN CITY","51",      8.0f,  8.0f,  false, true,  {0.02f, 0.015f, 0.01f},  0.095f, 0.115f, {0.54f, 0.46f, 0.36f},   {1.00f, 0.60f, 0.25f},  1.30f, 8.0f, 1.70f, 0.7f, 0.25f, 0.012f, LevelId::L70},
@@ -462,6 +462,7 @@ bool World::solid(int cx, int cz) const {
             return hash01(seed_, cx, cz, S_SOLID) < 0.012f;
         }
         case LevelId::L33: { // shop blocks between wide galleries
+            if (!mall_inside(cx, cz)) return true; // 1.6: the mall ends: its outer walls
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
             if (mx < 3 || mz < 3) return false; // the galleries (fountains, planters and escalators are props now)
             int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID);
@@ -2071,6 +2072,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         return n;
     }
     if (id_ == LevelId::L33) { // the galleries: fountains and planters at the crossings, escalators, benches, kiosks, a food court
+        if (!mall_inside(cx, cz)) return n; // (1.6: outside the mall's walls)
         int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
         if (mx < 3 || mz < 3) {
             int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID);
@@ -2078,7 +2080,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
             bool food = hash01(seed_, bx, bz, S_PROP + 41) < 0.3f && !near_spawn(cx, cz, 2);
             if (mx == 1 && mz == 1 && !near_spawn(cx, cz, 2)) { // the crossing
                 if (r < 0.3f) put(FurnKind::Fountain, x0 + 0.05f, z0 + 0.05f, x0 + CELL - 0.05f, z0 + CELL - 0.05f, 0, 1.9f, true, {0, 1});
-                else if (r < 0.55f) put(FurnKind::GlassLift, x0 + 0.2f, z0 + 0.2f, x0 + CELL - 0.2f, z0 + CELL - 0.2f, 0, 9.5f, true, {0, 1}); // the glass lift in the rotunda
+                else if (r < 0.55f) put(FurnKind::GlassLift, x0 + 0.2f, z0 + 0.2f, x0 + CELL - 0.2f, z0 + CELL - 0.2f, 0, 2 * MALL_G + 4.0f, true, {0, 1}); // the glass lift in the rotunda
                 else if (!food) put(FurnKind::Planter, x0 + 0.2f, z0 + 0.2f, x0 + CELL - 0.2f, z0 + CELL - 0.2f, 0, 0.7f, true, {0, 1});
                 return n;
             }
@@ -2091,6 +2093,42 @@ int World::cell_props(int cx, int cz, Furn* out) const {
             }
             float q = hash01(seed_, cx, cz, S_PROP + 43);
             bool lane = (mz == 1 && mx >= 3) || (mx == 1 && mz >= 3);
+            // 1.6: the mall as it was in 1989. Neon over the shop fronts (on every floor), and against the shop walls:
+            // payphones, arcade cabinets, a gumball machine, a photo booth; the directory where the halls cross.
+            if (!lane && mall_inside(cx, cz)) {
+                int wall = -1; // the side a shop wall is on: 0 +x, 1 +z, 2 -x, 3 -z
+                if (mx == 2 && mz >= 3 && solid(cx + 1, cz)) wall = 0;
+                else if (mz == 2 && mx >= 3 && solid(cx, cz + 1)) wall = 1;
+                else if (mx == 0 && mz >= 3 && solid(cx - 1, cz)) wall = 2;
+                else if (mz == 0 && mx >= 3 && solid(cx, cz - 1)) wall = 3;
+                if (wall >= 0) {
+                    const float WX[4] = {1, 0, -1, 0}, WZ[4] = {0, 1, 0, -1};
+                    Vec2 face{-WX[wall], -WZ[wall]};
+                    float wx = wall == 0 ? x0 + CELL : (wall == 2 ? x0 : 0), wz = wall == 1 ? z0 + CELL : (wall == 3 ? z0 : 0);
+                    bool ax = wall == 1 || wall == 3; // the wall runs along x
+                    auto on_wall = [&](FurnKind k, float a0, float a1, float depth, float y0, float y1, bool solid_) {
+                        if (ax) { float zz = wz; put(k, x0 + a0, std::min(zz, zz - WZ[wall] * depth), x0 + a1, std::max(zz, zz - WZ[wall] * depth), y0, y1, solid_, face); }
+                        else { float xx = wx; put(k, std::min(xx, xx - WX[wall] * depth), z0 + a0, std::max(xx, xx - WX[wall] * depth), z0 + a1, y0, y1, solid_, face); }
+                    };
+                    float qs = hash01(seed_, cx, cz, S_PROP + 44);
+                    if (qs < 0.45f) { // neon over the front, on each floor that has a walkway along this wall
+                        on_wall(FurnKind::NeonSign, 0.2f, 2.3f, 0.06f, 3.05f, 3.65f, false);
+                        for (int fl = 1; fl <= 2; fl++)
+                            if (mall_deck(x0 + CELL * 0.5f - WX[wall] * 0.4f, z0 + CELL * 0.5f - WZ[wall] * 0.4f, fl) && hash01(seed_, cx, cz, S_PROP + 45 + fl) < 0.7f)
+                                on_wall(FurnKind::NeonSign, 0.2f, 2.3f, 0.06f, fl * MALL_G + 2.6f, fl * MALL_G + 3.2f, false);
+                    }
+                    if (!near_spawn(cx, cz, 1)) {
+                        if (q < 0.07f) { on_wall(FurnKind::Payphone, 0.3f, 0.75f, 0.45f, 0, 1.75f, true); on_wall(FurnKind::Payphone, 0.95f, 1.4f, 0.45f, 0, 1.75f, true); return n; }
+                        if (q < 0.14f) { on_wall(FurnKind::Arcade, 0.25f, 0.95f, 0.75f, 0, 1.85f, true); on_wall(FurnKind::Arcade, 1.15f, 1.85f, 0.75f, 0, 1.85f, true); return n; }
+                        if (q < 0.18f) { on_wall(FurnKind::Gumball, 1.0f, 1.4f, 0.55f, 0, 1.4f, true); return n; }
+                        if (q < 0.21f) { on_wall(FurnKind::PhotoBooth, 0.6f, 1.9f, 1.0f, 0, 2.3f, true); return n; }
+                    }
+                }
+                if (mx == 2 && mz == 2 && !near_spawn(cx, cz, 1) && hash01(seed_, floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID), S_PROP + 48) < 0.5f) {
+                    put(FurnKind::MallMap, x0 + 0.6f, z0 + 1.2f, x0 + 1.9f, z0 + 1.3f, 0, 2.0f, true, {0, 1}); // the directory at the crossing's corner
+                    return n;
+                }
+            }
             if (lane && q < 0.10f) { // a kiosk in the middle of the gallery, its shutter down
                 put(FurnKind::Shutter, x0 + 0.5f, z0 + 0.6f, x0 + 2.0f, z0 + 1.9f, 0, 1.3f, true, {0, 1});
                 put(FurnKind::KioskSign, x0 + 0.5f, z0 + 1.2f, x0 + 2.0f, z0 + 1.3f, 1.3f, 2.2f, false, {0, 1});
@@ -2414,6 +2452,7 @@ bool World::wall_face(int cx, int cz, int side, float* offset) const {
 float World::exit_chance() const {
     if (id_ == LevelId::TheEnd) return diff().exits * 0.45f; // the last door is hard to find
     if (id_ == LevelId::L10) return diff().exits * 0.4f;     // 1.5: nothing out there but wheat (and, somewhere, a door)
+    if (id_ == LevelId::L33) return std::min(0.9f, diff().exits * 3.0f); // 1.6: the mall is finite: most of its regions get a door
     return id_ == LevelId::TSGEnd ? 0.8f : diff().exits;   // TH3 3ND is full of doors (all of them lead to THE END)
 }
 
@@ -2438,7 +2477,7 @@ bool World::exit_for_region(int rx, int rz, ExitDoor& out) const {
 }
 
 bool World::exit_for_region_uncached(int rx, int rz, ExitDoor& out) const {
-    int keep_away = diff_ >= Difficulty::Hard ? 2 : 1;
+    int keep_away = diff_ >= Difficulty::Hard && id_ != LevelId::L33 ? 2 : 1; // (1.6: the finite mall hasn't the room)
     if (std::abs(rx) <= keep_away && std::abs(rz) <= keep_away) return false; // not right next to spawn
     if (hash01(seed_, rx, rz, S_EXIT) > exit_chance()) return false;
     int ox = 2 + (int)(hash3(seed_, rx, rz, S_EXIT + 1) % 8u);
@@ -2521,34 +2560,65 @@ namespace {
 constexpr float MALL_T = MALL_GRID * CELL;          // one block of shops + its halls: 20 m
 constexpr float MALL_SU0 = 14.65f, MALL_SU1 = 20.6f;  // the stairs: top (at a bridge) and foot, along x
 constexpr float MALL_SV0 = 3.1f, MALL_SV1 = 4.4f;     // ...and their width, across z
-const World::Rect MALL_UP[7] = {
+const World::Rect MALL_UP[8] = {
     {5.8f, 5.8f, 20.0f, 7.5f}, {5.8f, 7.5f, 7.5f, 20.0f},   // round this block's shops (north and west sides)
     {5.8f, 0.0f, 20.0f, 1.7f},                              // the block to the north (its south side)
     {0.0f, 5.8f, 1.7f, 20.0f},                              // the block to the west (its east side)
     {0.0f, 0.0f, 1.7f, 1.7f},                               // the block to the north-west (its corner)
     {12.85f, 1.7f, 14.65f, 5.8f},                           // a bridge over the hall running along x
     {1.7f, 12.85f, 5.8f, 14.65f},                           // a bridge over the hall running along z
+    {1.7f, 0.0f, 5.8f, 1.7f},                               // 1.6, second floor only: where the upper flight lands
 };
+// 1.6: the second flight, floor 1 to floor 2: from the z-hall bridge, up along z over the hall
+constexpr float MALL_BV0 = 14.65f, MALL_BV1 = 20.6f;  // foot (at the floor-1 bridge) to top (lands on the floor-2 bridge)
+constexpr float MALL_BU0 = 3.1f, MALL_BU1 = 4.4f;     // ...and its width, across x
 float mall_mod(float a) { float m = std::fmod(a, MALL_T); return m < 0 ? m + MALL_T : m; }
 } // namespace
 
-int World::mall_upper_rects(const Rect*& out) { out = MALL_UP; return 7; }
+int World::mall_upper_rects(const Rect*& out, int floor) { out = MALL_UP; return floor >= 2 ? 8 : 7; }
 
-bool World::mall_upper(float x, float z) const {
-    if (id_ != LevelId::L33) return false;
+bool World::mall_inside(int cx, int cz) const {
+    const int H = MALL_HALF * MALL_GRID;
+    return cx >= -H && cx < H && cz >= -H && cz < H;
+}
+
+bool World::mall_deck(float x, float z, int floor) const {
+    if (id_ != LevelId::L33 || floor < 1 || floor > 2) return false;
+    if (!mall_inside(floor_to_int(x / CELL), floor_to_int(z / CELL))) return false;
     float u = mall_mod(x), v = mall_mod(z);
-    for (const Rect& r : MALL_UP)
+    int n = floor >= 2 ? 8 : 7;
+    for (int k = 0; k < n; k++) {
+        const Rect& r = MALL_UP[k];
         if (u >= r.x0 && u <= r.x1 && v >= r.z0 && v <= r.z1) return true;
+    }
     return false;
 }
 
-float World::mall_stair(float x, float z) const {
+float World::mall_stair_base(float x, float z) const {
     if (id_ != LevelId::L33) return -1;
+    if (!mall_inside(floor_to_int(x / CELL), floor_to_int(z / CELL))) return -1;
     float u = mall_mod(x), v = mall_mod(z);
-    if (v < MALL_SV0 || v > MALL_SV1) return -1;
-    if (u < MALL_SU1 - MALL_T) u += MALL_T; // (the foot runs a little into the next block's crossing)
-    if (u < MALL_SU0 || u > MALL_SU1) return -1;
-    return MALL_G * (MALL_SU1 - u) / (MALL_SU1 - MALL_SU0);
+    if (v >= MALL_SV0 && v <= MALL_SV1) { // the first flight, along x
+        float uu = u < MALL_SU1 - MALL_T ? u + MALL_T : u;
+        if (uu >= MALL_SU0 && uu <= MALL_SU1) return 0;
+    }
+    if (u >= MALL_BU0 && u <= MALL_BU1) { // the second flight, along z
+        float vv = v < MALL_BV1 - MALL_T ? v + MALL_T : v;
+        if (vv >= MALL_BV0 && vv <= MALL_BV1) return MALL_G;
+    }
+    return -1;
+}
+
+float World::mall_stair(float x, float z) const {
+    float base = mall_stair_base(x, z);
+    if (base < 0) return -1;
+    float u = mall_mod(x), v = mall_mod(z);
+    if (base == 0) {
+        if (u < MALL_SU1 - MALL_T) u += MALL_T; // (the foot runs a little into the next block's crossing)
+        return MALL_G * (MALL_SU1 - u) / (MALL_SU1 - MALL_SU0);
+    }
+    if (v < MALL_BV1 - MALL_T) v += MALL_T;
+    return MALL_G + MALL_G * (v - MALL_BV0) / (MALL_BV1 - MALL_BV0);
 }
 
 bool World::mall_stair_cell(int cx, int cz) const {
@@ -2557,22 +2627,39 @@ bool World::mall_stair_cell(int cx, int cz) const {
     return mx >= 5 || mx == 0;
 }
 
+// 1.6: three floors. Every surface you could be standing on here (the hall floor, either walkway, a
+// flight of stairs); you stand on the one nearest your feet, if it's within a step. Nothing within a step:
+// you can't go there (off the edge of a walkway, into the side of the stairs).
 bool World::surface(float x, float z, float y, float& h) const {
     const float STEP = 0.6f;
+    float best = 1e9f;
+    auto take = [&](float c) { if (std::fabs(c - y) < std::fabs(best - y)) best = c; };
+    float s0 = mall_stair_base(x, z);
+    if (s0 == 0) { // the first flight is solid concrete down to the floor: on it or nowhere
+        float s = mall_stair(x, z);
+        if (std::fabs(s - y) > STEP) return false;
+        h = s;
+        return true;
+    }
+    take(0.0f);
+    if (mall_deck(x, z, 1)) take(MALL_G);
+    if (mall_deck(x, z, 2)) take(2 * MALL_G);
     float s = mall_stair(x, z);
-    if (s >= 0) h = s;
-    else if (y > MALL_G - 1.5f) { if (!mall_upper(x, z)) return false; h = MALL_G; } // up on the walkway
-    else h = 0;
-    return std::fabs(h - y) <= STEP;
+    if (s >= 0) take(s);
+    if (std::fabs(best - y) > STEP) return false;
+    h = best;
+    return true;
 }
 
-Vec2 World::mall_stair_end(Vec2 near, bool top) const {
+Vec2 World::mall_stair_end(Vec2 near, bool top, int flight) const {
     float tx = std::floor(near.x / MALL_T) * MALL_T, tz = std::floor(near.z / MALL_T) * MALL_T;
     Vec2 best{0, 0};
     float bd = 1e18f;
     for (int a = -1; a <= 1; a++)
         for (int b = -1; b <= 1; b++) {
-            Vec2 p{tx + a * MALL_T + (top ? MALL_SU0 + 0.4f : MALL_SU1 + 0.5f), tz + b * MALL_T + (MALL_SV0 + MALL_SV1) * 0.5f};
+            Vec2 p = flight == 0 ? Vec2{tx + a * MALL_T + (top ? MALL_SU0 + 0.4f : MALL_SU1 + 0.5f), tz + b * MALL_T + (MALL_SV0 + MALL_SV1) * 0.5f}
+                                 : Vec2{tx + a * MALL_T + (MALL_BU0 + MALL_BU1) * 0.5f, tz + b * MALL_T + (top ? MALL_BV1 + 0.5f : MALL_BV0 - 0.4f)};
+            if (!mall_inside(floor_to_int(p.x / CELL), floor_to_int(p.z / CELL))) continue;
             float d = (p - near).len();
             if (d < bd) { bd = d; best = p; }
         }

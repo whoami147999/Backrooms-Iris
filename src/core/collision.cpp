@@ -39,7 +39,7 @@ static void push_out_round(Vec2& p, float r, float cx, float cz, float pr) {
     p.z = cz + dz / d * rr;
 }
 
-void collide_circle(const World& W, Vec2& pos, float r) {
+void collide_circle(const World& W, Vec2& pos, float r, float floor_y) {
     const float hw = WALL_T * 0.5f, hp = POST_T * 0.5f, hl = W.info().pillar_size * 0.5f;
     // 1.4: round columns collide as circles the size they're drawn (they used to be a smaller square: you
     // sank into their faces and bumped into corners that weren't there). The mall's have a wider foot.
@@ -62,7 +62,8 @@ void collide_circle(const World& W, Vec2& pos, float r) {
                     Furn f[MAX_FURN];
                     int n = W.furniture(gx, gz, f); // (every cell of a room repeats it: harmless)
                     for (int k = 0; k < n; k++)
-                        if (f[k].solid) push_out(pos, r, {f[k].x0, f[k].z0, f[k].x1, f[k].z1});
+                        if (f[k].solid && f[k].y1 > floor_y + 0.15f && f[k].y0 < floor_y + 1.9f) // (1.6: only what's at your height)
+                            push_out(pos, r, {f[k].x0, f[k].z0, f[k].x1, f[k].z1});
                 }
                 if (W.pole(gx, gz)) { // streetlight pole in the middle of the cell
                     float mx = x + CELL * 0.5f, mz = z + CELL * 0.5f;

@@ -165,6 +165,11 @@ struct Builder {
     // ----- furniture: boxes mapped onto quadrants of the furniture atlas
     struct UV { float u0, v0, u1, v1; };
     bool glow = false; // emissive: lamp shades
+    uint32_t glow_rgb = 0; // 1.6: a glow of its own colour (neon, screens); 0 = the warm lamp glow
+    void glow_vert(Vertex& vx) const {
+        if (glow_rgb) { vx.r = (uint8_t)(glow_rgb >> 16); vx.g = (uint8_t)(glow_rgb >> 8); vx.b = (uint8_t)glow_rgb; }
+        else { vx.r = 255; vx.g = (uint8_t)std::min(255.0f, 215 * glow_g); vx.b = (uint8_t)std::min(255.0f, 150 * glow_b); }
+    }
     void fface(Material m, Vec3 o, Vec3 a, Vec3 n, float y0, float y1, UV uv) {
         float L = a.len();
         if (L < 1e-4f || y1 - y0 < 1e-4f) return;
@@ -178,7 +183,7 @@ struct Builder {
                  t = uv.v0 + tt * (uv.v1 - uv.v0);
              },
              [](Vec3 p) { return p.y < 0.01f ? 0.7f : 1.0f; });
-        if (glow) for (size_t k = first; k < v[m].size(); k++) { v[m][k].r = 255; v[m][k].g = 215; v[m][k].b = 150; }
+        if (glow) for (size_t k = first; k < v[m].size(); k++) glow_vert(v[m][k]);
     }
     void fbox(Material m, float x0, float z0, float x1, float z1, float y0, float y1, UV side, UV top, UV front, Vec2 face,
               bool bottom = false) {
@@ -196,7 +201,7 @@ struct Builder {
                      t = top.v0 + (p.z - z0) / std::max(1e-4f, z1 - z0) * (top.v1 - top.v0);
                  },
                  [](Vec3) { return 1.0f; });
-            if (glow) for (size_t k = first; k < v[m].size(); k++) { v[m][k].r = 255; v[m][k].g = 215; v[m][k].b = 150; }
+            if (glow) for (size_t k = first; k < v[m].size(); k++) glow_vert(v[m][k]);
         };
         flat(y1, {0, 1, 0}, false);
         if (bottom) flat(y0, {0, -1, 0}, true);
@@ -218,7 +223,7 @@ struct Builder {
         float c[3];
         shade(p, n, c);
         Vertex vx = vert(p, u, t, c, ao);
-        if (glow) { vx.r = 255; vx.g = (uint8_t)(215 * glow_g); vx.b = (uint8_t)(150 * glow_b); }
+        if (glow) glow_vert(vx);
         return vx;
     }
     float glow_g = 1, glow_b = 1;
@@ -663,6 +668,114 @@ struct Builder {
                 cyl(M, mx, mz, 0.18f, 0.14f, 0.5f, 1.45f, STONE, false, false, 1.0f);
                 cyl(M, mx, mz, 0.55f, 0.25f, 1.35f, 1.6f, STONE, true, true, 1.25f);
                 sphere(M, {mx, 1.8f, mz}, {0.12f, 0.2f, 0.12f}, PLASTIC, 0.75f);
+                break;
+            }
+            // ----- 1.6: the mall's time capsule
+            case FurnKind::Payphone: { // a payphone on a pedestal: steel box, a hood, the handset on its hook
+                float px = mx - fd.x * 0.05f, pz = mz - fd.z * 0.05f;
+                set_tint(0x9aa0a8);
+                cyl(M, px, pz, 0.05f, 0.05f, f.y0, f.y0 + 1.0f, METAL, false, false, 0.5f);
+                fbox(M, px - 0.17f, pz - 0.17f, px + 0.17f, pz + 0.17f, f.y0 + 1.0f, f.y0 + 1.62f, METAL, METAL, METAL, fd);
+                set_tint(0x2a4a8a);
+                fbox(M, px - 0.22f, pz - 0.22f, px + 0.22f, pz + 0.22f, f.y0 + 1.62f, f.y0 + 1.72f, METAL, METAL, METAL, fd); // the blue hood
+                set_tint(0x202024);
+                float hx2 = px + fd.x * 0.19f + fd.z * 0.1f, hz2 = pz + fd.z * 0.19f + fd.x * 0.1f;
+                fbox(M, hx2 - 0.03f, hz2 - 0.03f, hx2 + 0.03f, hz2 + 0.03f, f.y0 + 1.2f, f.y0 + 1.45f, RUBBER, RUBBER, RUBBER, fd); // handset
+                set_tint(0xc8c8c0);
+                float kx = px + fd.x * 0.175f, kz = pz + fd.z * 0.175f;
+                fbox(M, kx - 0.06f, kz - 0.06f, kx + 0.06f, kz + 0.06f, f.y0 + 1.3f, f.y0 + 1.48f, SHEET, SHEET, SHEET, fd); // keypad
+                clear_tint();
+                break;
+            }
+            case FurnKind::Arcade: { // an upright arcade cabinet: side art, a lit marquee, a glowing screen, the control panel
+                static const uint32_t ART[5] = {0x8a1a6a, 0x1a3a9a, 0xb0401a, 0x1a7a3a, 0x6a1a9a};
+                set_tint(ART[hsh % 5]);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0, f.y0 + 1.82f, PLASTIC, PLASTIC, PLASTIC, fd);
+                clear_tint();
+                float sx = mx + fd.x * (std::fabs(fd.x) * hx + 0.004f), sz = mz + fd.z * (std::fabs(fd.z) * hz + 0.004f);
+                float wx = std::fabs(fd.z) * (hx - 0.07f) + 0.01f, wz = std::fabs(fd.x) * (hz - 0.07f) + 0.01f;
+                glow = true;
+                glow_rgb = hsh & 2 ? 0x50a8f0 : 0x60e080;
+                fbox(M, sx - wx, sz - wz, sx + wx, sz + wz, f.y0 + 1.05f, f.y0 + 1.5f, SHEET, SHEET, SHEET, fd); // the screen
+                glow_rgb = 0xffd060;
+                fbox(M, sx - wx, sz - wz, sx + wx, sz + wz, f.y0 + 1.6f, f.y0 + 1.76f, SHEET, SHEET, SHEET, fd); // marquee
+                glow = false; glow_rgb = 0; glow_g = glow_b = 1;
+                set_tint(0x181818);
+                float cpx = mx + fd.x * (std::fabs(fd.x) * hx + 0.12f), cpz = mz + fd.z * (std::fabs(fd.z) * hz + 0.12f);
+                fbox(M, cpx - wx - std::fabs(fd.x) * 0.12f, cpz - wz - std::fabs(fd.z) * 0.12f, cpx + wx + std::fabs(fd.x) * 0.12f, cpz + wz + std::fabs(fd.z) * 0.12f,
+                     f.y0 + 0.86f, f.y0 + 0.96f, PLASTIC, PLASTIC, PLASTIC, fd); // control panel
+                set_tint(0xd02020);
+                sphere(M, {cpx - fd.z * 0.08f, f.y0 + 1.01f, cpz + fd.x * 0.08f}, {0.025f, 0.025f, 0.025f}, PLASTIC, 0.5f); // the joystick ball
+                clear_tint();
+                break;
+            }
+            case FurnKind::Gumball: { // a red-footed gumball machine: a glass globe of colours on a stand
+                set_tint(0xb01818);
+                cyl(M, mx, mz, 0.16f, 0.12f, f.y0, f.y0 + 0.08f, METAL, true, false, 0.6f);
+                cyl(M, mx, mz, 0.035f, 0.035f, f.y0, f.y0 + 0.8f, METAL, false, false, 0.5f);
+                fbox(M, mx - 0.12f, mz - 0.12f, mx + 0.12f, mz + 0.12f, f.y0 + 0.8f, f.y0 + 1.0f, METAL, METAL, METAL, fd);
+                set_tint(0xe8e0f0);
+                sphere(M, {mx, f.y0 + 1.16f, mz}, {0.16f, 0.16f, 0.16f}, SHEET, 0.9f);
+                static const uint32_t GUM[4] = {0xff4040, 0x40c0ff, 0xffe040, 0x60ff60};
+                for (int k = 0; k < 6; k++) {
+                    float a = k * 1.05f + hsh * 0.3f;
+                    set_tint(GUM[k & 3]);
+                    sphere(M, {mx + std::cos(a) * 0.12f, f.y0 + 1.08f + (k % 3) * 0.06f, mz + std::sin(a) * 0.12f}, {0.04f, 0.04f, 0.04f}, PLASTIC, 0.5f);
+                }
+                set_tint(0xb01818);
+                cyl(M, mx, mz, 0.06f, 0.05f, f.y0 + 1.3f, f.y0 + 1.36f, METAL, true, false, 0.6f);
+                clear_tint();
+                break;
+            }
+            case FurnKind::MallMap: { // the mall directory: a lit two-sided board between brass posts, YOU ARE HERE
+                bool ax = std::fabs(fd.z) > 0.5f;
+                float ex = ax ? hx : 0.05f, ez = ax ? 0.05f : hz;
+                set_tint(0xc8a050);
+                cyl(M, mx - (ax ? hx : 0), mz - (ax ? 0 : hz), 0.04f, 0.04f, f.y0, f.y0 + 2.0f, METAL, true, true, 0.6f);
+                cyl(M, mx + (ax ? hx : 0), mz + (ax ? 0 : hz), 0.04f, 0.04f, f.y0, f.y0 + 2.0f, METAL, true, true, 0.6f);
+                set_tint(0x3a2a20);
+                fbox(M, mx - ex, mz - ez, mx + ex, mz + ez, f.y0 + 0.55f, f.y0 + 1.95f, WOOD, WOOD, WOOD, fd);
+                glow = true; glow_rgb = 0xe8e0c8;
+                fbox(M, mx - ex * 0.9f - (ax ? 0 : 0.012f), mz - ez * 0.9f - (ax ? 0.012f : 0), mx + ex * 0.9f + (ax ? 0 : 0.012f), mz + ez * 0.9f + (ax ? 0.012f : 0),
+                     f.y0 + 0.65f, f.y0 + 1.75f, PAINT, PAINT, PAINT, fd); // the map (painted panels read as shop blocks)
+                glow_rgb = 0xff3020;
+                sphere(M, {mx, f.y0 + 1.1f, mz}, {0.05f, 0.05f, 0.05f}, SHEET, 0.5f); // YOU ARE HERE
+                glow = false; glow_rgb = 0; glow_g = glow_b = 1;
+                clear_tint();
+                break;
+            }
+            case FurnKind::PhotoBooth: { // a photo booth: a cabinet, a red curtain across the opening, a lit sign on top
+                set_tint(0xd8d0c0);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0, f.y0 + 2.05f, SHEET, SHEET, SHEET, fd);
+                set_tint(0xa01820);
+                float cx2 = mx + fd.x * (std::fabs(fd.x) * hx + 0.01f), cz2 = mz + fd.z * (std::fabs(fd.z) * hz + 0.01f);
+                float wx = std::fabs(fd.z) * hx * 0.55f + 0.02f, wz = std::fabs(fd.x) * hz * 0.55f + 0.02f;
+                fbox(M, cx2 - wx, cz2 - wz, cx2 + wx, cz2 + wz, f.y0 + 0.25f, f.y0 + 1.9f, FABRIC, FABRIC, FABRIC, fd);
+                glow = true; glow_g = 0.85f; glow_b = 0.6f;
+                set_tint(0xffd060);
+                fbox(M, f.x0 + 0.05f, f.z0 + 0.05f, f.x1 - 0.05f, f.z1 - 0.05f, f.y0 + 2.05f, f.y0 + 2.3f, SHEET, SHEET, SHEET, fd);
+                glow = false; glow_g = glow_b = 1;
+                clear_tint();
+                break;
+            }
+            case FurnKind::NeonSign: { // a shop's neon sign over its front: a dark backing board, the glowing tube lettering
+                static const uint32_t NEON[6] = {0xff40c0, 0x40e0ff, 0xffe040, 0x60ff70, 0xff6040, 0xb070ff};
+                set_tint(0x181818);
+                fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0, f.y1, SHEET, SHEET, SHEET, fd);
+                glow = true; glow_rgb = NEON[hsh % 6];
+                float ox = fd.x * 0.03f, oz = fd.z * 0.03f;
+                bool ax = std::fabs(fd.z) > 0.5f;
+                int letters = 4 + (int)(hsh % 4);
+                float L = ax ? (f.x1 - f.x0) : (f.z1 - f.z0);
+                for (int k = 0; k < letters; k++) { // a row of glowing "letters": short tubes, some tall, some wide
+                    float t = (k + 0.5f) / letters, a = -L * 0.42f + L * 0.84f * t;
+                    float lw = L * 0.84f / letters * 0.32f, lh = (f.y1 - f.y0) * (((hsh >> k) & 1) ? 0.62f : 0.42f);
+                    float lx = ax ? mx + a : mx + ox, lz = ax ? mz + oz : mz + a;
+                    fbox(M, lx - (ax ? lw : 0.012f), lz - (ax ? 0.012f : lw), lx + (ax ? lw : 0.012f), lz + (ax ? 0.012f : lw),
+                         (f.y0 + f.y1) * 0.5f - lh * 0.5f, (f.y0 + f.y1) * 0.5f + lh * 0.5f, SHEET, SHEET, SHEET, fd);
+                }
+                glow = false; glow_rgb = 0; glow_g = glow_b = 1;
+                clear_tint();
                 break;
             }
             case FurnKind::Rowboat: { // 1.5: a wooden rowboat drifting on the clock sea: a hull that narrows to the bow, ribs, two seats, oars
@@ -1573,11 +1686,13 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                     // halls, glass railings with a brass handrail run along every open edge (exactly where the walkway
                     // stops you), and the stairs climb from the hall floor to the middle of a bridge.
                     {
-                        const float G = World::MALL_G, T = 8 * CELL;
+                        const float T = 8 * CELL;
                         const float tx = std::floor(x0 / T) * T, tz = std::floor(z0 / T) * T;
-                        const World::Rect* up;
-                        int nu = World::mall_upper_rects(up);
                         Builder::UV stone = Builder::cell(FT_STONE), pl = Builder::cell(FT_STONE);
+                        for (int fl = 1; fl <= 2; fl++) { // 1.6: two walkway floors (the second one a floor higher)
+                        const float G = World::MALL_G * fl;
+                        const World::Rect* up;
+                        int nu = World::mall_upper_rects(up, fl);
                         for (int k = 0; k < nu; k++) {
                             float rx0 = std::max(x0, tx + up[k].x0), rx1 = std::min(x1, tx + up[k].x1);
                             float rz0 = std::max(z0, tz + up[k].z0), rz1 = std::min(z1, tz + up[k].z1);
@@ -1597,7 +1712,9 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                                     float t0 = (float)q / pieces, t1 = (float)(q + 1) / pieces;
                                     float px0 = ax + (bx - ax) * t0, pz0 = az + (bz - az) * t0, px1 = ax + (bx - ax) * t1, pz1 = az + (bz - az) * t1;
                                     float mx2 = (px0 + px1) * 0.5f + NX[e2] * 0.06f, mz2 = (pz0 + pz1) * 0.5f + NZ[e2] * 0.06f;
-                                    if (W.mall_upper(mx2, mz2) || W.mall_stair(mx2, mz2) > G - 0.7f) continue; // more walkway (or the top of the stairs)
+                                    if (W.mall_deck(mx2, mz2, fl)) continue; // more walkway
+                                    { float st = W.mall_stair(mx2, mz2), sb = W.mall_stair_base(mx2, mz2);
+                                      if (st >= 0 && std::fabs(st - G) < 0.7f && sb >= 0) continue; } // the top (or the foot) of a flight
                                     int pcx2 = floor_to_int(mx2 / CELL), pcz2 = floor_to_int(mz2 / CELL);
                                     if (W.solid(pcx2, pcz2) || W.indoors(pcx2, pcz2)) continue;                // a shop wall
                                     Vec3 nn{(float)NX[e2], 0, (float)NZ[e2]};
@@ -1620,7 +1737,45 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                                 }
                             }
                         }
+                        } // (floors)
                         int smx = ((cx % 8) + 8) % 8, smz = ((cz % 8) + 8) % 8;
+                        const float G = World::MALL_G;
+                        if (smx == 1 && smz == 6) { // 1.6: the second flight, floor 1 to floor 2, over the hall along z
+                            const float U0 = tx + 3.1f, U1 = tx + 4.4f, V0 = tz + 14.65f, V1 = tz + 20.6f;
+                            const int N = 18;
+                            const float run = (V1 - V0) / N;
+                            for (int i = 0; i < N; i++) { // steps on a concrete stringer: open underneath
+                                float va = V0 + i * run, vb = V0 + (i + 1) * run, h = G + G * (i + 1) / N;
+                                B.set_tint(i & 1 ? 0xcfcbc0 : 0xd6d2c7);
+                                B.fbox(MAT_FURN, U0, va, U1, vb, h - 0.42f, h, stone, stone, stone, {0, -1});
+                                B.set_tint(0x5a5a58);
+                                B.fbox(MAT_FURN, U0 + 0.02f, va - 0.01f, U1 - 0.02f, va + 0.04f, h - 0.03f, h + 0.005f, stone, stone, stone, {0, -1});
+                            }
+                            B.clear_tint();
+                            for (int sd2 = 0; sd2 < 2; sd2++) { // glass and brass up each side, like the first flight
+                                float ux = sd2 ? U1 : U0;
+                                Vec3 nn{sd2 ? 1.0f : -1.0f, 0, 0};
+                                B.set_tint(0xf2f0e8);
+                                Vertex q0 = B.lit({ux, G, V0}, nn, pl.u0, pl.v1), q1 = B.lit({ux, 2 * G, V1}, nn, pl.u1, pl.v1);
+                                Vertex q2 = B.lit({ux, 2 * G + 0.95f, V1}, nn, pl.u1, pl.v0), q3 = B.lit({ux, G + 0.95f, V0}, nn, pl.u0, pl.v0);
+                                B.emit_quad(MAT_FURN, q0, q1, q2, q3);
+                                B.emit_quad(MAT_FURN, q1, q0, q3, q2);
+                                B.set_tint(0xc8a050);
+                                B.tube(MAT_PROP, {ux, G + 0.97f, V0 - 0.25f}, {ux, 2 * G + 0.97f, V1}, 0.04f, glass, 0.5f);
+                                B.set_tint(0xb0b4b4);
+                                for (int i = 0; i <= N; i += 3) {
+                                    float v = V0 + i * run, h = G + G * i / N;
+                                    B.tube(MAT_PROP, {ux, h, v}, {ux, h + 0.95f, v}, 0.025f, glass, 0.4f);
+                                }
+                                B.clear_tint();
+                            }
+                            // the soffit underneath, so it's a stair and not a floating zip from below
+                            B.set_tint(0xbab6ac);
+                            Vec3 dn{0, -1, 0};
+                            B.emit_quad(MAT_FURN, B.lit({U0, G - 0.42f, V0}, dn, stone.u0, stone.v0), B.lit({U1, G - 0.42f, V0}, dn, stone.u1, stone.v0),
+                                        B.lit({U1, 2 * G - 0.42f, V1}, dn, stone.u1, stone.v1), B.lit({U0, 2 * G - 0.42f, V1}, dn, stone.u0, stone.v1));
+                            B.clear_tint();
+                        }
                         if (smx == 5 && smz == 1) { // the stairs (built whole from the cell at their top)
                             const float U0 = tx + 14.65f, U1 = tx + 20.6f, V0 = tz + 3.1f, V1 = tz + 4.4f;
                             const int N = 18;

@@ -89,7 +89,7 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
 
     Vec2 before{p.pos.x, p.pos.z};
     Vec2 pos = before + p.vel * dt;
-    if (!p.noclip) collide_circle(world, pos, PLAYER_RADIUS);
+    if (!p.noclip) collide_circle(world, pos, PLAYER_RADIUS, world.multi_floor() ? p.pos.y - p.jump : 0.0f); // (1.6: the floor you're on)
     float floor_h = 0;
     if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings (by where your feet would land)
         if (!multi_floor_move(world, before, pos, p.pos.y - p.jump, PLAYER_RADIUS, floor_h)) pos = before;
@@ -170,24 +170,33 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
 // through a railing or into the side of the stairs). Returns false if you can't move at all.
 bool multi_floor_move(const World& w, Vec2 from, Vec2& to, float y, float r, float& h) {
     float hf;
+    const float G = World::MALL_G;
     if (!w.surface(from.x, from.z, y, hf)) { // already somewhere you couldn't stand (spawned there): let them out
+        float best = 0;
+        auto take = [&](float c) { if (std::fabs(c - y) < std::fabs(best - y)) best = c; };
+        if (w.mall_deck(to.x, to.z, 1)) take(G);
+        if (w.mall_deck(to.x, to.z, 2)) take(2 * G);
         float s = w.mall_stair(to.x, to.z);
-        h = s >= 0 ? s : (y > World::MALL_G - 1.5f && w.mall_upper(to.x, to.z) ? World::MALL_G : 0.0f);
+        if (s >= 0) take(s);
+        h = best;
         return true;
     }
     auto ok = [&](Vec2 q, float& hh) {
         if (!w.surface(q.x, q.z, y, hh)) return false;
         const float R = r * 0.9f, DX[4] = {R, -R, 0, 0}, DZ[4] = {0, 0, R, -R};
-        const float cs = w.mall_stair(q.x, q.z);
+        const float cs = w.mall_stair(q.x, q.z), cb = w.mall_stair_base(q.x, q.z);
+        const bool on_c = cs >= 0 && std::fabs(hh - cs) < 1e-4f; // standing on a flight (not walking under the upper one)
         for (int k = 0; k < 4; k++) {
             float t;
-            if (!w.surface(q.x + DX[k], q.z + DZ[k], y, t)) return false;
+            Vec2 pq{q.x + DX[k], q.z + DZ[k]};
+            if (!w.surface(pq.x, pq.z, y, t)) return false;
             // 1.5: the stairs' sides are handrails all the way up: you get on at the foot and off at the top.
             // (Before, you could step on from the side at the bottom, climb hugging the edge and end up stuck.)
-            float ss = w.mall_stair(q.x + DX[k], q.z + DZ[k]);
-            bool on_c = cs >= 0, on_s = ss >= 0;
-            if (on_s && !on_c && ss > 0.25f && !(ss > World::MALL_G - 0.6f && w.mall_upper(q.x, q.z))) return false; // into the side (not off the top)
-            if (on_c && !on_s && cs > 0.25f && !(cs > World::MALL_G - 0.6f && w.mall_upper(q.x + DX[k], q.z + DZ[k]))) return false; // out through the side
+            // 1.6: two flights now; each one's foot and top are measured from where it starts.
+            float ss = w.mall_stair(pq.x, pq.z), sb = w.mall_stair_base(pq.x, pq.z);
+            bool on_s = ss >= 0 && std::fabs(t - ss) < 1e-4f;
+            if (on_s && !on_c && ss - sb > 0.25f && !(ss > sb + G - 0.6f && w.mall_deck(q.x, q.z, sb > 0 ? 2 : 1))) return false; // into the side (not off the top)
+            if (on_c && !on_s && cs - cb > 0.25f && !(cs > cb + G - 0.6f && w.mall_deck(pq.x, pq.z, cb > 0 ? 2 : 1))) return false; // out through the side
         }
         return true;
     };
