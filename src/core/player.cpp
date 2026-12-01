@@ -68,12 +68,6 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     bool wants_sprint = (cmd.buttons & BTN_SPRINT) && !crouching && mz > 0.3f && mag > 0.5f;
     if (p.exhausted && p.stamina > 0.35f) p.exhausted = false;
     bool sprinting = wants_sprint && !p.exhausted;
-    if (sprinting && !boosted) {
-        p.stamina -= STAMINA_DRAIN * dt / (1.0f + 0.25f * p.perk(Perk::Stamina));
-        if (p.stamina <= 0) { p.stamina = 0; p.exhausted = true; }
-    } else if (!sprinting) {
-        p.stamina = std::min(1.0f, p.stamina + STAMINA_REGEN * dt * (mag < 0.1f ? 1.6f : 1.0f) * (1.0f + 0.35f * p.perk(Perk::Lungs)));
-    }
 
     float speed = crouching ? CROUCH_SPEED : (sprinting ? SPRINT_SPEED : WALK_SPEED);
     if (boosted) speed *= juiced ? 1.65f : BOOST_MULT;
@@ -142,6 +136,15 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
 
     float moved = (pos - before).len();
     p.speed = moved / dt;
+    // stamina, by how you actually moved (1.6: running into a wall used to drain it while you stood still)
+    bool running = sprinting && p.speed > WALK_SPEED * 0.8f;
+    bool blocked = sprinting && !running && std::sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z) > WALK_SPEED * 0.8f;
+    if (running && !boosted) {
+        p.stamina -= STAMINA_DRAIN * dt / (1.0f + 0.25f * p.perk(Perk::Stamina));
+        if (p.stamina <= 0) { p.stamina = 0; p.exhausted = true; }
+    } else if (!sprinting || blocked) {
+        p.stamina = std::min(1.0f, p.stamina + STAMINA_REGEN * dt * (mag < 0.1f || blocked ? 1.6f : 1.0f) * (1.0f + 0.35f * p.perk(Perk::Lungs)));
+    }
     // bleed velocity that went into walls so you don't "stick"
     p.vel.x = (pos.x - before.x) / dt * 0.5f + p.vel.x * 0.5f;
     p.vel.z = (pos.z - before.z) / dt * 0.5f + p.vel.z * 0.5f;

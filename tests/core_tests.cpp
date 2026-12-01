@@ -120,11 +120,22 @@ static void test_stamina() {
     World L(LevelId::L0, 1215);
     PlayerState p;
     p.pos = {-500, 0, -500};
+    p.noclip = true; // (open running: 1.6 stamina only drains while you actually move)
     InputCmd cmd;
     cmd.move_z = 1;
     cmd.buttons = BTN_SPRINT;
     for (int t = 0; t < 60 * 10; t++) player_tick(p, cmd, L, 1.0f / TICK_RATE);
     CHECK(p.exhausted || p.stamina < 0.4f, "10 s of sprinting should drain stamina (%.2f)", p.stamina);
+    // 1.6: sprinting into a wall (not moving) doesn't use stamina up
+    PlayerState q;
+    q.pos = {0.5f, 0, 0.5f};
+    InputCmd c2; c2.move_z = 1; c2.buttons = BTN_SPRINT;
+    for (int t = 0; t < 60 * 6; t++) { player_tick(q, c2, L, 1.0f / TICK_RATE); q.stamina = 1; q.exhausted = false; } // get to a wall
+    Vec3 at = q.pos;
+    for (int t = 0; t < 60 * 3; t++) player_tick(q, c2, L, 1.0f / TICK_RATE);
+    float went = (Vec2{q.pos.x, q.pos.z} - Vec2{at.x, at.z}).len();
+    if (went < 0.3f) CHECK(q.stamina > 0.97f, "pushing into a wall drained stamina to %.2f", q.stamina);
+    else std::printf("  (stamina wall check: didn't end up against a wall, went %.1f m)\n", went);
 }
 
 
