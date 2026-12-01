@@ -1489,7 +1489,20 @@ void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
             break;
         case LevelId::TheEnd:
             out[MAT_WALL] = end_wall(N);
-            out[MAT_FLOOR] = grey_carpet(N);
+            // 1.6 (QA: "a grey void"): commercial carpet tiles laid in alternating directions, seams, scuffed paths
+            // and stains, so the floor reads as a floor all the way into the fog
+            out[MAT_FLOOR] = paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+                int tiles = 4, T = N / tiles;
+                int tx = x / T, ty = y / T, lx = x % T, ly = y % T;
+                bool across = ((tx + ty) & 1) != 0;
+                float rib = std::sin((across ? lx : ly) * 6.2831f / 3.0f) * 0.035f; // the woven rib, turned per tile
+                float seam = (lx < 1 || ly < 1) ? -0.09f : 0.0f;
+                float shade = (hash01(9361, tx, ty, 1) - 0.5f) * 0.06f;           // each tile a slightly different dye lot
+                float stain = std::max(0.0f, fbm(u, v, 3, 3, 4, 9362) - 0.62f) * -0.5f;
+                float l = 0.46f + rib + seam + shade + stain + grain(x, y, 9363) * 0.05f;
+                r = l * 0.98f; g = l * 0.96f; b = l * 0.92f;
+                if (hash01(9364, x / 2, y / 2, 2) > 0.985f) { r *= 0.7f; g *= 0.7f; b *= 0.75f; } // flecks
+            });
             out[MAT_FLOOR2] = blue_carpet(N, 9351);
             out[MAT_CEIL] = ceiling_tiles(N);
             desaturate(out[MAT_CEIL], 0.8f, 1.12f);
