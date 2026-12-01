@@ -197,7 +197,7 @@ inline void read_player(Reader& r, PlayerState& s) {
     s.emote_t = r.u8() / 20.0f;
     s.use_t = r.u8() / 40.0f;
     s.pos.y = clampf(finite_or(r.f32()), -50.0f, 50.0f);
-    s.jump = clampf(finite_or(r.f32()), 0.0f, 3.0f); s.vy = clampf(finite_or(r.f32()), -30.0f, 30.0f);
+    s.jump = clampf(finite_or(r.f32()), 0.0f, 60.0f); s.vy = clampf(finite_or(r.f32()), -30.0f, 30.0f);
     s.shots = r.u8(); { uint8_t b = r.u8(); s.shot_dry = (b & 0x80) != 0; s.shot_item = (uint8_t)(b & 0x7f); if (s.shot_item >= ITEM_COUNT) s.shot_item = 0; }
     s.dev = r.u8();
     s.speed_mult = clampf(finite_or(r.f32(), 1.0f), 0.1f, 5.0f);

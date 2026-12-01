@@ -921,7 +921,16 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
     const bool holding = held != ItemType::None;
     if (holding) { h.arm_a[1] = 0.7f; h.arm_eb[1] = 0.8f; h.grip[1] = 0.9f; } // the right hand held out in front, closed round it
     if (p.light_on) { h.arm_a[1] = 1.2f; h.arm_eb[1] = 0.25f; }
-    if (is_gun(held)) aim_gun(h, 0.85f, held == ItemType::Pistol ? 0.55f : 1.0f);
+    // 1.6: what they just did, from the synced shot timer: guns kick up, the crowbar comes down in an arc
+    const float kick = is_gun(held) && !p.shot_dry ? clampf(1.0f - p.swing / 0.15f, 0.0f, 1.0f) : 0.0f;
+    if (is_gun(held)) aim_gun(h, 0.85f + kick * 0.25f, held == ItemType::Pistol ? 0.55f : 1.0f);
+    if (held == ItemType::Crowbar && p.swing < 0.4f) {
+        float t = p.swing / 0.4f;                                   // raised, then brought down and across
+        h.arm_a[1] = t < 0.3f ? 0.7f + t / 0.3f * 1.9f : 2.6f - (t - 0.3f) / 0.7f * 2.3f;
+        h.arm_eb[1] = 0.4f + std::sin(t * PI) * 0.8f;
+    }
+    // in the air (a jump): knees come up a little
+    if (!w.multi_floor() && !w.terrain() && p.pos.y > 0.08f) h.crouch = std::max(h.crouch, std::min(0.45f, p.pos.y));
     if (p.light_on) h.grip[1] = 0.9f;
     if (p.use_t < 0.9f) { float u = std::sin(p.use_t / 0.9f * PI); h.arm_a[1] = 0.7f + u * 1.6f; h.arm_eb[1] = 0.8f + u * 1.2f; } // drinking / throwing
     // emotes: a wave, a point, sitting down, a dance
@@ -953,7 +962,11 @@ void Renderer::draw_player(const World& w, const DrawPlayer& p, float time) {
         m.tube(a, b, 0.013f, {0.6f, 0.08f, 0.06f});
         m.tube(b, b + d * 0.06f + grip_ax * 0.02f, 0.011f, {0.6f, 0.08f, 0.06f}); // the hook
     } else if (is_gun(held)) {
-        draw_gun(m, h, 0.85f, held == ItemType::Pistol ? 0.55f : 1.0f, held == ItemType::Shotgun ? Rgb{0.32f, 0.2f, 0.1f} : dark, dark);
+        draw_gun(m, h, 0.85f + kick * 0.25f, held == ItemType::Pistol ? 0.55f : 1.0f, held == ItemType::Shotgun ? Rgb{0.32f, 0.2f, 0.1f} : dark, dark);
+        if (kick > 0.6f) { // 1.6: the muzzle flash everyone else sees
+            Vec3 tip = h.hand[0] + h.hand_dir[0] * (held == ItemType::Pistol ? 0.12f : 0.42f);
+            m.ellipsoid(tip, {0.05f, 0.05f, 0.05f}, {1.0f, 0.85f, 0.45f}, 0.0f);
+        }
         (void)steel;
     } else if (holding) { // a bottle, a can, a box: something small, standing in the hand
         bool drink = held == ItemType::AlmondWater || held == ItemType::EnergyDrink || held == ItemType::MemoryJuice || held == ItemType::SuperAlmond ||

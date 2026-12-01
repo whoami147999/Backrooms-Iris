@@ -1406,6 +1406,63 @@ static void test_16_dev() {
     std::printf("  1.6: dev sandbox rights, validation, god, multi-spawn, pause, items, fly ok\n");
 }
 
+// 1.6: two clients see each other's animation state: held item, crouch, jump, emote, shots (with a late
+// joiner and dropped packets: everything is state, so it catches up)
+static void test_16_anim_sync() {
+    Server srv;
+    ServerConfig cfg;
+    cfg.port = 27398;
+    cfg.level = LevelId::L0;
+    cfg.seed = 9;
+    std::string err;
+    CHECK(srv.start(cfg, &err), "server start: %s", err.c_str());
+    srv.sim.auto_spawn = false;
+    NetClient a, b;
+    auto t0 = std::chrono::steady_clock::now();
+    auto now = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
+    a.connect("127.0.0.1", 27398, "ALPHA", "", now());
+    InputCmd ca, cb;
+    uint32_t sa = 0, sb = 0;
+    bool b_started = false, gave = false;
+    int dropped = 0;
+    float last_shot = 0;
+    while (now() < 4.0) {
+        srv.poll();
+        a.poll(now());
+        if (b_started) b.poll(now());
+        if (now() > 1.0 && !b_started) { b.connect("127.0.0.1", 27398, "BRAVO", "", now()); b_started = true; } // the late joiner
+        if (a.state == NetClient::State::Connected) {
+            int me = a.my_id;
+            if (!gave && srv.sim.players[me].active) { srv.sim.players[me].st.inv[(int)ItemType::Pistol] = 1; gave = true; }
+            float t = (float)now();
+            ca.held = (uint8_t)ItemType::Pistol;
+            ca.attack_item = (uint8_t)ItemType::Pistol;
+            ca.buttons = (uint8_t)(t > 2.0f && t < 2.6f ? BTN_CROUCH : 0);
+            if (t > 3.0f && t < 3.02f) ca.buttons |= BTN_JUMP;
+            if (t > 1.5f && t - last_shot > 0.4f && ca.attack_ctr < 5) { ca.attack_ctr++; last_shot = t; } // a shot every 0.4 s
+            if (t > 2.2f && ca.emote_ctr == 0) { ca.emote = 1; ca.emote_ctr++; }
+            sa++;
+            uint32_t s[1] = {sa};
+            if ((sa % 5) != 0) a.send_input(sa, &ca, s, 1); else dropped++; // drop every 5th input packet
+        }
+        if (b_started && b.state == NetClient::State::Connected) { sb++; uint32_t s[1] = {sb}; b.send_input(sb, &cb, s, 1); }
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
+    CHECK(a.state == NetClient::State::Connected && b.state == NetClient::State::Connected, "both clients should be connected");
+    int ida = a.my_id;
+    const PlayerState& seen = b.snap.players[ida].st;     // ALPHA as BRAVO sees it
+    const PlayerState& real = srv.sim.players[ida].st;
+    CHECK(b.snap.players[ida].active, "the late joiner doesn't see the first player");
+    CHECK(seen.held == (uint8_t)ItemType::Pistol, "the other player's gun isn't in their hand (%d)", seen.held);
+    CHECK(seen.shots == real.shots && real.shots >= 3, "shots don't match (%d seen, %d real)", seen.shots, real.shots);
+    CHECK(seen.shot_item == (uint8_t)ItemType::Pistol, "the shot event names the wrong gun");
+    CHECK(seen.emote == 1, "the wave didn't reach the other player");
+    CHECK(std::fabs(seen.pos.x - real.pos.x) < 0.5f && std::fabs(seen.pos.z - real.pos.z) < 0.5f, "positions drifted");
+    std::printf("  1.6: animation sync between 2 clients (late join, %d inputs dropped): held, shots, emote ok\n", dropped);
+    a.disconnect(); b.disconnect();
+    srv.stop();
+}
+
 int main() {
     test_determinism();
     test_connectivity();
@@ -1434,6 +1491,7 @@ int main() {
     test_16_shots();
     test_16_transit();
     test_16_dev();
+    test_16_anim_sync();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;
