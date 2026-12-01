@@ -117,6 +117,8 @@ private:
         std::unordered_map<uint16_t, double> next;   // entity id -> next idle sound
         std::unordered_map<uint16_t, int> state;     // entity id -> last state
         std::unordered_map<int, int> other_step;     // other players' footsteps
+        uint8_t my_shots = 0; bool shots_seen = false; // 1.6: shot events already played
+        std::unordered_map<int, uint8_t> other_shots;
     } as_;
     void update_audio(const struct GameView& v, Vec3 eye, float yaw);
     void play_at(Sfx s, Vec2 at, float vol, Vec3 eye, float yaw, const World& w, float pitch = 1);
@@ -127,6 +129,7 @@ private:
     bool paused_ = false;
     bool quit_requested_ = false; // 1.5: the QUIT button
     bool third_person_ = false;   // 1.5: the camera's behind you (emotes)
+    uint64_t shot_events_ = 0;    // 1.6: shot sounds played (dev log / tests)
     double dev_key_t_ = 0, dev_walk_until_ = -1; // 1.5 dev: scripted input
     bool dev_jump_ = false, dev_drop_ = false;
     bool editing_ = false;       // a text field is being edited

@@ -1227,6 +1227,56 @@ static void test_12() {
     std::printf("  1.2: locked exits, shells, safe zone, outposts, items on furniture, lobby, sandbox, the end, terrain ok\n");
 }
 
+// 1.6: every shot / swing / dry click is one event on the player (the sound plays off it), for every weapon
+static void test_16_shots() {
+    const ItemType guns[] = {ItemType::Pistol, ItemType::Shotgun, ItemType::Rifle, ItemType::Crowbar};
+    for (ItemType g : guns) {
+        GameSim sim(16);
+        sim.auto_spawn = false;
+        sim.start_level(LevelId::L0, 16);
+        int p = sim.add_player("A");
+        PlayerState& st = sim.players[p].st;
+        st.inv[(int)g] = 1;
+        st.inv[(int)ItemType::Shells] = 60;
+        InputCmd cmd;
+        cmd.attack_item = (uint8_t)g;
+        sim.apply_input(p, cmd);
+        for (int t = 0; t < 120; t++) sim.tick(1.0f / 60);
+        int fired = 0;
+        for (int k = 0; k < 40; k++) {
+            uint8_t before = st.shots;
+            cmd.attack_ctr++;
+            sim.apply_input(p, cmd);
+            if (st.shots != before) {
+                fired++;
+                CHECK((uint8_t)(st.shots - before) == 1, "%s: one press made %d sound events", item_info(g).name, (int)(uint8_t)(st.shots - before));
+                CHECK(st.shot_item == (uint8_t)g && !st.shot_dry, "%s: the event names the wrong item", item_info(g).name);
+            }
+            for (int t = 0; t < 70; t++) sim.tick(1.0f / 60); // past every cooldown
+        }
+        CHECK(fired == 40, "%s: only %d of 40 shots made a sound event", item_info(g).name, fired);
+        // the event survives the wire
+        Writer w; write_player(w, st);
+        Reader r(w.buf, w.n); PlayerState back; read_player(r, back);
+        CHECK(back.shots == st.shots && back.shot_item == st.shot_item && back.shot_dry == st.shot_dry, "%s: the shot event got lost on the network", item_info(g).name);
+    }
+    // the shotgun's dry click is an event too (and says so)
+    {
+        GameSim sim(17);
+        sim.auto_spawn = false;
+        sim.start_level(LevelId::L0, 17);
+        int p = sim.add_player("A");
+        PlayerState& st = sim.players[p].st;
+        st.inv[(int)ItemType::Shotgun] = 1;
+        InputCmd cmd; cmd.attack_item = (uint8_t)ItemType::Shotgun;
+        sim.apply_input(p, cmd);
+        for (int t = 0; t < 120; t++) sim.tick(1.0f / 60);
+        uint8_t before = st.shots;
+        cmd.attack_ctr++; sim.apply_input(p, cmd);
+        CHECK((uint8_t)(st.shots - before) == 1 && st.shot_dry, "the empty shotgun should click");
+    }
+}
+
 int main() {
     test_determinism();
     test_connectivity();
@@ -1252,6 +1302,7 @@ int main() {
     test_13();
     test_14();
     test_15();
+    test_16_shots();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;

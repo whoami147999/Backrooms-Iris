@@ -199,6 +199,7 @@ public:
             DrawPlayer dp{i, pos, yaw, pb.crouch, lerpf(pa.bob, pb.bob, t), pb.alive, b.players[i].name, pb.light_on};
             dp.held = pb.held; dp.emote = pb.emote; dp.emote_t = pb.emote_t; dp.use_t = pb.use_t; dp.speed = pb.speed;
             dp.talking = talking;
+            dp.shots = pb.shots; dp.shot_item = pb.shot_item; dp.shot_dry = pb.shot_dry; dp.swing = pb.swing;
             v_.others.push_back(dp);
         }
         v_.ents.clear();

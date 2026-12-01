@@ -2192,12 +2192,33 @@ void App::update_audio(const GameView& v, Vec3 eye, float yaw) {
     }
     if (as_.state.size() > 200) { as_.state.clear(); as_.next.clear(); }
     // ----- things you did (or that happened to you)
-    if (me.swing < as_.swing - 0.05f) {
-        if (selected_ == ItemType::Pistol) audio_.play(SFX_PISTOL, 0.9f, 0.1f, 0.95f + hash01(3, (int)(now_ * 50), 0, 1) * 0.1f);
-        else if (selected_ == ItemType::Shotgun) audio_.play(me.swing > 0.3f ? SFX_CLICK : SFX_SHOTGUN, me.swing > 0.3f ? 0.6f : 1.0f, 0.1f); // (no shells: a dry click)
-        else if (selected_ == ItemType::Rifle) audio_.play(SFX_RIFLE, 0.8f, 0.1f, 0.95f + hash01(3, (int)(now_ * 50), 0, 1) * 0.1f);
-        else if (selected_ == ItemType::Crowbar) audio_.play(SFX_SWING, 0.7f);
+    // 1.6: every shot, swing and dry click is an event (a counter on the player), so none go silent, and other
+    // players' shots play from where they are
+    auto shot_sfx = [&](uint8_t item, bool dry, float& vol, float& pitch) {
+        pitch = 0.95f + hash01(3, (int)(now_ * 50), (int)item, 1) * 0.1f;
+        if (dry) { vol = 0.6f; return SFX_CLICK; }
+        switch ((ItemType)item) {
+            case ItemType::Pistol: vol = 0.9f; return SFX_PISTOL;
+            case ItemType::Shotgun: vol = 1.0f; return SFX_SHOTGUN;
+            case ItemType::Rifle: vol = 0.8f; return SFX_RIFLE;
+            case ItemType::Crowbar: vol = 0.7f; return SFX_SWING;
+            default: vol = 0; return SFX_CLICK;
+        }
+    };
+    if (as_.shots_seen && me.shots != as_.my_shots) {
+        int n = std::min(3, (int)(uint8_t)(me.shots - as_.my_shots));
+        for (int k = 0; k < n; k++) { float vol, pitch; Sfx s = shot_sfx(me.shot_item, me.shot_dry, vol, pitch); if (vol > 0) audio_.play(s, vol, 0.1f, pitch); shot_events_++; }
     }
+    as_.my_shots = me.shots;
+    for (const DrawPlayer& o : v.others) {
+        auto it = as_.other_shots.find(o.id);
+        if (it != as_.other_shots.end() && it->second != o.shots) {
+            int n = std::min(3, (int)(uint8_t)(o.shots - it->second));
+            for (int k = 0; k < n; k++) { float vol, pitch; Sfx s = shot_sfx(o.shot_item, o.shot_dry, vol, pitch); if (vol > 0) play_at(s, {o.pos.x, o.pos.z}, vol * 1.6f, eye, yaw, w, pitch); shot_events_++; }
+        }
+        as_.other_shots[o.id] = o.shots;
+    }
+    as_.shots_seen = true;
     as_.swing = me.swing;
     if (me.light_on != as_.light) audio_.play(SFX_CLICK, 0.6f);
     as_.light = me.light_on;

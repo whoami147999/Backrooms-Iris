@@ -689,10 +689,11 @@ void GameSim::shoot(int i, ItemType gun) {
     float cd = gun == ItemType::Pistol ? 0.3f : gun == ItemType::Shotgun ? 0.85f : 0.1f;
     if (p.swing < cd) return;
     if (gun == ItemType::Shotgun && !sandbox) { // outside the sandbox it needs shells
-        if (!p.has(ItemType::Shells)) { p.swing = cd - 0.4f; toast(i, "CLICK. NO SHELLS"); return; }
+        if (!p.has(ItemType::Shells)) { p.swing = cd - 0.4f; p.shots++; p.shot_item = (uint8_t)gun; p.shot_dry = true; toast(i, "CLICK. NO SHELLS"); return; }
         p.inv[(int)ItemType::Shells]--;
     }
     p.swing = 0;
+    p.shots++; p.shot_item = (uint8_t)gun; p.shot_dry = false; // 1.6: the shot's sound event
     int pellets = gun == ItemType::Shotgun ? 8 : 1;
     float dmg = gun == ItemType::Pistol ? 34.0f : gun == ItemType::Shotgun ? 14.0f : 21.0f;
     float range = gun == ItemType::Shotgun ? 16.0f : 45.0f;
@@ -725,6 +726,7 @@ void GameSim::swing(int i) {
     PlayerState& p = players[i].st;
     if (!p.alive || !p.has(ItemType::Crowbar) || p.swing < 0.75f) return;
     p.swing = 0;
+    p.shots++; p.shot_item = (uint8_t)ItemType::Crowbar; p.shot_dry = false;
     // hit the closest thing in front of you
     Entity* hit = nullptr;
     float best = 2.4f;

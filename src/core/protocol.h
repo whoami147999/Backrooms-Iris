@@ -172,6 +172,7 @@ inline void write_player(Writer& w, const PlayerState& s) {
     w.u8((uint8_t)std::min(255.0f, s.use_t * 40.0f));
     w.f32(s.pos.y); // 1.4: the mall's upper floor
     w.f32(s.jump); w.f32(s.vy); // 1.5: jumping
+    w.u8(s.shots); w.u8((uint8_t)(s.shot_item | (s.shot_dry ? 0x80 : 0))); // 1.6: shot / swing events
 }
 
 inline void read_player(Reader& r, PlayerState& s) {
@@ -195,6 +196,7 @@ inline void read_player(Reader& r, PlayerState& s) {
     s.use_t = r.u8() / 40.0f;
     s.pos.y = clampf(finite_or(r.f32()), -50.0f, 50.0f);
     s.jump = clampf(finite_or(r.f32()), 0.0f, 3.0f); s.vy = clampf(finite_or(r.f32()), -30.0f, 30.0f);
+    s.shots = r.u8(); { uint8_t b = r.u8(); s.shot_dry = (b & 0x80) != 0; s.shot_item = (uint8_t)(b & 0x7f); if (s.shot_item >= ITEM_COUNT) s.shot_item = 0; }
 }
 
 } // namespace iris

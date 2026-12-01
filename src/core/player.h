@@ -49,6 +49,10 @@ struct PlayerState {
     float yaw = 0, pitch = 0;
     float crouch = 0;  // 0 standing .. 1 crouched
     float jump = 0, vy = 0; // 1.5: height off the ground in a jump, and upward speed
+    // 1.6: one tick per shot / swing / dry click, with what made it. The sound (yours and everyone else's)
+    // plays off this counter, not off guessing from the cooldown timer (which missed fast shots)
+    uint8_t shots = 0, shot_item = 0;
+    bool shot_dry = false;
     float stamina = 1; // 0..1
     bool exhausted = false;
     float bob = 0;     // head-bob phase (radians), advances with distance walked

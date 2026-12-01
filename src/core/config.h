@@ -3,7 +3,7 @@
 #pragma once
 
 #define IRIS_VERSION "1.5"
-#define IRIS_PROTOCOL_VERSION 12
+#define IRIS_PROTOCOL_VERSION 13
 #define IRIS_DEFAULT_PORT 27315
 #define IRIS_MAX_PLAYERS 4
 

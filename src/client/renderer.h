@@ -87,6 +87,8 @@ struct DrawPlayer {
     uint8_t held = 0, emote = 0;   // 1.3: what's in their hand, what they're doing
     float emote_t = 99, use_t = 99, speed = 0;
     bool talking = false;          // 1.3: proximity chat
+    uint8_t shots = 0, shot_item = 0; bool shot_dry = false; // 1.6: shot / swing events (sound)
+    float swing = 99;              // 1.6: seconds since that shot / swing (the arm and the recoil)
 };
 
 struct DrawProp {
