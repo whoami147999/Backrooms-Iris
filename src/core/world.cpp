@@ -28,26 +28,26 @@ const LevelInfo LEVELS[(int)LevelId::COUNT] = {
     {"LEVEL 5",         "TERROR HOTEL",      "5",       2.9f,  2.9f,  false, false, {0.10f, 0.06f, 0.04f},   0.085f, 0.100f, {0.10f, 0.07f, 0.05f},   {1.00f, 0.72f, 0.42f},  1.30f, 6.5f, 2.30f, 0.6f, 0.20f, 0.014f, LevelId::L6},
     {"LEVEL 6",         "LIGHTS OUT",        "6",       2.7f,  2.7f,  false, true,  {0.00f, 0.00f, 0.00f},   0.200f, 0.220f, {0.36f, 0.36f, 0.38f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 2.65f, 0.6f, 0.40f, 0.012f, LevelId::L7},
     {"LEVEL 7",         "THALASSOPHOBIA",    "7",       2.7f,  2.7f,  false,  false, {0.05f, 0.10f, 0.15f},   0.050f, 0.065f, {0.20f, 0.26f, 0.32f},   {0.70f, 0.90f, 1.00f},  1.20f, 8.0f, 2.60f, 0.6f, 0.25f, 0.010f, LevelId::L8},
-    {"LEVEL 8",         "CAVE SYSTEM",       "8",       3.0f,  3.0f,  false, true,  {0.00f, 0.00f, 0.00f},   0.130f, 0.150f, {0.70f, 0.64f, 0.56f},   {0.45f, 1.00f, 0.70f},  0.90f, 6.0f, 1.20f, 0.6f, 0.35f, 0.012f, LevelId::L9},
-    {"LEVEL 9",         "THE SUBURBS",       "9",       6.0f,  6.0f,  true,  false, {0.03f, 0.035f, 0.07f},  0.060f, 0.075f, {0.15f, 0.16f, 0.24f},   {1.00f, 0.66f, 0.30f},  1.60f, 11.f, 5.00f, 0.6f, 0.25f, 0.008f, LevelId::L10},
-    {"LEVEL 10",        "BUMPER CROP",       "10",      60.0f, 60.0f, true,  false, {0.60f, 0.58f, 0.48f},   0.035f, 0.050f, {0.68f, 0.66f, 0.56f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.05f, 0.008f, LevelId::L19},
-    {"LEVEL 11",        "THE ENDLESS CITY",  "11",      60.0f, 60.0f, true,  false, {0.62f, 0.64f, 0.67f},   0.030f, 0.045f, {0.88f, 0.88f, 0.90f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, -0.60f, 0.006f, LevelId::L13},
-    {"LEVEL 13",        "INFINITE APARTMENTS","13",     2.7f,  2.7f,  false, false, {0.13f, 0.11f, 0.08f},   0.070f, 0.085f, {0.13f, 0.11f, 0.09f},   {1.00f, 0.85f, 0.60f},  1.30f, 6.5f, 2.62f, 0.6f, 0.15f, 0.014f, LevelId::TSG0},
-    {"LEVEL 19",        "THE ATTIC",         "19",      2.75f, 2.75f, false, true,  {0.00f, 0.00f, 0.00f},   0.160f, 0.180f, {0.40f, 0.36f, 0.30f},   {1.00f, 0.75f, 0.45f},  0.95f, 5.5f, 2.15f, 0.6f, 0.30f, 0.014f, LevelId::L20},
+    {"LEVEL 8",         "CAVE SYSTEMS",      "8",       3.0f,  3.0f,  false, true,  {0.00f, 0.00f, 0.00f},   0.130f, 0.150f, {0.70f, 0.64f, 0.56f},   {0.45f, 1.00f, 0.70f},  0.90f, 6.0f, 1.20f, 0.6f, 0.35f, 0.012f, LevelId::L9},
+    {"LEVEL 9",         "THE SUBURBS",       "9",       6.0f,  6.0f,  true,  false, {0.06f, 0.065f, 0.1f},   0.085f, 0.100f, {0.15f, 0.16f, 0.24f},   {1.00f, 0.66f, 0.30f},  1.60f, 11.f, 5.00f, 0.6f, 0.25f, 0.008f, LevelId::L10},
+    {"LEVEL 10",        "BUMPER CROP",       "10",      60.0f, 60.0f, true,  false, {0.60f, 0.58f, 0.48f},   0.035f, 0.050f, {0.68f, 0.66f, 0.56f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.05f, 0.008f, LevelId::L11},
+    {"LEVEL 11",        "THE CITY THAT NEVER SLEEPS","11",      60.0f, 60.0f, true,  false, {0.62f, 0.64f, 0.67f},   0.030f, 0.045f, {0.88f, 0.88f, 0.90f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, -0.60f, 0.006f, LevelId::L19},
+    {"LEVEL 13",        "THE BOILING FROGS", "13",     2.7f,  2.7f,  false, false, {0.13f, 0.11f, 0.08f},   0.070f, 0.085f, {0.13f, 0.11f, 0.09f},   {1.00f, 0.85f, 0.60f},  1.30f, 6.5f, 2.62f, 0.6f, 0.15f, 0.014f, LevelId::TSG0},
+    {"LEVEL 19",        "ATTIC FLOORBOARDS", "19",      2.75f, 2.75f, false, true,  {0.00f, 0.00f, 0.00f},   0.160f, 0.180f, {0.40f, 0.36f, 0.30f},   {1.00f, 0.75f, 0.45f},  0.95f, 5.5f, 2.15f, 0.6f, 0.30f, 0.014f, LevelId::L20},
     {"LEVEL 20",        "THE WAREHOUSE",     "20",      9.0f,  9.0f,  false, false, {0.13f, 0.15f, 0.18f},   0.042f, 0.058f, {0.20f, 0.22f, 0.25f},   {0.92f, 0.96f, 1.00f},  1.75f, 12.f, 8.60f, 0.7f, 0.10f, 0.016f, LevelId::L21},
     {"LEVEL 21",        "NUMBERED DOORS",    "21",      2.6f,  2.6f,  false, false, {0.16f, 0.17f, 0.15f},   0.060f, 0.075f, {0.15f, 0.16f, 0.14f},   {0.95f, 1.00f, 0.92f},  1.30f, 7.0f, 2.55f, 0.6f, 0.12f, 0.012f, LevelId::L22},
-    {"LEVEL 22",        "THE CAR PARK",      "22",      2.8f,  2.8f,  false, false, {0.09f, 0.085f, 0.07f},  0.070f, 0.085f, {0.10f, 0.10f, 0.09f},   {1.00f, 0.70f, 0.35f},  1.40f, 8.0f, 2.75f, 0.7f, 0.18f, 0.012f, LevelId::L33},
-    {"LEVEL 24",        "THE MOON",          "24",      60.0f, 60.0f, true,  false, {0.00f, 0.00f, 0.00f},   0.022f, 0.035f, {0.72f, 0.72f, 0.76f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.15f, 0.008f, LevelId::L11},
+    {"LEVEL 22",        "RUINS LEFT BEHIND", "22",      2.8f,  2.8f,  false, false, {0.09f, 0.085f, 0.07f},  0.070f, 0.085f, {0.10f, 0.10f, 0.09f},   {1.00f, 0.70f, 0.35f},  1.40f, 8.0f, 2.75f, 0.7f, 0.18f, 0.012f, LevelId::L33},
+    {"LEVEL 24",        "THE MOON",          "24",      60.0f, 60.0f, true,  false, {0.00f, 0.00f, 0.00f},   0.022f, 0.035f, {0.72f, 0.72f, 0.76f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.15f, 0.008f, LevelId::L13},
     {"LEVEL 33",        "THE INFINITE MALL", "33",      14.5f, 14.5f, false, false, {0.30f, 0.31f, 0.30f},   0.036f, 0.050f, {0.32f, 0.33f, 0.32f},   {1.00f, 0.92f, 0.80f},  1.55f, 11.f, 12.4f, 0.8f, 0.10f, 0.024f, LevelId::L36},
-    {"LEVEL 36",        "AIRPORT",           "36",      4.5f,  4.5f,  false, false, {0.14f, 0.15f, 0.17f},   0.040f, 0.055f, {0.25f, 0.26f, 0.28f},   {0.92f, 0.96f, 1.00f},  1.40f, 9.0f, 4.40f, 0.9f, 0.08f, 0.012f, LevelId::L37},
+    {"LEVEL 36",        "TIMELESS AIRPORT",  "36",      4.5f,  4.5f,  false, false, {0.14f, 0.15f, 0.17f},   0.040f, 0.055f, {0.25f, 0.26f, 0.28f},   {0.92f, 0.96f, 1.00f},  1.40f, 9.0f, 4.40f, 0.9f, 0.08f, 0.012f, LevelId::L37},
     {"LEVEL 37",        "SUBLIMITY",         "37",      4.2f,  4.2f,  false, false, {0.42f, 0.55f, 0.55f},   0.030f, 0.050f, {0.34f, 0.42f, 0.42f},   {0.96f, 1.00f, 0.94f},  0.90f, 8.5f, 4.15f, 1.6f, -0.05f, 0.009f, LevelId::LFun},
     {"LEVEL 51",        "THE FORGOTTEN CITY","51",      8.0f,  8.0f,  false, true,  {0.02f, 0.015f, 0.01f},  0.095f, 0.115f, {0.54f, 0.46f, 0.36f},   {1.00f, 0.60f, 0.25f},  1.30f, 8.0f, 1.70f, 0.7f, 0.25f, 0.012f, LevelId::L52},
     {"LEVEL 52",        "SCHOOL HALLS",      "52",      3.0f,  3.0f,  false, false, {0.20f, 0.20f, 0.18f},   0.050f, 0.065f, {0.20f, 0.20f, 0.18f},   {1.00f, 0.98f, 0.90f},  1.35f, 7.5f, 2.95f, 0.6f, 0.12f, 0.016f, LevelId::L70},
     {"LEVEL 70",        "FROIDETOWN",        "70",      60.0f, 60.0f, true,  false, {0.74f, 0.77f, 0.82f},   0.032f, 0.048f, {0.80f, 0.82f, 0.88f},   {1.00f, 0.86f, 0.62f},  1.50f, 10.f, 5.00f, 0.6f, 0.10f, 0.009f, LevelId::L94},
     {"LEVEL 94",        "MOTION",            "94",      60.0f, 60.0f, true,  false, {0.70f, 0.78f, 0.88f},   0.024f, 0.040f, {0.88f, 0.86f, 0.80f},   {1.00f, 0.88f, 0.62f},  1.50f, 10.f, 4.20f, 0.6f, 0.04f, 0.010f, LevelId::L188},
-    {"LEVEL 188",       "COURTYARD OF WINDOWS","188",   24.0f, 24.0f, true,  false, {0.70f, 0.70f, 0.72f},   0.022f, 0.036f, {0.64f, 0.64f, 0.67f},   {1.00f, 0.92f, 0.76f},  1.20f, 7.0f, 3.20f, 0.6f, 0.32f, 0.012f, LevelId::L290},
+    {"LEVEL 188",       "THE COURTYARD OF WINDOWS","188",   24.0f, 24.0f, true,  false, {0.70f, 0.70f, 0.72f},   0.022f, 0.036f, {0.64f, 0.64f, 0.67f},   {1.00f, 0.92f, 0.76f},  1.20f, 7.0f, 3.20f, 0.6f, 0.32f, 0.012f, LevelId::L290},
     {"LEVEL 290",       "MULTIPLEX",         "290",     4.6f,  4.6f,  false, false, {0.10f, 0.045f, 0.04f},  0.052f, 0.066f, {0.22f, 0.14f, 0.12f},   {1.00f, 0.78f, 0.55f},  1.35f, 8.0f, 4.40f, 0.6f, 0.12f, 0.015f, LevelId::L24},
-    {"LEVEL FUN",       "=)",                "FUN",     2.7f,  2.7f,  false, false, {0.30f, 0.20f, 0.24f},   0.060f, 0.075f, {0.22f, 0.18f, 0.19f},   {1.00f, 0.90f, 0.85f},  1.40f, 7.5f, 2.65f, 0.6f, 0.30f, 0.012f, LevelId::LRun},
+    {"LEVEL FUN",       "=)",                "FUN",     2.7f,  2.7f,  false, false, {0.30f, 0.26f, 0.16f},   0.060f, 0.075f, {0.24f, 0.21f, 0.14f},   {1.00f, 0.88f, 0.55f},  1.40f, 7.5f, 2.65f, 0.6f, 0.30f, 0.012f, LevelId::LRun},
     {"LEVEL !",         "RUN FOR YOUR LIFE", "!",       2.7f,  2.7f,  false, false, {0.15f, 0.01f, 0.01f},   0.045f, 0.060f, {0.16f, 0.04f, 0.04f},   {1.00f, 0.15f, 0.10f},  1.50f, 7.0f, 2.65f, 0.6f, 0.60f, 0.040f, LevelId::L51},
     {"TSG - 0Z3R0",     "TH3 GR3Y JUNGL3",   "0ZERO",   60.0f, 60.0f, true,  false, {0.30f, 0.31f, 0.30f},   0.048f, 0.064f, {0.44f, 0.44f, 0.44f},   {1.00f, 1.00f, 1.00f},  0.00f, 1.0f, 3.00f, 0.6f, 0.15f, 0.011f, LevelId::TSG1},
     {"TSG - 1ON3",      "TH3 L4NDL0RD'S H0US3","1ONE",  3.2f,  3.2f,  false, false, {0.10f, 0.10f, 0.10f},   0.080f, 0.095f, {0.11f, 0.11f, 0.11f},   {1.00f, 1.00f, 1.00f},  1.25f, 6.5f, 2.60f, 0.6f, 0.30f, 0.014f, LevelId::TSG2},
@@ -289,6 +289,7 @@ World::District World::district(int cx, int cz) const {
     float r = hash01(seed_, dx, dz, S_DISTRICT);
     if (id_ == LevelId::LFun) return r < 0.75f ? District::Rooms : District::Hall; // party rooms
     if (id_ == LevelId::TSGFar) return District::Corridors;                             // 2 F4R: long dark halls
+    if (id_ == LevelId::L6) return r < 0.6f ? District::Corridors : District::Maze;     // 1.6.1: hallways, not rooms (Wikidot)
     if (id_ == LevelId::TSGHope) return r < 0.7f ? District::Maze : District::Corridors;   // the last maze
     if (r < 0.50f) return District::Rooms;
     if (r < 0.68f) return District::Hall;
@@ -439,8 +440,8 @@ bool World::solid(int cx, int cz) const {
             if (hash01(seed_, bx, bz, S_LOT) < 0.5f) return true;           // a sealed switch room
             return (mx == 3 || mx == 4) && (mz == 3 || mz == 4);            // a hall around a transformer
         }
-        case LevelId::L10: // 1.5: one farm (the barn and its silo) in an endless field of wheat
-            return barn10(cx, cz) || (cx == 8 && cz == -6);
+        case LevelId::L10: // 1.5: one farm in an endless field of wheat (1.6.1: no silo: the wiki has none)
+            return barn10(cx, cz);
         case LevelId::L13: {
             int mx = pmod(cx, HOTEL_GRID), mz = pmod(cz, HOTEL_GRID);
             if (mx == 0 || mz == 0) return false;
@@ -2114,8 +2115,13 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         int c = court_cell(cx, cz);
         if (c == 0) { // the atrium
             int u = cx + HOTEL_HALF - 5, v = cz + HOTEL_HALF - 5;
-            if (u == 6 && v == 6) // the fountain in the square
-                put(FurnKind::Fountain, x0 + 0.3f, z0 + 0.3f, x0 + 2 * CELL - 0.3f, z0 + 2 * CELL - 0.3f, 0, 2.2f, true, {0, 1});
+            if (u == 6 && v == 6) { // 1.6.1: the hollow circle of birches the paths lead to (Wikidot), not a fountain
+                const float cxm = x0 + CELL, czm = z0 + CELL;
+                for (int k = 0; k < 7; k++) {
+                    float a = k * 2 * PI / 7, tx = cxm + std::cos(a) * 1.9f, tz = czm + std::sin(a) * 1.9f;
+                    put(FurnKind::Tree, tx - 0.22f, tz - 0.22f, tx + 0.22f, tz + 0.22f, 0, 4.5f, true, {0, 1});
+                }
+            }
             else if ((u == 3 || u == 10) && (v == 3 || v == 10)) // a tree in each lawn
                 put(FurnKind::Planter, x0 + 0.3f, z0 + 0.3f, x0 + 2.2f, z0 + 2.2f, 0, 0.6f, true, {0, 1});
             else if ((u == 5 && (v == 2 || v == 11)) || (v == 5 && (u == 2 || u == 11)))
@@ -2150,7 +2156,7 @@ int World::cell_props(int cx, int cz, Furn* out) const {
             put(FurnKind::HayBale, x0 + 1.3f, z0 + 1.0f, x0 + 2.3f, z0 + 1.8f, 0, 0.55f, true, {1, 0});
             put(FurnKind::HayBale, x0 + 0.7f, z0 + 0.9f, x0 + 1.9f, z0 + 1.7f, 0.55f, 1.1f, true, {0, 1});
         }
-        if (cx == 4 && cz == -3) put(FurnKind::Tractor, x0 + 0.3f, z0 + 0.5f, x0 + 2.2f, z0 + 2.0f, 0, 2.2f, true, {1, 0}); // left by the doors
+        // (1.6.1: no tractor: "no such vehicles have ever been observed" on Level 10)
         if (cx == 2 && cz == -3) { put(FurnKind::Barrel, x0 + 0.5f, z0 + 0.5f, x0 + 1.1f, z0 + 1.1f, 0, 0.9f, true, {0, 1});
                                    put(FurnKind::Barrel, x0 + 1.2f, z0 + 0.6f, x0 + 1.8f, z0 + 1.2f, 0, 0.9f, true, {0, 1}); }
         if (cx == 9 && cz == -4) put(FurnKind::Car, x0 + 0.3f, z0 + 0.2f, x0 + 2.2f, z0 + 2.3f, 0, 1.6f, true, {0, 1});      // the farm truck
@@ -2349,54 +2355,20 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         if (q > 0.96f && !near_spawn(cx, cz, 1)) put(FurnKind::Bin, x0 + 1.0f, z0 + 1.0f, x0 + 1.4f, z0 + 1.4f, 0, 0.7f, true, {0, 1});
         return n;
     }
-    if (id_ == LevelId::L37) { // the poolrooms: loungers and palms on the deck, rings floating, ladders, the odd slide
+    if (id_ == LevelId::L37) { // the poolrooms. 1.6.1: as the wikis have them: flooded white-tile rooms, pillars and water,
+        // nothing else (the loungers, palms, slides, floats and spiral stairs were ours). Ladders down into the deep end.
         float cxm = x0 + CELL * 0.5f, czm = z0 + CELL * 0.5f;
         float dep = pool_depth(cxm, czm);
         float q = hash01(seed_, cx, cz, S_PROP + 50);
         if (near_spawn(cx, cz, 2)) return n;
-        if (pmod(cx, 4) == 2 && pmod(cz, 4) == 2 && pillar(cx, cz) && hash01(seed_, cx, cz, S_PROP + 51) < 0.3f) { // a spiral stair round the column
-            float gx = cx * CELL, gz = cz * CELL;
-            put(FurnKind::SpiralStair, gx - 1.75f, gz - 1.75f, gx + 1.75f, gz + 1.75f, 0, info().ceil_h, true, {0, 1});
-            return n;
-        }
-        if (dep > 0.9f) { // out in the water
-            if (q < 0.10f) put(FurnKind::Float, cxm - 0.5f, czm - 0.5f, cxm + 0.5f, czm + 0.5f, -0.18f, -0.02f, false, {0, 1});
-            return n;
-        }
-        if (pool(cx, cz)) { // wading: a ladder rail at a deep edge now and then, a ring drifting
-            if (q < 0.08f && dep > 0.6f) put(FurnKind::Ladder, cxm - 0.3f, czm - 0.05f, cxm + 0.3f, czm + 0.05f, -dep, 1.0f, false, {0, 1});
-            else if (q > 0.97f) put(FurnKind::Float, cxm - 0.5f, czm - 0.5f, cxm + 0.5f, czm + 0.5f, -0.1f, 0.02f, false, {0, 1});
-            return n;
-        }
-        // on the deck: is there a pool next door?
-        static const int DXs[4] = {-1, 1, 0, 0}, DZs[4] = {0, 0, -1, 1};
-        int wet = -1;
-        for (int k = 0; k < 4; k++) if (pool(cx + DXs[k], cz + DZs[k]) && pool_depth((cx + DXs[k] + 0.5f) * CELL, (cz + DZs[k] + 0.5f) * CELL) > 1.0f) wet = k;
-        if (wet >= 0 && q < 0.06f) { // a slide down into the deep end
-            Vec2 face{(float)DXs[wet], (float)DZs[wet]};
-            put(FurnKind::Slide, x0 + 0.2f, z0 + 0.2f, x0 + CELL - 0.2f, z0 + CELL - 0.2f, 0, 3.6f, true, face);
-            return n;
-        }
-        if (wet >= 0 && q < 0.28f) {
-            Vec2 face{(float)DXs[wet], (float)DZs[wet]};
-            bool ax = face.x == 0;
-            if (ax) put(FurnKind::Lounger, cxm - 0.35f, czm - 0.95f, cxm + 0.35f, czm + 0.95f, 0, 0.45f, true, face);
-            else put(FurnKind::Lounger, cxm - 0.95f, czm - 0.35f, cxm + 0.95f, czm + 0.35f, 0, 0.45f, true, face);
-            return n;
-        }
-        if (wet >= 0 && q < 0.32f) {
-            put(FurnKind::LifeguardChair, cxm - 0.45f, czm - 0.45f, cxm + 0.45f, czm + 0.45f, 0, 2.2f, true, {(float)DXs[wet], (float)DZs[wet]});
-            return n;
-        }
-        if (q > 0.93f) { put(FurnKind::Palm, cxm - 0.35f, czm - 0.35f, cxm + 0.35f, czm + 0.35f, 0, 2.6f, true, {0, 1}); return n; }
-        if (q > 0.90f) { put(FurnKind::Bench, cxm - 0.85f, czm - 0.25f, cxm + 0.85f, czm + 0.25f, 0, 0.48f, true, {0, 1}); return n; }
+        if (pool(cx, cz) && dep > 0.6f && dep <= 0.9f && q < 0.08f) put(FurnKind::Ladder, cxm - 0.3f, czm - 0.05f, cxm + 0.3f, czm + 0.05f, -dep, 1.0f, false, {0, 1});
         return n;
     }
     if (id_ == LevelId::L24) { // the moon: rounded rocks, the odd lander left behind, an antenna, a flag
         if (near_spawn(cx, cz, 2) || solid(cx, cz)) return n;
         float q = hash01(seed_, cx, cz, S_PROP + 70);
         float cxm = x0 + CELL * 0.5f + (hash01(seed_, cx, cz, S_PROP + 71) - 0.5f) * 1.0f, czm = z0 + CELL * 0.5f + (hash01(seed_, cx, cz, S_PROP + 72) - 0.5f) * 1.0f;
-        if (q < 0.0025f) { put(FurnKind::Lander, x0 + 0.1f, z0 + 0.1f, x0 + CELL - 0.1f, z0 + CELL - 0.1f, 0, 3.0f, true, {0, 1}); return n; }
+        // (1.6.1: no lunar lander: Wikidot's Moon is a plastic model with mines, not an Apollo site)
         if (q < 0.004f) { put(FurnKind::Antenna, cxm - 0.4f, czm - 0.4f, cxm + 0.4f, czm + 0.4f, 0, 3.5f, true, {0, 1}); return n; }
         if (q < 0.005f) { put(FurnKind::Flag, cxm - 0.05f, czm - 0.05f, cxm + 0.05f, czm + 0.05f, 0, 2.2f, true, {1, 0}); return n; }
         if (q < 0.12f) { // a rock, small to big (the big ones are in your way)

@@ -20,6 +20,7 @@ enum class EntityType : uint8_t { Bacteria, Hound, Smiler, SkinStealer, Partygoe
                                   Landlord, Faceling, Mangled, Animation, FallenAngel,
                                   MegMedic, MegScout,  // 1.2: M.E.G. officials (on your side)
                                   COUNT };
+bool level_has_hostiles(LevelId id); // 1.6.1: the wiki-checked spawn tables put something hostile here
 inline bool friendly(EntityType t) { return t == EntityType::MegMedic || t == EntityType::MegScout || t == EntityType::FallenAngel; }
 // nothing you carry stops these: no stun, no damage, fire doesn't scare them
 inline bool unstoppable(EntityType t) { return t == EntityType::Landlord || t == EntityType::Mangled || t == EntityType::FallenAngel ||

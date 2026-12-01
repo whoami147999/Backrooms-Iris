@@ -43,52 +43,62 @@ namespace {
 
 struct Population { EntityType type; int count; };
 
-// Who lives where (our take on the community lore).
+// Who lives where. 1.6.1: checked against the wikis (Wikidot first; Fandom where the game follows Fandom's version
+// of a level). Where neither wiki puts anything we have, nothing spawns. "Bacteria" isn't on either wiki
+// (it's from the fan films), so it no longer turns up on its own: it's still in the sandbox.
 std::vector<Population> population(LevelId id, bool night) {
     switch (id) {
-        case LevelId::TSG0: if (night) return {{EntityType::Bacteria, 2}, {EntityType::Hound, 2}}; return {}; // nothing lives here by day
-        case LevelId::TSG1: return {{EntityType::Landlord, 1}};
+        case LevelId::TSG0: return {};                                               // (none documented)
+        case LevelId::TSG1: return {{EntityType::Landlord, 1}};                      // the Landlord (Wikidot TSG)
         case LevelId::TSG2: return {{EntityType::FallenAngel, 3}};
-        case LevelId::TSG3: return {{EntityType::SkinStealer, 2}};                      // the islanders
-        case LevelId::TSG4: return {{EntityType::Faceling, 4}, {EntityType::Mangled, 1}, {EntityType::Smiler, 1}};
-        case LevelId::TSGEnd: return {};
-        case LevelId::TheEnd: return {};
+        case LevelId::TSG3: return {};
+        case LevelId::TSG4: return {{EntityType::Faceling, 3}};
+        case LevelId::TSGEnd: case LevelId::TSGFar: case LevelId::TSGHope: return {};
+        case LevelId::TheEnd: return {};                                             // no life (Fandom)
+        case LevelId::L0: return {};                                                 // entities unknown (Wikidot) / none (Fandom)
+        case LevelId::L1: return {{EntityType::Hound, 3}, {EntityType::Smiler, 1}};  // Wikidot
+        case LevelId::L2: return {{EntityType::Hound, 2}, {EntityType::Smiler, 2}};
+        case LevelId::L3: return {{EntityType::Hound, 2}, {EntityType::Smiler, 2}};
+        case LevelId::L4: return {{EntityType::Hound, 1}};                           // Hounds (and Dullers) on Wikidot
+        case LevelId::L5: return {{EntityType::Hound, 2}, {EntityType::SkinStealer, 1}}; // (Deathmoths too, which we don't have)
+        case LevelId::L6: return {};                                                 // nothing found there (Wikidot)
+        case LevelId::L7: return {};                                                 // only The Thing (we don't have it)
+        case LevelId::L8: return {{EntityType::Smiler, 2}};                          // Smilers in one cave area (Wikidot)
+        case LevelId::L9: return {{EntityType::SkinStealer, 3}, {EntityType::Hound, 2}}; // both wikis
+        case LevelId::L10: return {};                                                // no hostile entities (Wikidot)
+        case LevelId::L11: return {{EntityType::Faceling, 2}, {EntityType::Hound, 1}};   // the most common ones (Wikidot)
+        case LevelId::L13: return {};                                                // no entities: the danger is lethargy (Wikidot)
+        case LevelId::L19: return {};                                                // none on either wiki
+        case LevelId::L20: return {};                                                // Fandom's warehouse names none
+        case LevelId::L21: return {};                                                // Clickers on Wikidot (we don't have them), none on Fandom
+        case LevelId::L22: return {};                                                // none named (Wikidot)
+        case LevelId::L24: return {};                                                // harmless dust mites and Beauford (Wikidot)
+        case LevelId::L33: return {{EntityType::SkinStealer, 2}, {EntityType::Smiler, 1}, {EntityType::Hound, 1}}; // Wikidot
+        case LevelId::L36: return {{EntityType::Smiler, 2}, {EntityType::Hound, 1}}; // Fandom's terminal
+        case LevelId::L37: return {};                                                // safe (both)
+        case LevelId::L51: return {};                                                // Deathmoths, Death Rats, Crawlers (we have none of them)
+        case LevelId::L52: return {{EntityType::Faceling, 2}};                       // the faceless staff and students of the old page
         case LevelId::L70: if (night) return {{EntityType::Hound, 3}, {EntityType::SkinStealer, 1}}; return {{EntityType::Hound, 1}, {EntityType::SkinStealer, 1}};
-        case LevelId::L94: if (night) return {{EntityType::Animation, 4}, {EntityType::Smiler, 1}, {EntityType::Hound, 1}}; return {}; // the town is safe by day
-        case LevelId::L188: return {{EntityType::Bacteria, 1}, {EntityType::SkinStealer, 1}, {EntityType::Smiler, 1}};
-        case LevelId::L0: return {{EntityType::Bacteria, 1}, {EntityType::Smiler, 2}, {EntityType::Hound, 1}};
-        case LevelId::L1: return {{EntityType::Hound, 4}, {EntityType::Bacteria, 1}};
-        case LevelId::L2: return {{EntityType::Hound, 3}, {EntityType::Bacteria, 1}, {EntityType::Smiler, 2}};
-        case LevelId::L4: return {{EntityType::Bacteria, 1}, {EntityType::Smiler, 1}};
-        case LevelId::L5: return {{EntityType::Partygoer, 4}, {EntityType::Smiler, 2}};
-        case LevelId::L6: return {{EntityType::Smiler, 5}, {EntityType::Bacteria, 1}};
-        case LevelId::L8: return {{EntityType::Smiler, 5}, {EntityType::Hound, 2}};
-        case LevelId::L9: return {{EntityType::SkinStealer, 3}, {EntityType::Hound, 2}};
-        case LevelId::LFun: return {{EntityType::Partygoer, 7}};
-        case LevelId::L7: return {{EntityType::Smiler, 2}};                          // the sea is nearly empty
-        case LevelId::L19: return {{EntityType::Smiler, 3}, {EntityType::Hound, 1}};
-        case LevelId::L21: return {{EntityType::Bacteria, 1}, {EntityType::SkinStealer, 1}};
-        case LevelId::L22: return {{EntityType::Hound, 3}, {EntityType::SkinStealer, 1}};
-        case LevelId::L20: return {{EntityType::Hound, 2}, {EntityType::Smiler, 2}};                          // 1.6
-        case LevelId::L52: return {{EntityType::Faceling, 2}, {EntityType::Smiler, 1}, {EntityType::Bacteria, 1}}; // 1.6: the halls' watchers
-        case LevelId::L290: return {{EntityType::Partygoer, 2}, {EntityType::SkinStealer, 1}, {EntityType::Smiler, 2}}; // 1.6
-        case LevelId::L24: return {{EntityType::Hound, 2}};
-        case LevelId::L33: return {{EntityType::SkinStealer, 2}, {EntityType::Smiler, 1}, {EntityType::Partygoer, 2}};
-        case LevelId::L36: return {{EntityType::Bacteria, 1}, {EntityType::Smiler, 2}, {EntityType::Hound, 1}};
-        case LevelId::L51: return {{EntityType::Hound, 3}, {EntityType::Smiler, 2}};
-        case LevelId::LRun: return {{EntityType::Partygoer, 10}, {EntityType::Hound, 3}, {EntityType::Bacteria, 1}, {EntityType::Smiler, 3}}; // the chase
-        case LevelId::L3: return {{EntityType::Hound, 3}, {EntityType::Smiler, 2}};
-        case LevelId::L10: return {{EntityType::Hound, 3}, {EntityType::SkinStealer, 1}};
-        case LevelId::L13: return {{EntityType::SkinStealer, 2}, {EntityType::Partygoer, 1}, {EntityType::Smiler, 1}};
-        case LevelId::TSGFar: return {{EntityType::Bacteria, 2}, {EntityType::Hound, 3}};
-        case LevelId::TSGHope: return {{EntityType::Smiler, 4}, {EntityType::Bacteria, 1}};
-        case LevelId::L11: return {{EntityType::SkinStealer, 1}};                   // (the city isn't as safe as it was)
+        case LevelId::L94: if (night) return {{EntityType::Animation, 4}, {EntityType::Smiler, 1}, {EntityType::Hound, 1}}; return {}; // safe by day
+        case LevelId::L188: return {{EntityType::SkinStealer, 1}};                   // in the corridors (Wikidot)
+        case LevelId::L290: return {};                                               // no entities (Wikidot)
+        case LevelId::LFun: return {{EntityType::Partygoer, 7}};                     // their headquarters (Wikidot's SS Fun)
+        case LevelId::LRun: return {{EntityType::Partygoer, 8}, {EntityType::Hound, 3}, {EntityType::Smiler, 3}, {EntityType::SkinStealer, 2}}; // Fandom's chasers
         case LevelId::Hub: return {};
-        default: return {}; // Level 11 and Level 37 are safe
+        default: return {};
     }
 }
 
 float ent_radius(EntityType t) { return t == EntityType::Hound ? 0.35f : 0.3f; }
+} // namespace
+
+bool level_has_hostiles(LevelId id) { // 1.6.1: does anything hostile live here (day or night)?
+    for (bool night : {false, true})
+        for (const Population& p : population(id, night)) if (!friendly(p.type) && p.count > 0) return true;
+    return false;
+}
+
+namespace {
 
 inline int pack(int cx, int cz) { return (int)(((uint32_t)(uint16_t)cx << 16) | (uint16_t)cz); }
 inline void unpack(int p, int& cx, int& cz) { cx = (int16_t)((uint32_t)p >> 16); cz = (int16_t)(p & 0xFFFF); }
@@ -256,10 +266,10 @@ void GameSim::setup_objective() {
     switch (id) {
         case LevelId::L5: case LevelId::L13: case LevelId::TSG1: case LevelId::L188: case LevelId::L21:
             objective.required = true; pick = 3; break;   // the rooms' keycards
-        case LevelId::L2: case LevelId::L3: case LevelId::L22: case LevelId::L36:
-            objective.required = true; pick = 1; break;   // get the power back on
-        case LevelId::L33: case LevelId::L51: case LevelId::L4:
-            objective.required = true; pick = 0; break;   // the lost tapes
+        case LevelId::L2: case LevelId::L36:
+            objective.required = true; pick = 1; break;   // get the power back on (1.6.1: not Level 3: its machines run on their own)
+        case LevelId::L33: case LevelId::L51: case LevelId::L4: case LevelId::L3:
+            objective.required = true; pick = 0; break;   // the lost tapes (1.6.1: Level 3 too: its power is already on)
         default: break;
     }
     objective.level = (uint8_t)id;
@@ -806,6 +816,7 @@ void GameSim::apply_input(int i, const InputCmd& cmd) {
         else if ((cmd.buttons & BTN_FIRE) && weapon == ItemType::Rifle) shoot(i, weapon); // automatic
         if (cmd.light_ctr != sp.last_cmd.light_ctr && sp.st.has(ItemType::Flashlight))
             sp.st.light_on = !sp.st.light_on && sp.st.battery > 0.02f;
+            if (world.id() == LevelId::L6 && sp.st.light_on) { sp.st.light_on = false; toast(i, "THE FLASHLIGHT CLICKS. NOTHING."); } // 1.6.1: light sources don't work here (both wikis)
     }
     sp.last_cmd = cmd;
     player_tick(sp.st, cmd, world, 1.0f / TICK_RATE);
@@ -933,10 +944,12 @@ void GameSim::update_player_stats(int i, float dt) {
             if (!p.alive) return;
             if (tick_msg) toast(i, "THE WATER BURNS. GET TO AN ISLAND");
         }
-        if (world.id() == LevelId::TSG2 && p.speed > WALK_SPEED * 1.25f) { // 2Two: 38 degrees in the snow
-            damage(i, 1.4f * dt, DeathCause::Heat);
+        if (world.id() == LevelId::TSG2) { // 2Two: 38 degrees in the snow. 1.6.1: heatstroke and sunburn always (the wiki's
+            // hazard), faster if you exert yourself
+            bool running = p.speed > WALK_SPEED * 1.25f;
+            damage(i, (running ? 0.9f : 0.22f) * dt, DeathCause::Heat);
             if (!p.alive) return;
-            if (tick_msg) toast(i, "TOO HOT TO RUN");
+            if (tick_msg) toast(i, running ? "THE HEAT. SLOW DOWN" : "THE SUN BURNS EVEN HERE");
         }
         if (world.id() == LevelId::L70 && !world.house(cx, cz)) { // Froidetown: you can't stay out here
             damage(i, (world.night(level_time) ? 0.5f : 0.22f) * dt, DeathCause::Cold);

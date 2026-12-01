@@ -1502,6 +1502,29 @@ Image acoustic_wall(int N) { // fabric acoustic panels, deep red, gold trim betw
     });
 }
 
+// 1.6.1: wiki-checked textures
+Image brick_wall(int N, uint32_t seed) { // Level 3's brick (Wikidot), soot-stained low down
+    return paint(N / 2, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        int bh = N / 16, row = y / bh, off = (row & 1) ? N / 8 : 0;
+        bool joint = (y % bh < 2) || ((x + off) % (N / 4) < 2);
+        float var = (hash01(seed, (x + off) / (N / 4), row, 1) - 0.5f) * 0.12f;
+        float l = 0.55f + var + grain(x, y, seed) * 0.05f - std::max(0.0f, v - 0.6f) * 0.35f;
+        if (joint) { r = g = b = 0.32f + grain(x, y, seed + 1) * 0.03f; return; }
+        r = l * 0.78f; g = l * 0.42f; b = l * 0.32f;
+    });
+}
+Image party_tiles(int N) { // Level Fun's party rooms (Fandom): multicoloured vinyl tiles, confetti piled on them
+    static const float C[6][3] = {{0.85f, 0.25f, 0.3f}, {0.25f, 0.55f, 0.85f}, {0.95f, 0.8f, 0.25f}, {0.35f, 0.75f, 0.35f}, {0.8f, 0.4f, 0.8f}, {0.95f, 0.55f, 0.2f}};
+    return paint(N, N, [&](int x, int y, float u, float v, float& r, float& g, float& b) {
+        int T = N / 4, tx = x / T, ty = y / T;
+        const float* c = C[(hash3(6101, tx, ty, 1)) % 6u];
+        float l = 0.85f + grain(x, y, 6102) * 0.04f - ((x % T < 1 || y % T < 1) ? 0.15f : 0.0f);
+        r = c[0] * l; g = c[1] * l; b = c[2] * l;
+        float pile = fbm(u, v, 3, 3, 3, 6103);
+        if (pile > 0.6f && hash01(6104, x / 2, y / 2, 1) < (pile - 0.6f) * 3.0f) { const float* k = C[hash3(6105, x / 2, y / 2, 1) % 6u]; r = k[0]; g = k[1]; b = k[2]; } // confetti
+    });
+}
+
 void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
     for (int i = 0; i < MAT_COUNT; i++) out[i] = Image();
     out[MAT_DOOR] = exit_door(N);
@@ -1683,9 +1706,9 @@ void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
             out[MAT_WALL] = tunnel_wall(N);
             out[MAT_BLOCK] = out[MAT_WALL];
             out[MAT_FLOOR] = concrete(N, N, 0.30f, 404, false);
-            out[MAT_FLOOR2] = grate(N);
+            out[MAT_FLOOR2] = concrete(N, N, 0.27f, 4202, false); // 1.6.1: no grates, fluorescent tubes (both wikis)
             out[MAT_CEIL] = concrete(N / 2, N / 2, 0.24f, 405, false);
-            out[MAT_LIGHT] = caged_bulb(N);
+            out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0.8f);
             out[MAT_PROP] = rusty_pipe(N);
             break;
         case LevelId::L4:
@@ -1698,15 +1721,10 @@ void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
             out[MAT_PROP] = concrete(N / 2, N, 0.80f, 406, true);
             break;
         case LevelId::L6: {
-            // the lobby with the lights cut: same rooms, colour drained out of everything
-            out[MAT_WALL] = wallpaper(N);
-            for (size_t i = 0; i < out[MAT_WALL].rgba.size(); i += 4) {
-                uint8_t* p = &out[MAT_WALL].rgba[i];
-                int l = (p[0] * 3 + p[1] * 5 + p[2] * 2) / 10;
-                p[0] = (uint8_t)(l * 0.55f); p[1] = (uint8_t)(l * 0.55f); p[2] = (uint8_t)(l * 0.6f);
-            }
-            out[MAT_FLOOR] = concrete(N, N, 0.22f, 407, false);
-            out[MAT_CEIL] = ceiling_tiles(N);
+            // 1.6.1: Wikidot's Level 6: tight, silent hallways of smooth concrete, pitch dark (it used to be Level 0's rooms)
+            out[MAT_WALL] = concrete(N / 2, N, 0.42f, 406, false);
+            out[MAT_FLOOR] = concrete(N, N, 0.3f, 407, false);
+            out[MAT_CEIL] = concrete(N, N, 0.36f, 408, false);
             out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0);
             out[MAT_PROP] = out[MAT_WALL];
             break;
@@ -1721,19 +1739,19 @@ void make_level_textures(LevelId level, int N, Image out[MAT_COUNT]) {
             break;
         case LevelId::LFun:
             out[MAT_WALL] = party_wall(N);
-            out[MAT_FLOOR] = confetti_carpet(N);
+            out[MAT_FLOOR] = party_tiles(N); // (1.6.1: vinyl tiles and confetti, as Fandom has it)
             out[MAT_CEIL] = ceiling_tiles(N);
-            out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0.4f);
+            out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0.7f);
             out[MAT_PROP] = out[MAT_WALL];
             break;
         case LevelId::L3:
             out[MAT_BLOCK] = machine_panel(N);
             out[MAT_ROOF] = metal(N / 2, 0.35f);
-            out[MAT_WALL] = out[MAT_BLOCK];
+            out[MAT_WALL] = brick_wall(N, 4301); // 1.6.1: brick walls round the machinery (Wikidot)
             out[MAT_FLOOR] = concrete(N, N, 0.28f, 3011, false);
-            out[MAT_FLOOR2] = grate(N);
+            out[MAT_FLOOR2] = concrete(N, N, 0.25f, 3013, false);
             out[MAT_CEIL] = concrete(N / 2, N / 2, 0.2f, 3012, false);
-            out[MAT_LIGHT] = caged_bulb(N);
+            out[MAT_LIGHT] = light_panel(N / 4, N / 8, 0.5f);
             out[MAT_PROP] = rusty_pipe(N);
             break;
         case LevelId::L10:

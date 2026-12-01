@@ -83,7 +83,7 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     Vec2 target = (fwd * mz + right * mx) * speed;
 
     // snappy but not instant: accelerate fast, decelerate a little faster (on the moon: floaty)
-    float accel = (mag > 0.01f ? 14.0f : 18.0f) * dt * (world.id() == LevelId::L24 ? 0.3f : 1.0f);
+    float accel = (mag > 0.01f ? 14.0f : 18.0f) * dt * 1.0f;
     p.vel.x = approach(p.vel.x, target.x, accel * std::max(speed, 2.0f));
     p.vel.z = approach(p.vel.z, target.z, accel * std::max(speed, 2.0f));
 
@@ -105,10 +105,10 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
     } else
     // 1.5: jumping. A hop of about half a metre (floaty on the moon); not while crouched or in deep water.
     {
-        const float g = (world.id() == LevelId::L24 ? 3.2f : 14.0f) * clampf(p.grav_mult, 0.05f, 4.0f);
+        const float g = 14.0f * clampf(p.grav_mult, 0.05f, 4.0f);
         bool grounded = p.jump <= 1e-4f && p.vy <= 0;
         if (grounded && (cmd.buttons & BTN_JUMP) && p.crouch < 0.4f && !p.noclip)
-            p.vy = (world.id() == LevelId::L24 ? 3.4f : 4.4f) * clampf(p.jump_mult, 0.1f, 5.0f);
+            p.vy = 4.4f * clampf(p.jump_mult, 0.1f, 5.0f);
         if (p.jump > 0 || p.vy > 0) {
             p.vy -= g * dt;
             p.jump += p.vy * dt;

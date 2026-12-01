@@ -286,7 +286,7 @@ static void test_sim_soak() {
             }
             for (int i : {a, b}) deaths += !sim.players[i].st.alive && sim.players[i].respawn_t > 9.98f;
         }
-        bool expect = (LevelId)li != LevelId::L37 && (LevelId)li != LevelId::TSGEnd && (LevelId)li != LevelId::TheEnd && (LevelId)li != LevelId::Hub && (LevelId)li != LevelId::TSG2; // the safe levels (the angels are friendly)
+        bool expect = level_has_hostiles((LevelId)li); // (1.6.1: from the wiki-checked spawn tables)
         CHECK(!expect || max_ents > 0, "%s: no entities ever spawned", level_info((LevelId)li).code);
         CHECK(expect || max_ents == 0, "%s should be safe", level_info((LevelId)li).code);
         std::printf("  %-9s max entities %d, deaths in 3 min of random walking: %d\n", level_info((LevelId)li).code, max_ents, deaths);

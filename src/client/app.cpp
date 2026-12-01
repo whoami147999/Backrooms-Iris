@@ -1666,7 +1666,7 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
         ren_.sprite(SPR_GLOW, W * 0.2f, H * 0.1f, W * 0.6f, H * 0.8f, rgba(1, 1, 1, 0.5f * a), 0, true);
         ren_.text(W / 2, H * 0.34f, s * 3, "Y O U   M A D E   I T   O U T", rgba(0.12f, 0.12f, 0.12f, ta), 1);
         ren_.text(W / 2, H * 0.34f + 28 * s, s, "THROUGH EVERY LEVEL, PAST TH3 SH4DY GR3Y, OUT THE OTHER SIDE.", rgba(0.25f, 0.25f, 0.25f, ta), 1);
-        ren_.text(W / 2, H * 0.34f + 40 * s, s, "THE BACKROOMS LET YOU GO. THIS TIME.", rgba(0.3f, 0.3f, 0.3f, ta), 1);
+        ren_.text(W / 2, H * 0.34f + 40 * s, s, "OR THAT'S WHAT THE LAST LEVEL WANTS YOU TO THINK.", rgba(0.3f, 0.3f, 0.3f, ta), 1); // (1.6.1: THE END is a trap level on the wiki)
         char buf[96];
         std::snprintf(buf, sizeof buf, "OBJECTIVES COMPLETED THIS RUN: %u", (unsigned)session_->view().objective.have);
         std::string sub = v.multiplayer ? "BACK TO THE M.E.G. BASE IN " + std::to_string(std::max(0, (int)std::ceil(14.0f - t)))
