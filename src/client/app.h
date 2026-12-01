@@ -67,7 +67,7 @@ public:
     void shutdown();
 
 private:
-    enum class Screen { Title, Single, Sandbox, Multi, Host, Join, Settings, Controls, Connecting, Playing, Journal };
+    enum class Screen { Title, Single, Sandbox, Multi, Host, Join, Settings, Controls, Connecting, Playing, Journal, Graphics };
 
     struct Item {
         enum Kind { Button, Choice, Slider, Toggle, Text, Label, Spacer } kind = Button;
@@ -204,6 +204,12 @@ private:
     struct Quality { float view_dist; int texture_size; int mesh_detail; int msaa; float particles; float entity_detail; bool post_effects; bool shadows, reflections; };
     static Quality quality_preset(int level, bool vita);
     void apply_quality();
+    // 1.6: the graphics settings one by one
+    Quality effective_quality();               // the preset with your own changes on top
+    void load_gfx_preset(int level, bool vita); // copy a preset into the individual settings
+    bool slider_dirty_ = false;
+    int gi_preset_ = 0, gi_msaa_ = 0, gi_aniso_ = 0, gi_fps_ = 0;
+    float last_cam_yaw_ = 0, last_cam_pitch_ = 0, blur_x_ = 0, blur_y_ = 0;
     void leave_game();
     void game_input();
     void sandbox_input();

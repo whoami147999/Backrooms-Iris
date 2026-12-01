@@ -36,6 +36,10 @@ struct RenderSettings {
     bool shadows = false;         // 1.2: soft shadows under furniture (Vita: enhanced graphics)
     bool reflections = false;     // 1.2: lamps reflected in shiny floors and pools
     bool calm = false;            // 1.3 accessibility: no strobing or stuttering lights
+    // 1.6
+    float res_scale = 1.0f;       // the 3D scene's resolution (PC, through the film pass)
+    float fog_mult = 1.0f;        // fog density setting
+    int aniso = 8;                // anisotropic filtering (1 = off)
 };
 
 // Parameters for the film post-process (PC).
@@ -48,6 +52,8 @@ struct FilmParams {
     bool camcorder = false;
     float pixel_h = 0;            // retro: virtual vertical resolution (0 = full res)
     float dither = 0;             // retro: colour levels per channel with ordered dithering (0 = off)
+    float gamma = 1.0f;           // 1.6: brightness setting (and dark levels lifted a little)
+    float blur[2] = {0, 0};       // 1.6: camera motion blur, screen-space streak (uv units)
 };
 
 // What's in your hands, for the first-person view model.
@@ -143,6 +149,7 @@ public:
     // graphics preset changes: view distance and detail now; textures / lighting grids rebuild
     void set_quality(float view_dist, int texture_size, int mesh_detail, float particles, float entity_detail);
     void set_effects(bool shadows, bool reflections) { s_.shadows = shadows; s_.reflections = reflections; }
+    void set_extra(float res_scale, float fog_mult, int aniso); // 1.6 graphics settings
     void set_darkness(float d) { darkness_ = d; }
     // 1.3: what's been searched (drawers drawn open), and the doors that started moving last frame (for the sounds)
     void set_searched(const std::unordered_set<uint32_t>* s) { searched_ = s; }
@@ -224,6 +231,7 @@ private:
     std::vector<Vertex> dyn_;
     uint32_t grab_tex_ = 0;
     int grab_w_ = 0, grab_h_ = 0;
+    int scene_w_ = 1, scene_h_ = 1; // 1.6: the 3D scene's size in the framebuffer (resolution scale)
     Camera cam_;
     float flicker_dim_ = 0;
     uint32_t film_prog_ = 0;
@@ -233,7 +241,7 @@ private:
     void apply_texture_filtering();
     bool use_retro_shader();
     bool film_failed_ = false;
-    int film_loc_[16] = {};
+    int film_loc_[18] = {};
     void grab_screen();
     void draw_atmosphere(const World& w, const std::vector<const GpuChunk*>& visible, float time);
     void blob_shadow(Vec2 p, float r, float a, float y = 0.015f);

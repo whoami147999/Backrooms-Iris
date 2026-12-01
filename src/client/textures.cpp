@@ -1036,7 +1036,17 @@ Image window_wall(int N) {
         float sky = 0.05f + (1.0f - v) * 0.08f;
         r = sky * 0.5f; g = sky * 0.7f; b = sky * 1.4f;
         if (std::fabs(v - 0.62f) < 0.006f && (x % 24) < 3) { r = 1.0f; g = 0.8f; b = 0.4f; }
-        if (v > 0.62f) { r = 0.03f; g = 0.035f; b = 0.04f; }
+        if (v > 0.625f) { // 1.6 (QA: "the floor outside is missing"): the floodlit apron, nearer is brighter
+            float t = (v - 0.625f) / (0.9f - 0.625f);          // 0 at the horizon, 1 at the window sill
+            float u = (float)x / W;
+            float pool = std::exp(-std::pow((u - 0.25f) * 4.0f, 2.0f)) + std::exp(-std::pow((u - 0.78f) * 4.0f, 2.0f)); // floodlight pools
+            float l = 0.14f + t * 0.3f + pool * (0.1f + t * 0.2f) + grain(x, y, 3605) * 0.03f;
+            r = l * 0.95f; g = l * 0.95f; b = l * 1.0f;
+            // a yellow taxi line running away to the horizon, and a stop bar across it
+            if (std::fabs(u - 0.5f) < 0.004f + t * 0.012f) { r = 0.75f * (0.4f + t); g = 0.6f * (0.4f + t); b = 0.1f; }
+            if (std::fabs(t - 0.55f) < 0.02f && std::fabs(u - 0.5f) < 0.3f) { r = 0.8f; g = 0.78f; b = 0.72f; } // stop bar
+            if (std::fabs(t - 0.2f) < 0.008f && (x % 16) < 2) { r = 0.3f; g = 0.5f; b = 1.0f; }             // blue taxiway edge lights
+        }
         (void)y;
     });
 }

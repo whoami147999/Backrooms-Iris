@@ -42,12 +42,13 @@ uint32_t random_seed() { return (uint32_t)std::time(nullptr) * 2654435761u + 7; 
 // resolution, how fine the baked lighting grid is, anti-aliasing, dust, model detail and the PC
 // screen-warp effects. The Vita's presets sit lower: its LOW is the 30 fps one.
 App::Quality App::quality_preset(int level, bool vita) {
-    static const Quality PC[4] = {
+    static const Quality PC[5] = {
         // view   tex   mesh msaa particles entity warp   shadows reflections
         {24.0f,  512,  1,   0,   0.0f,     0.7f,  false, false, false}, // LOW
         {30.0f,  512,  1,   2,   0.5f,     1.0f,  true,  true,  false}, // MEDIUM
         {34.0f,  1024, 2,   4,   1.0f,     1.0f,  true,  true,  true},  // HIGH
         {46.0f,  1024, 2,   8,   1.6f,     1.4f,  true,  true,  true},  // ULTRA
+        {64.0f,  1024, 3,   8,   2.2f,     1.8f,  true,  true,  true},  // 1.6: EXTREME (finest lighting grid, longest view)
     };
     static const Quality VITA[4] = {
         {18.0f,  256,  1,   0,   0.0f,     0.7f,  false, false, false}, // NORMAL
@@ -55,13 +56,44 @@ App::Quality App::quality_preset(int level, bool vita) {
         {26.0f,  512,  1,   2,   0.8f,     1.0f,  false, true,  true},  // (dev only from here)
         {30.0f,  512,  2,   2,   1.0f,     1.1f,  false, true,  true},
     };
-    level = std::max(0, std::min(3, level));
-    return vita ? VITA[level] : PC[level];
+    return vita ? VITA[std::max(0, std::min(3, level))] : PC[std::max(0, std::min(4, level))];
+}
+
+void App::load_gfx_preset(int level, bool vita) {
+    Quality q = quality_preset(level, vita);
+    static const int ANISO[5] = {1, 4, 8, 16, 16};
+    cfg_.gfx_view = q.view_dist;
+    cfg_.gfx_texture = q.texture_size >= 1024 ? 2 : (q.texture_size >= 512 ? 1 : 0);
+    cfg_.gfx_msaa = q.msaa;
+    cfg_.gfx_aniso = vita ? 1 : ANISO[std::max(0, std::min(4, level))];
+    cfg_.gfx_shadows = q.shadows;
+    cfg_.gfx_reflections = q.reflections;
+    cfg_.gfx_ao = q.mesh_detail >= 2;
+    cfg_.gfx_particles = q.particles;
+    cfg_.gfx_bloom = cfg_.gfx_grain = cfg_.gfx_fog = 1.0f;
+    cfg_.gfx_motion_blur = !vita && level >= 4;
+    cfg_.res_scale = 1.0f;
+    cfg_.gfx_custom = false;
+}
+
+App::Quality App::effective_quality() {
+    const bool vita = platform_is_vita() || dev_.vita_like;
+    Quality q = quality_preset(cfg_.quality, vita);
+    if (!cfg_.gfx_custom) load_gfx_preset(cfg_.quality, vita);
+    q.view_dist = cfg_.gfx_view;
+    q.texture_size = 256 << std::max(0, std::min(2, cfg_.gfx_texture));
+    if (vita) q.texture_size = std::min(q.texture_size, 512); // (the Vita's memory)
+    if (!vita) q.msaa = cfg_.gfx_msaa;
+    q.mesh_detail = cfg_.gfx_ao ? std::max(2, q.mesh_detail) : 1;
+    q.particles = cfg_.gfx_particles;
+    q.shadows = cfg_.gfx_shadows;
+    q.reflections = cfg_.gfx_reflections;
+    return q;
 }
 
 void App::apply_quality() {
     const bool vita = platform_is_vita() || dev_.vita_like;
-    Quality q = quality_preset(cfg_.quality, vita);
+    Quality q = effective_quality();
     if ((platform_is_vita() && cfg_.safe_mode) || dev_.safe) { q.texture_size = 256; q.view_dist = std::min(q.view_dist, 20.0f); q.mesh_detail = 1; }
     rs_.view_dist = q.view_dist;
     rs_.texture_size = q.texture_size;
@@ -72,6 +104,7 @@ void App::apply_quality() {
     rs_.reflections = q.reflections;
     ren_.set_quality(q.view_dist, q.texture_size, q.mesh_detail, q.particles, q.entity_detail);
     ren_.set_effects(q.shadows, q.reflections);
+    ren_.set_extra(vita ? 1.0f : cfg_.res_scale, cfg_.gfx_fog, vita ? 1 : cfg_.gfx_aniso);
 }
 
 float App::ui() const { return std::max(1.0f, std::floor(ren_.height / 270.0f)); }
@@ -108,10 +141,10 @@ bool App::init(const DevOptions& dev) {
     }
     const bool safe = (platform_is_vita() && cfg_.safe_mode) || dev.safe;
     const bool vita = platform_is_vita() || dev.vita_like;
-    if (dev.quality >= 0) cfg_.quality = std::min(3, dev.quality);
+    if (dev.quality >= 0) { cfg_.quality = std::min(4, dev.quality); cfg_.gfx_custom = false; }
     if (cfg_.quality < 0) cfg_.quality = vita ? 0 : 2; // Vita: NORMAL (speed first), PC: HIGH
     if (platform_is_vita() && dev.quality < 0 && cfg_.quality > 1) cfg_.quality = 1; // (the Vita menu has NORMAL / ENHANCED)
-    const Quality q = quality_preset(cfg_.quality, vita);
+    const Quality q = effective_quality();
 
     PlatformConfig pc;
     pc.safe_mode = safe;
@@ -476,7 +509,6 @@ void App::build_menu() {
             toggle("HEAD BOB", &cfg_.head_bob);
             if (!platform_is_vita()) {
                 toggle("FULLSCREEN", &cfg_.fullscreen, [this] { apply_display_settings(); });
-                toggle("VSYNC", &cfg_.vsync, [this] { apply_display_settings(); });
             }
             if (platform_is_vita()) { // 1.2: the Vita gets two modes
                 Item gm; gm.kind = Item::Choice; gm.label = "GRAPHICS"; gm.choice = &cfg_.quality;
@@ -485,20 +517,8 @@ void App::build_menu() {
                 gm.on = [this] { apply_quality(); save_settings(); };
                 if (cfg_.quality < 0 || cfg_.quality > 1) cfg_.quality = 0;
                 m.items.push_back(gm);
-            } else {
-                Item gq; gq.kind = Item::Choice; gq.label = "GRAPHICS QUALITY"; gq.choice = &cfg_.quality;
-                gq.choices = {"LOW", "MEDIUM", "HIGH", "ULTRA"};
-                const char* aa = platform_is_vita() ? " (2X AA AFTER A RESTART)" : " (AA AFTER A RESTART)";
-                gq.hints = {platform_is_vita() ? "FASTEST. SHORT VIEW, NO DUST, SIMPLER MODELS" : "FASTEST. SHORTER VIEW, NO DUST, NO AA",
-                            platform_is_vita() ? "A LITTLE FURTHER, SOME DUST" : std::string("BALANCED") + aa,
-                            platform_is_vita() ? std::string("SHARPER TEXTURES, FURTHER VIEW") + aa : std::string("SHARP TEXTURES, FINE LIGHTING") + aa,
-                            platform_is_vita() ? std::string("EVERYTHING. EXPECT SLOWDOWN") + aa : std::string("FURTHEST VIEW, MOST DUST, SMOOTHEST MODELS") + aa};
-                gq.hints[1] += ". SOFT SHADOWS";
-                gq.hints[2] += ". SHADOWS, REFLECTIONS";
-                gq.hints[3] += ". SHADOWS, REFLECTIONS";
-                gq.on = [this] { apply_quality(); save_settings(); };
-                m.items.push_back(gq);
             }
+            button("GRAPHICS...", [this] { go(Screen::Graphics); }, "PRESETS, BRIGHTNESS, VIEW DISTANCE, SHADOWS, AA, FPS LIMIT AND THE REST");
             toggle("RETRO PS1 LOOK", &cfg_.retro, [this] { apply_display_settings(); });
             m.items.back().hint = platform_is_vita() ? "CRISP PIXEL TEXTURES" : "CHUNKY PIXELS, DITHERING, WOBBLY VERTICES, CRISP TEXTURES";
             toggle("FILM EFFECTS", &cfg_.film, [this] { apply_display_settings(); });
@@ -520,6 +540,69 @@ void App::build_menu() {
             if (platform_is_vita()) {
                 toggle("SAFE MODE", &cfg_.safe_mode, [this] { cfg_.safe_mode_ver = IRIS_VERSION; save_settings(); });
                 m.items.back().hint = "NO SOUND, MSAA OR MIPMAPS. FOR CRASHES. RESTART THE GAME TO APPLY";
+            }
+            spacer();
+            button("BACK", [this] { back(); });
+            break;
+        }
+        case Screen::Graphics: { // 1.6: every graphics setting, one by one
+            m.title = "GRAPHICS";
+            const bool vita = platform_is_vita() || dev_.vita_like;
+            auto custom = [this] { cfg_.gfx_custom = true; apply_quality(); save_settings(); int sel = menu_.sel; build_menu(); menu_.sel = sel; };
+            auto slider = [&](const std::string& l, float* v, float lo, float hi, float step, const std::string& hint, bool is_custom = true) {
+                Item it; it.kind = Item::Slider; it.label = l; it.value = v; it.vmin = lo; it.vmax = hi; it.vstep = step; it.hint = hint;
+                it.on = is_custom ? std::function<void()>(custom) : std::function<void()>([this] { apply_quality(); save_settings(); });
+                m.items.push_back(it);
+            };
+            auto toggle = [&](const std::string& l, bool* b, const std::string& hint) {
+                Item it; it.kind = Item::Toggle; it.label = l; it.flag = b; it.on = custom; it.hint = hint; m.items.push_back(it);
+            };
+            auto choice = [&](const std::string& l, int* c, std::vector<std::string> ch, std::function<void()> on, const std::string& hint) {
+                Item it; it.kind = Item::Choice; it.label = l; it.choice = c; it.choices = std::move(ch); it.on = on; it.hint = hint; m.items.push_back(it);
+            };
+            int npre = vita ? 2 : 5;
+            gi_preset_ = cfg_.gfx_custom ? npre : std::max(0, std::min(npre - 1, cfg_.quality));
+            {
+                std::vector<std::string> pre = vita ? std::vector<std::string>{"NORMAL", "ENHANCED"} : std::vector<std::string>{"LOW", "MEDIUM", "HIGH", "ULTRA", "EXTREME"};
+                pre.push_back("CUSTOM");
+                Item it; it.kind = Item::Choice; it.label = "PRESET"; it.choice = &gi_preset_; it.choices = pre;
+                it.hints = vita ? std::vector<std::string>{"FASTEST. THE WAY IT ALWAYS RAN", "SHADOWS, REFLECTIONS, SHARPER TEXTURES. SLOWER", "YOUR OWN MIX"}
+                                : std::vector<std::string>{"FASTEST. SHORT VIEW, NO DUST, NO AA", "BALANCED. SOFT SHADOWS", "SHARP TEXTURES, FINE LIGHTING, SHADOWS, REFLECTIONS",
+                                                           "FURTHER VIEW, MORE DUST, SMOOTHER MODELS, 16X FILTERING", "EVERYTHING: LONGEST VIEW, FINEST LIGHT, MOTION BLUR. NEEDS A STRONG PC", "YOUR OWN MIX"};
+                it.on = [this, npre, vita] {
+                    if (gi_preset_ >= npre) gi_preset_ = 0; // (CUSTOM comes from changing a setting, not from here)
+                    cfg_.quality = gi_preset_;
+                    load_gfx_preset(cfg_.quality, vita);
+                    apply_quality(); save_settings();
+                    int sel = menu_.sel; build_menu(); menu_.sel = sel;
+                };
+                m.items.push_back(it);
+            }
+            slider("BRIGHTNESS", &cfg_.brightness, 0.6f, 1.8f, 0.1f, "LIGHTER DARKS. THE DARK LEVELS ARE MEANT TO BE DARK, BUT NOT BLACK", false);
+            slider("RENDER DISTANCE", &cfg_.gfx_view, 12, vita ? 34 : 90, 2, "HOW FAR AWAY THINGS STILL GET DRAWN (METRES). FOG HIDES THE EDGE");
+            choice("TEXTURES", &cfg_.gfx_texture, {"LOW", "MEDIUM", "HIGH"}, custom, vita ? "HIGH IS THE SAME AS MEDIUM ON THE VITA" : "TEXTURE RESOLUTION: 256 / 512 / 1024");
+            toggle("SHADOWS", &cfg_.gfx_shadows, "SOFT SHADOWS UNDER FURNITURE, PEOPLE AND THINGS");
+            toggle("REFLECTIONS", &cfg_.gfx_reflections, "LAMPS REFLECTED IN SHINY FLOORS AND WATER");
+            toggle("AMBIENT OCCLUSION", &cfg_.gfx_ao, "FINER BAKED LIGHTING: CORNERS AND EDGES GO DARKER");
+            slider("DUST + PARTICLES", &cfg_.gfx_particles, 0, 2.5f, 0.1f, "DUST IN THE LIGHT, FLOATING SPECKS");
+            slider("FOG", &cfg_.gfx_fog, 0.5f, 1.5f, 0.1f, "LESS FOG SEES FURTHER. MORE IS SCARIER");
+            if (!vita) {
+                static const int MS[4] = {0, 2, 4, 8}, AN[5] = {1, 2, 4, 8, 16}, FPS[5] = {0, 30, 60, 120, 144};
+                gi_msaa_ = 0; for (int k = 0; k < 4; k++) if (MS[k] == cfg_.gfx_msaa) gi_msaa_ = k;
+                gi_aniso_ = 0; for (int k = 0; k < 5; k++) if (AN[k] == cfg_.gfx_aniso) gi_aniso_ = k;
+                gi_fps_ = 0; for (int k = 0; k < 5; k++) if (FPS[k] == cfg_.fps_limit) gi_fps_ = k;
+                choice("ANTI-ALIASING", &gi_msaa_, {"OFF", "2X", "4X", "8X"}, [this, custom] { cfg_.gfx_msaa = MS[gi_msaa_]; custom(); }, "SMOOTHER EDGES (MSAA). APPLIES AFTER A RESTART");
+                choice("ANISOTROPIC FILTERING", &gi_aniso_, {"OFF", "2X", "4X", "8X", "16X"}, [this, custom] { cfg_.gfx_aniso = AN[gi_aniso_]; custom(); }, "SHARPER FLOORS AND CEILINGS AT A SLANT");
+                slider("BLOOM", &cfg_.gfx_bloom, 0, 2, 0.1f, "GLOW AROUND BRIGHT LIGHTS (NEEDS FILM EFFECTS)");
+                slider("FILM GRAIN", &cfg_.gfx_grain, 0, 2, 0.1f, "NOISE OVER THE PICTURE (NEEDS FILM EFFECTS)");
+                toggle("MOTION BLUR", &cfg_.gfx_motion_blur, "A SMEAR WHEN YOU TURN QUICKLY (NEEDS FILM EFFECTS)");
+                slider("RESOLUTION SCALE", &cfg_.res_scale, 0.5f, 1.0f, 0.05f, "DRAW THE 3D AT A LOWER RESOLUTION FOR SPEED (NEEDS FILM EFFECTS)");
+                choice("FPS LIMIT", &gi_fps_, {"OFF", "30", "60", "120", "144"}, [this] { cfg_.fps_limit = FPS[gi_fps_]; save_settings(); }, "CAP THE FRAME RATE (SAVES POWER AND HEAT)");
+                Item vs; vs.kind = Item::Toggle; vs.label = "VSYNC"; vs.flag = &cfg_.vsync; vs.on = [this] { apply_display_settings(); save_settings(); };
+                vs.hint = "NO TEARING. CAPS TO YOUR SCREEN'S REFRESH RATE"; m.items.push_back(vs);
+            } else {
+                gi_fps_ = cfg_.fps_limit == 30 ? 1 : 0;
+                choice("FPS LIMIT", &gi_fps_, {"OFF", "30"}, [this] { cfg_.fps_limit = gi_fps_ ? 30 : 0; save_settings(); }, "30: STEADIER, COOLER, LONGER BATTERY");
             }
             spacer();
             button("BACK", [this] { back(); });
@@ -702,7 +785,8 @@ void App::menu_input() {
                 if (cur.on) cur.on();
             }
             break;
-        case Item::Slider:
+        case Item::Slider: {
+            float before = *cur.value;
             if (dir) *cur.value = clampf(std::round((*cur.value + dir * cur.vstep) / cur.vstep) * cur.vstep, cur.vmin, cur.vmax);
             { // click on the bar, or hold the button and drag along it
                 float bx = ren_.width * 0.5f + 10 * s, bw = 80 * s;
@@ -713,7 +797,11 @@ void App::menu_input() {
                     *cur.value = clampf(std::round((cur.vmin + t * (cur.vmax - cur.vmin)) / cur.vstep) * cur.vstep, cur.vmin, cur.vmax);
                 }
             }
+            if (*cur.value != before && cur.on && !slider_drag_) { auto f = cur.on; f(); return; } // (dragging: applied on release)
+            if (*cur.value != before) slider_dirty_ = true;
+            if (!slider_drag_ && slider_dirty_ && cur.on) { slider_dirty_ = false; auto f = cur.on; f(); return; }
             break;
+        }
         case Item::Toggle:
             if (dir || activate) { *cur.flag = !*cur.flag; if (cur.on) cur.on(); }
             break;
@@ -1341,14 +1429,24 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
             ren_.rect(x - (sel ? s : 0), hy - (sel ? s : 0), sz + (sel ? 2 * s : 0), sz + (sel ? 2 * s : 0), sel ? rgba(1, 0.85f, 0.45f, 0.85f) : rgba(0, 0, 0, 0.5f));
             ren_.rect(x, hy, sz, sz, rgba(0.05f, 0.05f, 0.05f, 0.75f));
             ren_.sprite(item_sprite(t), x + s, hy + s, sz - 2 * s, sz - 2 * s, rgba(1, 1, 1));
-            if (!item_info(t).tool && me.inv[(int)t] > 1) ren_.text(x + sz - s, hy + sz - 8 * s, s, std::to_string(me.inv[(int)t]), rgba(1, 1, 1), 2);
-            if (!pad && i < 9) ren_.text(x + 2 * s, hy + 2 * s, s, std::to_string(i + 1), rgba(1, 1, 1, 0.5f));
+            // 1.6: the key number sits on a tab above the slot and the count has its own backing, so neither
+            // covers the icon (they used to overlap it, and each other, at small sizes)
+            if (!item_info(t).tool && me.inv[(int)t] > 1) {
+                std::string n = std::to_string(me.inv[(int)t]);
+                float tw = (6.0f * n.size() + 2) * s;
+                ren_.rect(x + sz - tw, hy + sz - 8 * s, tw, 8 * s, rgba(0, 0, 0, 0.8f));
+                ren_.text(x + sz - s, hy + sz - 7 * s, s, n, rgba(1, 1, 1), 2);
+            }
+            if (!pad && i < 9) {
+                ren_.rect(x + sz * 0.5f - 4 * s, hy - 9 * s, 8 * s, 8 * s, rgba(0, 0, 0, sel ? 0.85f : 0.55f));
+                ren_.text(x + sz * 0.5f, hy - 8 * s, s, std::to_string(i + 1), sel ? rgba(1, 0.85f, 0.45f) : rgba(1, 1, 1, 0.7f), 1);
+            }
         }
         if (selected_ != ItemType::None) {
             const ItemInfo& info = item_info(selected_);
             std::string use = pad ? (platform_is_vita() ? "SQUARE" : "X") : "CLICK";
-            ren_.text(W - 6 * s, hy - 19 * s, s, info.name, rgba(1, 0.92f, 0.7f), 2);
-            ren_.text(W - 6 * s, hy - 10 * s, s, use + ": " + (selected_ == ItemType::Crowbar ? "SWING" : is_gun(selected_) ? (selected_ == ItemType::Rifle ? "HOLD TO FIRE" : "SHOOT")
+            ren_.text(W - 6 * s, hy - 29 * s, s, info.name, rgba(1, 0.92f, 0.7f), 2);
+            ren_.text(W - 6 * s, hy - 20 * s, s, use + ": " + (selected_ == ItemType::Crowbar ? "SWING" : is_gun(selected_) ? (selected_ == ItemType::Rifle ? "HOLD TO FIRE" : "SHOOT")
   : selected_ == ItemType::Flashlight ? "LIGHT" : selected_ == ItemType::Compass ? "HOLD IT" : selected_ == ItemType::Radio ? "ALWAYS ON"
   : (selected_ == ItemType::Firesalt || selected_ == ItemType::FlashBulb || selected_ == ItemType::MusicBox) ? "THROW"
   : selected_ == ItemType::GlowStick ? "DROP" : selected_ == ItemType::NightVision ? (me.nv_on ? "TURN OFF" : "TURN ON")
@@ -1734,6 +1832,24 @@ void App::draw_game(bool overlay_menu) {
     for (int k = 0; k < 3; k++) film.lift[k] = li.fog[k] * 0.12f + 0.006f;
     film.dim = ren_.flicker_dim();
     film.camcorder = cfg_.camcorder;
+    // 1.6: the graphics settings: bloom and grain amounts, brightness, motion blur
+    film.bloom *= cfg_.gfx_bloom;
+    film.grain *= cfg_.gfx_grain;
+    {
+        // the darkest levels get a little lift so they read as dark, not as a black screen (QA: 3, 6, 8, 36, 51)
+        float b = (li.ambient[0] + li.ambient[1] + li.ambient[2]) / 3.0f;
+        float level_lift = li.dark ? 1.18f : (b < 0.2f ? 1.0f + (0.2f - b) * 0.9f : 1.0f);
+        film.gamma = cfg_.brightness * level_lift;
+    }
+    {
+        float dyaw = std::remainder(cam.yaw - last_cam_yaw_, 2 * PI), dpitch = cam.pitch - last_cam_pitch_;
+        last_cam_yaw_ = cam.yaw; last_cam_pitch_ = cam.pitch;
+        float fov = cfg_.fov * PI / 180.0f, k = cfg_.gfx_motion_blur && !overlay_menu ? 0.5f : 0.0f;
+        float tx = clampf(-dyaw / (fov * 1.7f) * k, -0.04f, 0.04f), ty = clampf(dpitch / fov * k, -0.04f, 0.04f);
+        blur_x_ = lerpf(blur_x_, tx, 0.6f); blur_y_ = lerpf(blur_y_, ty, 0.6f);
+        if (std::fabs(blur_x_) < 0.0015f && std::fabs(blur_y_) < 0.0015f) blur_x_ = blur_y_ = 0;
+        film.blur[0] = blur_x_; film.blur[1] = blur_y_;
+    }
     if (cfg_.retro) { // PS1: ~360 lines of chunky pixels, 15-bit colour with ordered dither, a touch more colour
         film.pixel_h = 360;
         film.dither = 31;
@@ -1758,6 +1874,10 @@ void App::draw_game(bool overlay_menu) {
         }
         if (cfg_.camcorder) ren_.tiled(SPR_SCANLINES, 0, 0, W, H, rgba(1, 1, 1, 0.6f), 4, 0, 0);
         if (ren_.flicker_dim() > 0) ren_.rect(0, 0, W, H, rgba(0, 0, 0, ren_.flicker_dim()));
+        // 1.6: brightness without the shader (Vita): a faint wash over the picture, or a darker veil
+        float g = film.gamma;
+        if (g > 1.02f) ren_.rect(0, 0, W, H, rgba(0.75f, 0.72f, 0.66f, clampf((g - 1.0f) * 0.09f, 0.0f, 0.08f)));
+        else if (g < 0.98f) ren_.rect(0, 0, W, H, rgba(0, 0, 0, clampf((1.0f - g) * 0.6f, 0.0f, 0.3f)));
     }
     draw_fx_overlays(fx);
     { // 1.2: under the pool water: everything goes blue and soft
@@ -1906,6 +2026,10 @@ void App::run() {
             ren_.end_2d();
         }
         platform_swap();
+        if (cfg_.fps_limit > 0 && dev_.shot_path.empty()) { // 1.6: FPS limit
+            double target = 1.0 / cfg_.fps_limit, spent = platform_time() - now_;
+            if (spent < target) platform_sleep(target - spent - 0.0005);
+        }
         if (frames_total_ < 3 && ++frames_total_ <= 2) std::printf("[iris] frame %d drawn\n", frames_total_);
         if (stage_pending_ && now_ - stage_t_ > 4.0) { // survived a few seconds: whatever ran last was fine
             platform_boot_stage(in_game() ? "play-ok" : "menu-ok");

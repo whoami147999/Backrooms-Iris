@@ -56,6 +56,7 @@ bool platform_init(const PlatformConfig& cfg);
 void platform_poll(InputState& in);   // fills `in`, clears one-shot events from last call
 void platform_swap();
 double platform_time();               // seconds, monotonic
+void platform_sleep(double seconds);  // 1.6: the FPS limit
 void platform_set_mouse_capture(bool on);
 void platform_set_fullscreen(bool on);
 void platform_set_vsync(bool on);

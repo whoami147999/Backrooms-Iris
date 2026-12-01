@@ -43,6 +43,22 @@ void Settings::load(const std::string& path) {
         else if (k == "open_mic") open_mic = v == "1";
         else if (k == "voice_volume") voice_volume = fv;
         else if (k == "reduce_flashing") reduce_flashing = v == "1";
+        else if (k == "gfx_custom") gfx_custom = v == "1";
+        else if (k == "gfx_view") gfx_view = fv;
+        else if (k == "gfx_texture") gfx_texture = std::atoi(v.c_str());
+        else if (k == "gfx_msaa") gfx_msaa = std::atoi(v.c_str());
+        else if (k == "gfx_aniso") gfx_aniso = std::atoi(v.c_str());
+        else if (k == "gfx_shadows") gfx_shadows = v == "1";
+        else if (k == "gfx_reflections") gfx_reflections = v == "1";
+        else if (k == "gfx_ao") gfx_ao = v == "1";
+        else if (k == "gfx_particles") gfx_particles = fv;
+        else if (k == "gfx_bloom") gfx_bloom = fv;
+        else if (k == "gfx_grain") gfx_grain = fv;
+        else if (k == "gfx_fog") gfx_fog = fv;
+        else if (k == "gfx_motion_blur") gfx_motion_blur = v == "1";
+        else if (k == "fps_limit") fps_limit = std::atoi(v.c_str());
+        else if (k == "res_scale") res_scale = fv;
+        else if (k == "brightness") brightness = fv;
     }
     if (mouse_sens < 0.1f || mouse_sens > 5) mouse_sens = 1;
     if (stick_sens < 0.1f || stick_sens > 5) stick_sens = 1;
@@ -51,7 +67,19 @@ void Settings::load(const std::string& path) {
     if (difficulty < 0 || difficulty > 3) difficulty = 1;
     if (volume < 0 || volume > 1) volume = 0.8f;
     if (music_volume < 0 || music_volume > 1) music_volume = 0.6f;
-    if (quality < -1 || quality > 3) quality = -1;
+    if (quality < -1 || quality > 4) quality = -1;
+    auto clampf_ = [](float v, float lo, float hi, float def) { return v >= lo && v <= hi ? v : def; };
+    gfx_view = clampf_(gfx_view, 12, 90, 34);
+    if (gfx_texture < 0 || gfx_texture > 2) gfx_texture = 2;
+    if (gfx_msaa != 0 && gfx_msaa != 2 && gfx_msaa != 4 && gfx_msaa != 8) gfx_msaa = 4;
+    if (gfx_aniso != 1 && gfx_aniso != 2 && gfx_aniso != 4 && gfx_aniso != 8 && gfx_aniso != 16) gfx_aniso = 8;
+    gfx_particles = clampf_(gfx_particles, 0, 2.5f, 1);
+    gfx_bloom = clampf_(gfx_bloom, 0, 2, 1);
+    gfx_grain = clampf_(gfx_grain, 0, 2, 1);
+    gfx_fog = clampf_(gfx_fog, 0.5f, 1.5f, 1);
+    if (fps_limit != 0 && fps_limit != 30 && fps_limit != 60 && fps_limit != 120 && fps_limit != 144) fps_limit = 0;
+    res_scale = clampf_(res_scale, 0.5f, 1, 1);
+    brightness = clampf_(brightness, 0.6f, 1.8f, 1);
     if (voice_volume < 0 || voice_volume > 2) voice_volume = 1;
 }
 
@@ -60,6 +88,8 @@ void Settings::save(const std::string& path) const {
     if (!f) return;
     std::fprintf(f, "mouse_sens=%.2f\nstick_sens=%.2f\ninvert_y=%d\nfov=%.0f\nhead_bob=%d\nfullscreen=%d\nvsync=%d\nshow_fps=%d\nname=%s\nlast_ip=%s\nstart_level=%d\ndifficulty=%d\nfilm=%d\ncamcorder=%d\natmosphere=%d\nretro=%d\nvolume=%.2f\nquality=%d\nsafe_mode=%d\nsafe_mode_ver=%s\nhost_password=%s\njoin_password=%s\nhost_port=%s\nmusic_volume=%.2f\nvoice=%d\nopen_mic=%d\nvoice_volume=%.2f\nreduce_flashing=%d\n",
                  mouse_sens, stick_sens, invert_y, fov, head_bob, fullscreen, vsync, show_fps, name.c_str(), last_ip.c_str(), start_level, difficulty, film, camcorder, atmosphere, retro, volume, quality, safe_mode, safe_mode_ver.c_str(), host_password.c_str(), join_password.c_str(), host_port.c_str(), music_volume, voice, open_mic, voice_volume, reduce_flashing);
+    std::fprintf(f, "gfx_custom=%d\ngfx_view=%.0f\ngfx_texture=%d\ngfx_msaa=%d\ngfx_aniso=%d\ngfx_shadows=%d\ngfx_reflections=%d\ngfx_ao=%d\ngfx_particles=%.2f\ngfx_bloom=%.2f\ngfx_grain=%.2f\ngfx_fog=%.2f\ngfx_motion_blur=%d\nfps_limit=%d\nres_scale=%.2f\nbrightness=%.2f\n",
+                 gfx_custom, gfx_view, gfx_texture, gfx_msaa, gfx_aniso, gfx_shadows, gfx_reflections, gfx_ao, gfx_particles, gfx_bloom, gfx_grain, gfx_fog, gfx_motion_blur, fps_limit, res_scale, brightness);
     std::fclose(f);
 }
 

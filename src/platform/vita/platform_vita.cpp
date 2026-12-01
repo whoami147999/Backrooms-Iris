@@ -299,6 +299,7 @@ void platform_set_vsync(bool) {}
 bool platform_is_vita() { return true; }
 
 void platform_swap() { vglSwapBuffers(GL_FALSE); }
+void platform_sleep(double s) { if (s > 0) sceKernelDelayThread((SceUInt)(s * 1e6)); }
 
 double platform_time() {
     return (double)(SDL_GetPerformanceCounter() - g_t0) / (double)SDL_GetPerformanceFrequency();

@@ -190,6 +190,7 @@ void platform_thread_background(int) {}
 std::string platform_last_crash() { return {}; }
 
 void platform_swap() { SDL_GL_SwapWindow(g_win); }
+void platform_sleep(double s) { if (s > 0) SDL_Delay((Uint32)(s * 1000.0)); }
 
 double platform_time() {
     return (double)(SDL_GetPerformanceCounter() - g_t0) / (double)SDL_GetPerformanceFrequency();

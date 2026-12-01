@@ -36,6 +36,21 @@ struct Settings {
     float voice_volume = 1.0f;
     bool reduce_flashing = false; // accessibility: no strobing lights, no screen flashes
 
+    // 1.6: graphics one by one. Picking a preset fills these in; changing one by hand makes it CUSTOM.
+    bool gfx_custom = false;
+    float gfx_view = 34.0f;       // render distance, metres
+    int gfx_texture = 2;          // 0 low (256) 1 medium (512) 2 high (1024)
+    int gfx_msaa = 4;             // anti-aliasing samples 0 2 4 8 (PC, after a restart)
+    int gfx_aniso = 8;            // anisotropic filtering 1 (off) 2 4 8 16 (PC)
+    bool gfx_shadows = true, gfx_reflections = true;
+    bool gfx_ao = true;           // finer baked lighting with the corners darkened (ambient occlusion)
+    float gfx_particles = 1.0f;   // dust
+    float gfx_bloom = 1.0f, gfx_grain = 1.0f, gfx_fog = 1.0f; // multipliers
+    bool gfx_motion_blur = false; // camera motion blur (PC)
+    int fps_limit = 0;            // 0 = none
+    float res_scale = 1.0f;       // 3D resolution (PC, with film effects on)
+    float brightness = 1.0f;      // gamma, 0.6 .. 1.8
+
     void load(const std::string& path);
     void save(const std::string& path) const;
 };

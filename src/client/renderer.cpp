@@ -46,6 +46,8 @@ Image half(const Image& src) {
 }
 #endif
 
+static float g_aniso = 8.0f; // 1.6: the anisotropic filtering setting
+
 uint32_t upload_texture(const Image& img, bool mips, bool nearest, bool repeat) {
     GLuint t = 0;
     glGenTextures(1, &t);
@@ -66,7 +68,7 @@ uint32_t upload_texture(const Image& img, bool mips, bool nearest, bool repeat) 
             glTexImage2D(GL_TEXTURE_2D, ++level, GL_RGBA, cur.w, cur.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, cur.rgba.data());
         }
         if (g_glcaps.anisotropic)
-            glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(8.0f, g_glcaps.max_aniso));
+            glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::max(1.0f, std::min(g_aniso, g_glcaps.max_aniso)));
 #endif
     }
     return t;
@@ -1134,6 +1136,7 @@ void Renderer::begin_frame(int w, int h) {
     draws_ = 0;
     width = std::max(1, w);
     height = std::max(1, h);
+    scene_w_ = width; scene_h_ = height;
     glViewport(0, 0, width, height);
 }
 
@@ -1151,6 +1154,15 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
                           const std::unordered_set<uint32_t>& picked, const std::vector<DrawEntity>& ents,
                           const std::vector<DrawPlayer>& players, const std::vector<DrawProp>& props,
                           const std::vector<Phantom>& phantoms) {
+#if !defined(IRIS_GL_VITA)
+    // 1.6: resolution scale. The scene draws into a corner of the framebuffer and the film pass stretches it
+    // back over the screen (only once the film shader is known to work, or it'd stay in the corner)
+    if (s_.res_scale < 0.99f && film_prog_ && s_.film && !film_failed_) {
+        scene_w_ = std::max(1, (int)(width * s_.res_scale));
+        scene_h_ = std::max(1, (int)(height * s_.res_scale));
+        glViewport(0, 0, scene_w_, scene_h_);
+    }
+#endif
     cam_ = cam;
     pose_dt_ = clampf(time - last_world_time_, 0.0f, 0.1f);
     last_world_time_ = time;
@@ -1202,6 +1214,7 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
     fog_density_ = li.fog_density * fog_mult;
 #endif
     fog_density_ *= 1.0f + dk * (w.id() == LevelId::TSG0 ? 3.5f : 1.6f); // night closes in
+    fog_density_ *= s_.fog_mult; // 1.6: the fog setting
     if (void_debug) fog_density_ = 0.001f;
     glFogf(GL_FOG_DENSITY, fog_density_);
     glEnable(GL_TEXTURE_2D);
@@ -1780,7 +1793,7 @@ void Renderer::post_warp(float wobble, float ghost, float time) {
 #else
     if (!s_.post_effects || (wobble <= 0.001f && ghost <= 0.001f)) return;
     grab_screen();
-    float umax = (float)width / grab_w_, vmax = (float)height / grab_h_;
+    float umax = (float)scene_w_ / grab_w_, vmax = (float)scene_h_ / grab_h_;
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -1852,7 +1865,7 @@ void Renderer::grab_screen() {
         grab_h_ = th;
     }
     glBindTexture(GL_TEXTURE_2D, grab_tex_);
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, scene_w_, scene_h_);
 #endif
 }
 
@@ -2001,8 +2014,9 @@ const char* FILM_FS = R"(#version 120
 uniform sampler2D scene;
 uniform vec2 uvmax;
 uniform vec2 res;
-uniform float time, grain, aberr, vignette, bloom, sat, contrast, distort, cam, dim, pix, dither;
+uniform float time, grain, aberr, vignette, bloom, sat, contrast, distort, cam, dim, pix, dither, gamma;
 uniform vec3 lift;
+uniform vec2 blur;
 varying vec2 uv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
@@ -2022,11 +2036,17 @@ void main() {
     }
     vec2 off = c * 2.0 * aberr / (pix > 0.0 ? vres * 2.0 : res);
     vec3 col = vec3(tap(p + off, 0.0).r, tap(p, 0.0).g, tap(p - off, 0.0).b);
+    if (dot(blur, blur) > 1e-7) { // camera motion blur: smear along how the view just turned
+        vec3 acc = col;
+        for (int i = 1; i <= 6; i++) acc += tap(p - blur * (float(i) / 6.0), 0.0);
+        col = acc / 7.0;
+    }
     vec3 b1 = tap(p, 2.5), b2 = tap(p, 4.0), b3 = tap(p, 5.5);
     vec3 glow = max(b1 - 0.55, 0.0) * 0.5 + max(b2 - 0.42, 0.0) * 0.7 + max(b3 - 0.3, 0.0) * 0.9;
     col += glow * bloom;
     col = lift + col * (1.0 - lift);
     col = clamp(col, 0.0, 1.0);
+    col = pow(col, vec3(1.0 / gamma)); // brightness
     col = mix(col, col * col * (3.0 - 2.0 * col), contrast);
     float l = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(l), col, sat);
@@ -2139,6 +2159,17 @@ void Renderer::set_quality(float view_dist, int texture_size, int mesh_detail, f
     }
 }
 
+void Renderer::set_extra(float res_scale, float fog_mult, int aniso) {
+    s_.res_scale = clampf(res_scale, 0.5f, 1.0f);
+    s_.fog_mult = clampf(fog_mult, 0.3f, 2.0f);
+    if (aniso != s_.aniso) { // new filtering: rebuild the textures with it
+        s_.aniso = aniso;
+        g_aniso = (float)std::max(1, aniso);
+        level_ = LevelId::COUNT;
+        seed_ = 0;
+    }
+}
+
 void Renderer::set_style(bool film, bool camcorder, bool atmosphere, bool retro) {
     s_.film = film;
     s_.camcorder = camcorder;
@@ -2175,8 +2206,8 @@ bool Renderer::post_film(const FilmParams& f) {
         iris_glGetProgramiv(p, GL_LINK_STATUS, &ok);
         if (!ok) { std::printf("[iris] film shader didn't link: film look off\n"); film_failed_ = true; return false; }
         film_prog_ = p;
-        const char* names[] = {"scene", "uvmax", "res", "time", "grain", "aberr", "vignette", "bloom", "sat", "contrast", "distort", "cam", "dim", "lift", "pix", "dither"};
-        for (int i = 0; i < 16; i++) film_loc_[i] = iris_glGetUniformLocation(p, names[i]);
+        const char* names[] = {"scene", "uvmax", "res", "time", "grain", "aberr", "vignette", "bloom", "sat", "contrast", "distort", "cam", "dim", "lift", "pix", "dither", "gamma", "blur"};
+        for (int i = 0; i < 18; i++) film_loc_[i] = iris_glGetUniformLocation(p, names[i]);
         std::printf("[iris] film look on (GLSL)\n");
     }
     grab_screen();
@@ -2194,7 +2225,8 @@ bool Renderer::post_film(const FilmParams& f) {
     glBindTexture(GL_TEXTURE_2D, grab_tex_);
     iris_glUseProgram(film_prog_);
     iris_glUniform1i(film_loc_[0], 0);
-    iris_glUniform2f(film_loc_[1], (float)width / grab_w_, (float)height / grab_h_);
+    glViewport(0, 0, width, height); // (back to the whole window after a scaled scene)
+    iris_glUniform2f(film_loc_[1], (float)scene_w_ / grab_w_, (float)scene_h_ / grab_h_);
     iris_glUniform2f(film_loc_[2], (float)width, (float)height);
     iris_glUniform1f(film_loc_[3], std::fmod(f.time, 1000.0f));
     iris_glUniform1f(film_loc_[4], f.grain);
@@ -2209,6 +2241,8 @@ bool Renderer::post_film(const FilmParams& f) {
     iris_glUniform3f(film_loc_[13], f.lift[0], f.lift[1], f.lift[2]);
     iris_glUniform1f(film_loc_[14], f.pixel_h);
     iris_glUniform1f(film_loc_[15], f.dither);
+    iris_glUniform1f(film_loc_[16], std::max(0.3f, f.gamma));
+    iris_glUniform2f(film_loc_[17], f.blur[0], f.blur[1]);
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glEnableClientState(GL_COLOR_ARRAY);
@@ -2305,6 +2339,7 @@ void Renderer::post2d(uint32_t tex, bool additive) {
 void Renderer::begin_2d() {
     if (in_2d_ && !dyn_.empty()) flush_dyn(batch_tex_, batch_add_, true);
     in_2d_ = true;
+    glViewport(0, 0, width, height);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     glOrtho(0, width, height, 0, -1, 1);
