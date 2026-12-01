@@ -844,6 +844,9 @@ static void test_hotel_rooms() {
             for (int q = 0; q < 4; q++) {
                 int cx = bx * 5 + 1 + (q & 1) * 2, cz = bz * 5 + 1 + (q >> 1) * 2;
                 if (!L.guest_room(cx, cz)) continue;
+                bool tower = false; // (1.6.1: a stair tower between the floors cuts through some rooms)
+                for (int a = -1; a <= 2; a++) for (int b = -1; b <= 2; b++) tower |= L.park_tower(cx + a, cz + b);
+                if (tower) continue;
                 rooms++;
                 // exactly one doorway out of the room's 8 outer edges, opening onto a corridor
                 int open_edges = 0;

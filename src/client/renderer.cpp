@@ -189,7 +189,7 @@ void Renderer::upload(GpuChunk& g, const ChunkMesh& m) {
     glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(m.verts.size() * sizeof(Vertex)), m.verts.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(m.idx.size() * sizeof(uint16_t)), m.idx.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(m.idx.size() * sizeof(uint32_t)), m.idx.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     for (int i = 0; i < MAT_COUNT; i++) { g.first[i] = m.first[i]; g.count[i] = m.count[i]; }
@@ -1310,8 +1310,8 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
             glBindBuffer(GL_ARRAY_BUFFER, g->vbo);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ibo);
             set_pointers(nullptr);
-            draws_++; glDrawElements(GL_TRIANGLES, (GLsizei)g->count[mat], GL_UNSIGNED_SHORT,
-                           (const void*)(uintptr_t)(g->first[mat] * sizeof(uint16_t)));
+            draws_++; glDrawElements(GL_TRIANGLES, (GLsizei)g->count[mat], GL_UNSIGNED_INT,
+                           (const void*)(uintptr_t)(g->first[mat] * sizeof(uint32_t)));
         }
         if (emissive) glFogf(GL_FOG_DENSITY, fog_density_);
         if (mat == MAT_DECAL || mat == MAT_CROP) { glDisable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.02f); }

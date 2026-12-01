@@ -374,6 +374,7 @@ bool World::solid(int cx, int cz) const {
             return lx == 1 - ox && lz == 1 - oz;
         }
         case LevelId::L5: case LevelId::TSG1: {
+            if (park_tower(cx, cz)) return false; // 1.6.1: the stair towers between the hotel's floors
             int mx = pmod(cx, HOTEL_GRID), mz = pmod(cz, HOTEL_GRID);
             if (mx == 0 || mz == 0) return false; // corridors stay clear: every room door opens onto one
             return hotel_block(floor_div(cx, HOTEL_GRID), floor_div(cz, HOTEL_GRID)) == 0;
@@ -619,7 +620,9 @@ bool World::wall_x(int gx, int cz) const {
             return edge_wall_l1(gx, cz, true);
         case LevelId::L4: return office_wall(gx, cz, true);
         case LevelId::L21: return door_room_wall(gx, cz, true);
-        case LevelId::L5: case LevelId::TSG1: case LevelId::L13: case LevelId::L9: case LevelId::L94: case LevelId::L188: return hotel_wall(gx, cz, true);
+        case LevelId::L5: case LevelId::TSG1: case LevelId::L13: case LevelId::L9: case LevelId::L94: case LevelId::L188:
+            if (park_tower(gx, cz) || park_tower(gx - 1, cz)) return false; // (1.6.1: the stair towers)
+            return hotel_wall(gx, cz, true);
         case LevelId::L70: return hotel_wall(gx, cz, true) || city_wall(gx, cz, true);
         case LevelId::L11: case LevelId::TSG4: return city_wall(gx, cz, true);
         case LevelId::TSG0: case LevelId::TSG2: // the shack / outpost around spawn (west and east walls)
@@ -661,7 +664,9 @@ bool World::wall_z(int cx, int gz) const {
             return edge_wall_l1(gz, cx, false);
         case LevelId::L4: return office_wall(gz, cx, false);
         case LevelId::L21: return door_room_wall(gz, cx, false);
-        case LevelId::L5: case LevelId::TSG1: case LevelId::L13: case LevelId::L9: case LevelId::L94: case LevelId::L188: return hotel_wall(gz, cx, false);
+        case LevelId::L5: case LevelId::TSG1: case LevelId::L13: case LevelId::L9: case LevelId::L94: case LevelId::L188:
+            if (park_tower(cx, gz) || park_tower(cx, gz - 1)) return false;
+            return hotel_wall(gz, cx, false);
         case LevelId::L70: return hotel_wall(gz, cx, false) || city_wall(gz, cx, false);
         case LevelId::L11: case LevelId::TSG4: return city_wall(gz, cx, false);
         case LevelId::TSG0: case LevelId::TSG2: // north and south walls, the doorway (its door is gone) facing south
@@ -755,6 +760,7 @@ bool World::pole(int cx, int cz) const {
 LightState World::light(int cx, int cz) const {
     if (solid(cx, cz)) return LightState::None;
     float r = hash01(seed_, cx, cz, S_LIGHTSTATE);
+    if (id_ == LevelId::L5 && park_tower(cx, cz)) { int mx = pmod(cx, 8), mz = pmod(cz, 8); return (mx == 3 && mz == 4) ? LightState::On : LightState::None; }
     switch (id_) {
         case LevelId::L20: { // 1.6: high-bay lamps over the wide aisles, buzzing, a few out
             if (pmod(cz, WH_GRID) != 4 || pmod(cx, 3) != 1) return LightState::None;
@@ -1704,7 +1710,7 @@ ItemType World::container_item(const Furn& f) const {
 }
 
 int World::furniture_raw(int cx, int cz, Furn* out, bool* owner) const {
-    if (id_ == LevelId::L22 && park_tower(cx, cz)) return 0; // 1.6: nothing parked in the ramp towers
+    if (decked() && park_tower(cx, cz)) return 0; // 1.6: nothing parked in the ramp towers
     Room room;
     Bldg bd;
     if (building(cx, cz, bd)) { // a building: the front door, the doorways inside, every room furnished
@@ -2828,7 +2834,7 @@ bool World::mall_stair_cell(int cx, int cz) const {
 
 // ------------------------------------------------------------------ 1.6: the car park's ramp towers
 bool World::park_tower(int cx, int cz, Vec2* centre) const {
-    if (id_ != LevelId::L22) return false;
+    if (!decked()) return false;
     int rx = floor_div(cx, 8), rz = floor_div(cz, 8), mx = pmod(cx, 8), mz = pmod(cz, 8);
     if (mx < 2 || mx > 5 || mz < 2 || mz > 5) return false;
     if (std::abs(rx) <= 0 && std::abs(rz) <= 0) return false;           // not on top of the spawn
@@ -2874,7 +2880,8 @@ Vec2 World::park_route(Vec2 from, float y, bool up) const {
 // you can't go there (off the edge of a walkway, into the side of the stairs).
 bool World::surface(float x, float z, float y, float& h) const {
     const float STEP = 0.6f;
-    if (id_ == LevelId::L22) { // 1.6: the car park's decks and ramp towers
+    if (decked()) { // 1.6: the car park's decks and ramp towers (1.6.1: and the hotel's floors and stair towers)
+        const float PARK_D = deck_h();
         Vec2 c;
         float best = 1e9f;
         auto take = [&](float v) { if (std::fabs(v - y) < std::fabs(best - y)) best = v; };
@@ -3042,7 +3049,7 @@ ItemType World::item(int cx, int cz) const {
     {
         Vec2 ip;
         float iy;
-        bool on_furniture = item_spot(cx, cz, ip, iy) && iy > floor_y(ip.x, ip.z) + 0.1f;
+        bool on_furniture = item_spot_raw(cx, cz, ip, iy) && iy > floor_y(ip.x, ip.z) + 0.1f;
         bool l4_desk = id_ == LevelId::L4 && solid(cx, cz);
         if (id_ == LevelId::L188) rate *= 3.0f; // (one hotel, not an endless one: more to find in it)
         if (on_furniture || l4_desk) rate *= guest_room(cx, cz) ? 4.0f : 3.0f;
@@ -3075,6 +3082,12 @@ ItemType World::item(int cx, int cz) const {
 // (a table, a desk, a shelf, a bed...), otherwise on the floor, against a wall if it can, never
 // inside anything solid.
 bool World::item_spot(int cx, int cz, Vec2& pos, float& y) const {
+    bool r = item_spot_raw(cx, cz, pos, y);
+    y += item_deck(cx, cz) * deck_h(); // 1.6.1: on whichever deck it was left on (0 everywhere else)
+    return r;
+}
+
+bool World::item_spot_raw(int cx, int cz, Vec2& pos, float& y) const {
     const float x0 = cx * CELL, z0 = cz * CELL;
     if (id_ == LevelId::L4 && solid(cx, cz)) { // an office desk
         pos = {x0 + CELL * (0.3f + 0.4f * hash01(seed_, cx, cz, S_ITEMPOS)), z0 + CELL * (0.3f + 0.4f * hash01(seed_, cx, cz, S_ITEMPOS + 1))};
@@ -3146,6 +3159,11 @@ bool World::item_spot(int cx, int cz, Vec2& pos, float& y) const {
     pos = {(cx + 0.5f) * CELL, (cz + 0.5f) * CELL};
     y = base;
     return false;
+}
+
+int World::item_deck(int cx, int cz) const {
+    if (!decked()) return 0;
+    return (int)(hash3(seed_, cx, cz, S_ITEM + 77) % (uint32_t)PARK_DECKS);
 }
 
 Vec2 World::item_pos(int cx, int cz) const {

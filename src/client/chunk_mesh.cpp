@@ -19,7 +19,7 @@ struct Builder {
     const LevelInfo& li;
     std::vector<Light> lights;
     std::vector<Vertex> v[MAT_COUNT];
-    std::vector<uint16_t> i[MAT_COUNT];
+    std::vector<uint32_t> i[MAT_COUNT];
     float tint[3] = {1, 1, 1};
 
     explicit Builder(const World& w) : W(w), li(w.info()) {
@@ -84,8 +84,8 @@ struct Builder {
     void grid(Material m, Vec3 o, Vec3 a, Vec3 b, int su, int sv, Vec3 n, UV uv, AO ao, POS pos) {
         auto& vs = v[m];
         auto& is = i[m];
-        if (vs.size() + (size_t)((su + 1) * (sv + 1)) > 65000) return;
-        uint16_t base = (uint16_t)vs.size();
+        if (vs.size() + (size_t)((su + 1) * (sv + 1)) > 4000000) return;
+        uint32_t base = (uint32_t)vs.size();
         for (int y = 0; y <= sv; y++)
             for (int x = 0; x <= su; x++) {
                 Vec3 p = pos(o + a * ((float)x / su) + b * ((float)y / sv));
@@ -96,8 +96,8 @@ struct Builder {
             }
         for (int y = 0; y < sv; y++)
             for (int x = 0; x < su; x++) {
-                uint16_t q = (uint16_t)(base + y * (su + 1) + x);
-                uint16_t r = (uint16_t)(q + 1), s = (uint16_t)(q + su + 1), t = (uint16_t)(s + 1);
+                uint32_t q = (uint32_t)(base + y * (su + 1) + x);
+                uint32_t r = (uint32_t)(q + 1), s = (uint32_t)(q + su + 1), t = (uint32_t)(s + 1);
                 is.insert(is.end(), {q, r, t, q, t, s});
             }
     }
@@ -110,13 +110,13 @@ struct Builder {
     void quad(Material m, Vec3 a, Vec3 b, Vec3 c, Vec3 d, uint8_t lum, float r = 1, float g = 1, float bl = 1) {
         auto& vs = v[m];
         auto& is = i[m];
-        uint16_t b0 = (uint16_t)vs.size();
+        uint32_t b0 = (uint32_t)vs.size();
         uint8_t cr = (uint8_t)(lum * r), cg = (uint8_t)(lum * g), cb = (uint8_t)(lum * bl);
         vs.push_back({a.x, a.y, a.z, 0, 0, cr, cg, cb, 255});
         vs.push_back({b.x, b.y, b.z, 1, 0, cr, cg, cb, 255});
         vs.push_back({c.x, c.y, c.z, 1, 1, cr, cg, cb, 255});
         vs.push_back({d.x, d.y, d.z, 0, 1, cr, cg, cb, 255});
-        is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2), b0, (uint16_t)(b0 + 2), (uint16_t)(b0 + 3)});
+        is.insert(is.end(), {b0, (uint32_t)(b0 + 1), (uint32_t)(b0 + 2), b0, (uint32_t)(b0 + 2), (uint32_t)(b0 + 3)});
     }
 
     // A vertical face from y0 to y1. `along` (unit) drives the u coordinate so patterns
@@ -214,10 +214,10 @@ struct Builder {
     void emit_quad(Material m, const Vertex& a, const Vertex& b2, const Vertex& c, const Vertex& d) {
         auto& vs = v[m];
         auto& is = i[m];
-        if (vs.size() + 4 > 65000) return;
-        uint16_t q = (uint16_t)vs.size();
+        if (vs.size() + 4 > 4000000) return;
+        uint32_t q = (uint32_t)vs.size();
         vs.insert(vs.end(), {a, b2, c, d});
-        is.insert(is.end(), {q, (uint16_t)(q + 1), (uint16_t)(q + 2), q, (uint16_t)(q + 2), (uint16_t)(q + 3)});
+        is.insert(is.end(), {q, (uint32_t)(q + 1), (uint32_t)(q + 2), q, (uint32_t)(q + 2), (uint32_t)(q + 3)});
     }
     Vertex lit(Vec3 p, Vec3 n, float u, float t, float ao = 1.0f) {
         float c[3];
@@ -1719,7 +1719,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
         for (int cx = c0x; cx < c0x + CHUNK_CELLS; cx++) {
             float x0 = cx * CELL, z0 = cz * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
             bool solid = W.solid(cx, cz);
-            if (!solid && id == LevelId::L22 && W.park_tower(cx, cz)) continue; // 1.6: a ramp tower (built whole, below)
+            if (!solid && W.decked() && W.park_tower(cx, cz)) continue; // 1.6: a ramp tower (built whole, below)
 
             if (!solid) {
                 // ----- floor + ceiling
@@ -1983,9 +1983,9 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         B.shade({x, eave + 0.8f, (z0 + z1) / 2}, {out_x, 0, 0}, c);
                         auto& vs = B.v[MAT_WALL];
                         auto& is = B.i[MAT_WALL];
-                        uint16_t b0 = (uint16_t)vs.size();
+                        uint32_t b0 = (uint32_t)vs.size();
                         for (Vec3 p : {A, Bv, Cv}) vs.push_back(B.vert(p, p.z / TEX_WALL, 0.02f + (ridge - p.y) / 2.7f * 0.4f, c, 1));
-                        is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2)});
+                        is.insert(is.end(), {b0, (uint32_t)(b0 + 1), (uint32_t)(b0 + 2)});
                     }
                     B.clear_tint();
                 }
@@ -2412,10 +2412,10 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         const Material gm = id == LevelId::L70 ? MAT_WALL : MAT_BLOCK; // (1.5: Level 70's blocks are towers: houses wear siding)
                         auto& vs = B.v[gm];
                         auto& is = B.i[gm];
-                        uint16_t b0 = (uint16_t)vs.size();
+                        uint32_t b0 = (uint32_t)vs.size();
                         auto uv = [&](Vec3 p) { return std::make_pair(p.z / CELL, 0.02f + (ridge - p.y) / 4.6f * 0.3f); };
                         for (Vec3 p : {A, Bv, C}) { auto t = uv(p); vs.push_back(B.vert(p, t.first, t.second, c, 1)); }
-                        is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2)});
+                        is.insert(is.end(), {b0, (uint32_t)(b0 + 1), (uint32_t)(b0 + 2)});
                     }
                 } else if (W.barn10(cx, cz)) {
                     if (cx == 3 && cz == -6) { // 1.5: the barn, built whole from its north-west cell: a gambrel roof, the gable ends,
@@ -2487,11 +2487,11 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         B.shade((a + b + apex) * (1.0f / 3.0f), nn, c);
                         auto& vs = B.v[MAT_ROOF];
                         auto& is = B.i[MAT_ROOF];
-                        uint16_t b0 = (uint16_t)vs.size();
+                        uint32_t b0 = (uint32_t)vs.size();
                         vs.push_back(B.vert(a, a.x / CELL + a.z / CELL, 0, c, 1));
                         vs.push_back(B.vert(b, b.x / CELL + b.z / CELL, 0, c, 1));
                         vs.push_back(B.vert(apex, (apex.x + apex.z) / CELL, 0.6f, c, 1));
-                        is.insert(is.end(), {b0, (uint16_t)(b0 + 1), (uint16_t)(b0 + 2)});
+                        is.insert(is.end(), {b0, (uint32_t)(b0 + 1), (uint32_t)(b0 + 2)});
                     }
                 } else if ((li.outdoor || h < H - 0.01f) && !(id == LevelId::L22 && low) && !(id == LevelId::L36 && low && h < 0.8f)) {
                     B.grid(MAT_ROOF, {x0, h, z1}, {CELL, 0, 0}, {0, 0, -CELL}, 1, 1, {0, 1, 0}, floor_uv, [](Vec3) { return 1.0f; });
@@ -2786,22 +2786,21 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 v.z += oz * std::min(1.0f, v.y);
             }
     }
-    if (id == LevelId::L22) { // 1.6: three decks. The deck just built is copied up twice (exit doors stay below),
+    if (W.decked()) { // 1.6: three decks. The deck just built is copied up twice (exit doors stay below),
         // then the ramp towers go in whole: the helix, its round wall with a way in on every deck, the core
-        const float DK = World::PARK_D;
+        const float DK = W.deck_h();
         for (int mm = 0; mm < MAT_COUNT; mm++) {
             auto& vs = B.v[mm];
             auto& is = B.i[mm];
             const size_t nv = vs.size(), ni = is.size();
-            if (nv * World::PARK_DECKS > 60000) continue; // (too big to copy: stays one deck high)
             std::vector<char> skip(nv, 0);
             for (const NoCopy& nc : no_copy) if (nc.mat == mm) for (size_t q = nc.v0; q < nc.v1 && q < nv; q++) skip[q] = 1;
             for (int k = 1; k < World::PARK_DECKS; k++) {
-                uint16_t base = (uint16_t)vs.size();
+                uint32_t base = (uint32_t)vs.size();
                 for (size_t q = 0; q < nv; q++) { Vertex v = vs[q]; v.y += DK * k; vs.push_back(v); }
                 for (size_t t = 0; t + 2 < ni; t += 3) {
                     if (skip[is[t]] || skip[is[t + 1]] || skip[is[t + 2]]) continue;
-                    is.push_back((uint16_t)(is[t] + base)); is.push_back((uint16_t)(is[t + 1] + base)); is.push_back((uint16_t)(is[t + 2] + base));
+                    is.push_back((uint32_t)(is[t] + base)); is.push_back((uint32_t)(is[t + 1] + base)); is.push_back((uint32_t)(is[t + 2] + base));
                 }
             }
         }
@@ -2824,7 +2823,22 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         Vec2 d0{std::cos(a0), std::sin(a0)}, d1{std::cos(a1), std::sin(a1)};
                         auto P = [&](Vec2 d, float r, float y) { return Vec3{c.x + d.x * r, y, c.z + d.z * r}; };
                         // the helix: one turn per deck, a concrete slab with a curb and a painted centre line
-                        if (k < World::PARK_DECKS - 1) {
+                        if (k < World::PARK_DECKS - 1 && id == LevelId::L5) { // 1.6.1: the hotel's tower is a carpeted spiral stair
+                            float h0 = DK * i / N, h1 = DK * (i + 1) / N;
+                            Vec3 up{0, 1, 0}, dn{0, -1, 0}, rise{-d0.z, 0, d0.x};
+                            B.set_tint(0x8a2a2a);
+                            B.emit_quad(MAT_FURN, B.lit(P(d0, R0, h1), up, stone.u0, stone.v0), B.lit(P(d0, R1, h1), up, stone.u1, stone.v0),
+                                        B.lit(P(d1, R1, h1), up, stone.u1, stone.v1), B.lit(P(d1, R0, h1), up, stone.u0, stone.v1)); // the tread
+                            B.set_tint(0x5a1a1a);
+                            B.emit_quad(MAT_FURN, B.lit(P(d0, R1, h0), rise * -1.0f, stone.u1, stone.v0), B.lit(P(d0, R0, h0), rise * -1.0f, stone.u0, stone.v0),
+                                        B.lit(P(d0, R0, h1), rise * -1.0f, stone.u0, stone.v1), B.lit(P(d0, R1, h1), rise * -1.0f, stone.u1, stone.v1)); // the riser
+                            B.set_tint(0x4a3a2a);
+                            B.emit_quad(MAT_FURN, B.lit(P(d1, R0, h1 - 0.25f), dn, stone.u0, stone.v1), B.lit(P(d1, R1, h1 - 0.25f), dn, stone.u1, stone.v1),
+                                        B.lit(P(d0, R1, h0 - 0.25f), dn, stone.u1, stone.v0), B.lit(P(d0, R0, h0 - 0.25f), dn, stone.u0, stone.v0));
+                            B.set_tint(0xc8a050); // a brass handrail on the core
+                            B.tube(MAT_PROP, P(d0, R0 + 0.06f, h0 + 0.95f), P(d1, R0 + 0.06f, h1 + 0.95f), 0.025f, stone, 0.4f);
+                            B.clear_tint();
+                        } else if (k < World::PARK_DECKS - 1) {
                             float h0 = DK * i / N, h1 = DK * (i + 1) / N;
                             Vec3 up{0, 1, 0}, dn{0, -1, 0};
                             B.set_tint(0x9c9a92);
@@ -2903,12 +2917,11 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
     out.verts.clear();
     out.idx.clear();
     for (int mat = 0; mat < MAT_COUNT; mat++) {
-        if (out.verts.size() + B.v[mat].size() > 65535) { out.first[mat] = (uint32_t)out.idx.size(); out.count[mat] = 0; continue; }
-        uint16_t base = (uint16_t)out.verts.size();
+        uint32_t base = (uint32_t)out.verts.size();
         out.first[mat] = (uint32_t)out.idx.size();
         out.count[mat] = (uint32_t)B.i[mat].size();
         out.verts.insert(out.verts.end(), B.v[mat].begin(), B.v[mat].end());
-        for (uint16_t ix : B.i[mat]) out.idx.push_back((uint16_t)(ix + base));
+        for (uint32_t ix : B.i[mat]) out.idx.push_back((uint32_t)(ix + base));
     }
 }
 

@@ -263,7 +263,10 @@ public:
         if (id_ == LevelId::L0 || id_ == LevelId::L6 || id_ == LevelId::LFun || id_ == LevelId::TSGFar || id_ == LevelId::L1 || id_ == LevelId::TheEnd) return 0;
         return info().pillar_size * 0.5f * 1.1f;
     }
-    bool multi_floor() const { return id_ == LevelId::L33 || id_ == LevelId::L22; }
+    bool multi_floor() const { return id_ == LevelId::L33 || decked(); }
+    // 1.6.1: levels built as identical decks stacked up (the car park, the Terror Hotel's floors)
+    bool decked() const { return id_ == LevelId::L22 || id_ == LevelId::L5; }
+    float deck_h() const { return id_ == LevelId::L5 ? 3.3f : 3.2f; } // floor to floor
     // 1.6: Level 22, three decks of car park 3.2 m apart, joined by round ramp towers: a helix that climbs one
     // deck per turn, inside a round wall with an opening on every deck (facing +x)
     static constexpr float PARK_D = 3.2f;
@@ -272,7 +275,9 @@ public:
     bool park_tower(int cx, int cz, Vec2* centre = nullptr) const; // this cell is part of a ramp tower
     bool park_tower_at(float x, float z, Vec2& centre) const;
     // the height furniture collision is measured from: the car park's decks are copies of the ground deck
-    float furn_floor(float y) const { return id_ == LevelId::L22 ? y - std::floor(y / PARK_D + 0.05f) * PARK_D : y; }
+    float furn_floor(float y) const { return decked() ? y - std::floor(y / deck_h() + 0.05f) * deck_h() : y; }
+    // 1.6.1: which deck an item lies on (decked levels share them out over every floor)
+    int item_deck(int cx, int cz) const;
     // entities: where to head to change deck (up or down) from here
     Vec2 park_route(Vec2 from, float y, bool up) const;
     bool mall_upper(float x, float z) const { return mall_deck(x, z, 1); } // the first-floor walkway is over this point
@@ -295,6 +300,7 @@ public:
     Vec2 item_pos(int cx, int cz) const;
     float item_y(int cx, int cz) const;      // on a table, a shelf, a bed... or the floor
     bool item_spot(int cx, int cz, Vec2& pos, float& y) const; // both at once (true: on furniture)
+    bool item_spot_raw(int cx, int cz, Vec2& pos, float& y) const; // (1.6.1: before the deck offset)
     static uint32_t item_id(int cx, int cz) { return ((uint32_t)(uint16_t)cx << 16) | (uint16_t)cz; }
     static void item_cell(uint32_t id, int& cx, int& cz) { cx = (int16_t)(id >> 16); cz = (int16_t)(id & 0xFFFF); }
 

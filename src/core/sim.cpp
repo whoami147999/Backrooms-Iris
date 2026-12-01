@@ -516,6 +516,7 @@ void GameSim::try_pickup(int i) {
         for (int cx = pcx - 1; cx <= pcx + 1; cx++) {
             ItemType it = world.item(cx, cz);
             if (it == ItemType::None || picked.count(World::item_id(cx, cz))) continue;
+            if (world.decked() && std::fabs(world.item_y(cx, cz) - (p.pos.y - p.jump)) > 1.6f) continue; // (1.6.1: another deck)
             float d = (world.item_pos(cx, cz) - me).len();
             if (d < best) { best = d; best_cell_id = (int)World::item_id(cx, cz); best_prop = -1; t = it; }
         }
@@ -530,7 +531,9 @@ void GameSim::try_pickup(int i) {
         float item_d = 9;
         for (int cz = pcz - 1; cz <= pcz + 1; cz++)
             for (int cx = pcx - 1; cx <= pcx + 1; cx++)
-                if (world.item(cx, cz) != ItemType::None && !picked.count(World::item_id(cx, cz))) item_d = std::min(item_d, (world.item_pos(cx, cz) - me).len());
+                if (world.item(cx, cz) != ItemType::None && !picked.count(World::item_id(cx, cz)) &&
+                    !(world.decked() && std::fabs(world.item_y(cx, cz) - (p.pos.y - p.jump)) > 1.6f))
+                    item_d = std::min(item_d, (world.item_pos(cx, cz) - me).len());
         for (const Prop& pr : props)
             if (pr.kind == PropKind::Item || pr.kind == PropKind::Tape || pr.kind == PropKind::Key || pr.kind == PropKind::Breaker) item_d = std::min(item_d, (pr.pos - me).len());
         if (item_d > 1.0f) {
@@ -1011,7 +1014,7 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
         float gy = e.y;
         for (int i = 0; i < IRIS_MAX_PLAYERS; i++)
             if (players[i].active && (Vec2{players[i].st.pos.x, players[i].st.pos.z} - goal).len() < 1.5f) gy = players[i].st.pos.y;
-        if (world.id() == LevelId::L22) { // 1.6: the car park: round the nearest ramp tower
+        if (world.decked()) { // 1.6: the car park (and 1.6.1 the hotel): round the nearest ramp tower
             if (std::fabs(gy - e.y) > 2.0f) goal = world.park_route(e.pos, e.y, gy > e.y);
         } else {
         // 1.6: three floors, two flights: take the flight between the floor it's on and the next one toward you

@@ -19,7 +19,7 @@ static_assert(sizeof(Vertex) == 24, "Vertex must stay 24 bytes");
 
 struct ChunkMesh {
     std::vector<Vertex> verts;
-    std::vector<uint16_t> idx;
+    std::vector<uint32_t> idx;  // (1.6.1: 32-bit: three decks of hotel need more than 65535 vertices)
     uint32_t first[MAT_COUNT] = {};   // index range of each material inside `idx`
     uint32_t count[MAT_COUNT] = {};
     std::vector<ExitDoor> exits;      // exit doors in this chunk (for the signs)

@@ -1476,6 +1476,7 @@ void App::draw_hud(const GameView& v, const ScreenFx& fx) {
             for (int cx = pcx - 1; cx <= pcx + 1; cx++) {
                 ItemType it = v.world.item(cx, cz);
                 if (it == ItemType::None || (v.picked && v.picked->count(World::item_id(cx, cz)))) continue;
+                if (v.world.decked() && std::fabs(v.world.item_y(cx, cz) - (me.pos.y - me.jump)) > 1.6f) continue; // (another deck)
                 float d = (v.world.item_pos(cx, cz) - Vec2{me.pos.x, me.pos.z}).len();
                 if (d < best) { best = d; t = it; }
             }

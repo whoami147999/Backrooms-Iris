@@ -73,7 +73,7 @@ void collide_circle(const World& W, Vec2& pos, float r, float floor_y) {
         }
         // 1.6: the car park's ramp towers: the round core, the round outer wall (open toward +x on every deck)
         Vec2 tc;
-        if (W.id() == LevelId::L22 && W.park_tower_at(pos.x, pos.z, tc)) {
+        if (W.decked() && W.park_tower_at(pos.x, pos.z, tc)) {
             const float R0 = World::PARK_R0, R1 = World::PARK_R1, WT = 0.18f, OPEN = 0.45f;
             Vec2 d = pos - tc;
             float rr = d.len();
