@@ -71,6 +71,21 @@ void collide_circle(const World& W, Vec2& pos, float r, float floor_y) {
                 }
             }
         }
+        // 1.6: the car park's ramp towers: the round core, the round outer wall (open toward +x on every deck)
+        Vec2 tc;
+        if (W.id() == LevelId::L22 && W.park_tower_at(pos.x, pos.z, tc)) {
+            const float R0 = World::PARK_R0, R1 = World::PARK_R1, WT = 0.18f, OPEN = 0.45f;
+            Vec2 d = pos - tc;
+            float rr = d.len();
+            if (rr > 1e-4f) {
+                Vec2 u = d * (1.0f / rr);
+                if (rr < R0 + r) pos = tc + u * (R0 + r);
+                float a = std::atan2(d.z, d.x);
+                bool in_gap = std::fabs(a) < OPEN - r / R1; // (narrowed by your radius so you don't clip the wall's ends)
+                if (!in_gap && std::fabs(rr - (R1 + WT * 0.5f)) < WT * 0.5f + r)
+                    pos = tc + u * (rr < R1 + WT * 0.5f ? R1 - r : R1 + WT + r);
+            }
+        }
     }
 }
 

@@ -25,7 +25,7 @@ struct DevOptions {          // command-line switches used for testing / screens
     int level = -1;          // LevelId index
     uint32_t seed = 0;
     bool has_pos = false;
-    float pos_x = 0, pos_z = 0, yaw_deg = 0, pitch_deg = 0;
+    float pos_x = 0, pos_z = 0, pos_y = 0, yaw_deg = 0, pitch_deg = 0;
     float walk = 0;
     float juice = -1, sanity = -1, health = -1;
     int entity = -1;         // put an entity in front of the camera

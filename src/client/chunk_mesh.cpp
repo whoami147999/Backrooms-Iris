@@ -1576,10 +1576,13 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
         B.decal(c - A * 0.5f + Vec3{0, y - hh * 0.5f, 0}, A, Bv, n, d);
     };
 
+    struct NoCopy { int mat; size_t v0, v1; };
+    std::vector<NoCopy> no_copy;
     for (int cz = c0z; cz < c0z + CHUNK_CELLS; cz++) {
         for (int cx = c0x; cx < c0x + CHUNK_CELLS; cx++) {
             float x0 = cx * CELL, z0 = cz * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
             bool solid = W.solid(cx, cz);
+            if (!solid && id == LevelId::L22 && W.park_tower(cx, cz)) continue; // 1.6: a ramp tower (built whole, below)
 
             if (!solid) {
                 // ----- floor + ceiling
@@ -1893,6 +1896,8 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 }
 
                 // ----- the exit door: set into the wall, in a steel frame
+                size_t exit_v0[MAT_COUNT]; // 1.6: (the car park copies its deck upward: exits stay on the ground deck)
+                for (int mm = 0; mm < MAT_COUNT; mm++) exit_v0[mm] = B.v[mm].size();
                 ExitDoor door;
                 if (W.exit_door(cx, cz, &door) && door.side < 0) { // exits that stand free in the cell
                     const float ex = door.pos.x, ez = door.pos.z;
@@ -1982,6 +1987,8 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 }
                 if (W.item(cx, cz) != ItemType::None) out.items.push_back(World::item_id(cx, cz));
                 if (W.note(cx, cz)) out.notes.push_back(World::item_id(cx, cz));
+                for (int mm = 0; mm < MAT_COUNT; mm++)
+                    if (B.v[mm].size() > exit_v0[mm]) no_copy.push_back({mm, exit_v0[mm], B.v[mm].size()});
                 // ----- wheat: crossed alpha-tested cards, a little uneven
                 if (W.crop(cx, cz)) {
                     int nq = 3 * D;
@@ -2640,6 +2647,108 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 float ox = std::sin(v.y * 1.7f + v.z * 0.9f) * 0.11f, oz = std::cos(v.y * 1.3f + v.x * 0.8f) * 0.11f;
                 v.x += ox * std::min(1.0f, v.y);
                 v.z += oz * std::min(1.0f, v.y);
+            }
+    }
+    if (id == LevelId::L22) { // 1.6: three decks. The deck just built is copied up twice (exit doors stay below),
+        // then the ramp towers go in whole: the helix, its round wall with a way in on every deck, the core
+        const float DK = World::PARK_D;
+        for (int mm = 0; mm < MAT_COUNT; mm++) {
+            auto& vs = B.v[mm];
+            auto& is = B.i[mm];
+            const size_t nv = vs.size(), ni = is.size();
+            if (nv * World::PARK_DECKS > 60000) continue; // (too big to copy: stays one deck high)
+            std::vector<char> skip(nv, 0);
+            for (const NoCopy& nc : no_copy) if (nc.mat == mm) for (size_t q = nc.v0; q < nc.v1 && q < nv; q++) skip[q] = 1;
+            for (int k = 1; k < World::PARK_DECKS; k++) {
+                uint16_t base = (uint16_t)vs.size();
+                for (size_t q = 0; q < nv; q++) { Vertex v = vs[q]; v.y += DK * k; vs.push_back(v); }
+                for (size_t t = 0; t + 2 < ni; t += 3) {
+                    if (skip[is[t]] || skip[is[t + 1]] || skip[is[t + 2]]) continue;
+                    is.push_back((uint16_t)(is[t] + base)); is.push_back((uint16_t)(is[t + 1] + base)); is.push_back((uint16_t)(is[t + 2] + base));
+                }
+            }
+        }
+        Builder::UV stone = Builder::cell(FT_STONE);
+        auto shift = [&](size_t* from, float dy) { for (int mm = 0; mm < MAT_COUNT; mm++) for (size_t q = from[mm]; q < B.v[mm].size(); q++) B.v[mm][q].y += dy; };
+        for (int cz = c0z; cz < c0z + CHUNK_CELLS; cz++)
+            for (int cx = c0x; cx < c0x + CHUNK_CELLS; cx++) {
+                Vec2 c;
+                if (!W.park_tower(cx, cz, &c) || ((cx % 8) + 8) % 8 != 3 || ((cz % 8) + 8) % 8 != 3) continue; // (built from one cell)
+                const float R0 = World::PARK_R0, R1 = World::PARK_R1, WT = 0.18f, OPEN = 0.45f;
+                const int N = 36;
+                const float sx0 = c.x - 2 * CELL, sx1 = c.x + 2 * CELL, sz0 = c.z - 2 * CELL, sz1 = c.z + 2 * CELL;
+                static const uint32_t BAND[3] = {0x3a6ad0, 0x3aa050, 0xd08a2a}; // P1 blue, P2 green, P3 orange
+                for (int k = 0; k < World::PARK_DECKS; k++) {
+                    size_t from[MAT_COUNT];
+                    for (int mm = 0; mm < MAT_COUNT; mm++) from[mm] = B.v[mm].size();
+                    const float H2 = li.ceil_h;
+                    for (int i = 0; i < N; i++) {
+                        float a0 = 2 * PI * i / N, a1 = 2 * PI * (i + 1) / N;
+                        Vec2 d0{std::cos(a0), std::sin(a0)}, d1{std::cos(a1), std::sin(a1)};
+                        auto P = [&](Vec2 d, float r, float y) { return Vec3{c.x + d.x * r, y, c.z + d.z * r}; };
+                        // the helix: one turn per deck, a concrete slab with a curb and a painted centre line
+                        if (k < World::PARK_DECKS - 1) {
+                            float h0 = DK * i / N, h1 = DK * (i + 1) / N;
+                            Vec3 up{0, 1, 0}, dn{0, -1, 0};
+                            B.set_tint(0x9c9a92);
+                            B.emit_quad(MAT_FURN, B.lit(P(d0, R0, h0), up, stone.u0, stone.v0), B.lit(P(d0, R1, h0), up, stone.u1, stone.v0),
+                                        B.lit(P(d1, R1, h1), up, stone.u1, stone.v1), B.lit(P(d1, R0, h1), up, stone.u0, stone.v1));
+                            B.set_tint(0x7a7870);
+                            B.emit_quad(MAT_FURN, B.lit(P(d1, R0, h1 - 0.3f), dn, stone.u0, stone.v1), B.lit(P(d1, R1, h1 - 0.3f), dn, stone.u1, stone.v1),
+                                        B.lit(P(d0, R1, h0 - 0.3f), dn, stone.u1, stone.v0), B.lit(P(d0, R0, h0 - 0.3f), dn, stone.u0, stone.v0));
+                            B.set_tint(0xd8b030); // the yellow line round the middle
+                            float rm = (R0 + R1) * 0.5f;
+                            B.emit_quad(MAT_FURN, B.lit(P(d0, rm - 0.06f, h0 + 0.01f), up, stone.u0, stone.v0), B.lit(P(d0, rm + 0.06f, h0 + 0.01f), up, stone.u1, stone.v0),
+                                        B.lit(P(d1, rm + 0.06f, h1 + 0.01f), up, stone.u1, stone.v1), B.lit(P(d1, rm - 0.06f, h1 + 0.01f), up, stone.u0, stone.v1));
+                            B.clear_tint();
+                        }
+                        // the round outer wall: an opening on every deck (facing +x), a coloured band to say which deck
+                        bool open = a0 < OPEN - 0.01f || a1 > 2 * PI - OPEN + 0.01f;
+                        float wy0 = open ? 2.4f : 0.0f, wy1 = DK;
+                        for (int face = 0; face < 2; face++) {
+                            float r = face ? R1 + WT : R1;
+                            Vec3 n0 = face ? Vec3{d0.x, 0, d0.z} : Vec3{-d0.x, 0, -d0.z}, n1 = face ? Vec3{d1.x, 0, d1.z} : Vec3{-d1.x, 0, -d1.z};
+                            float u0 = a0 * R1 / 2.5f, u1 = a1 * R1 / 2.5f;
+                            Vertex q0 = B.lit(P(d0, r, wy0), n0, u0, 1.0f - wy0 / H2), q1 = B.lit(P(d1, r, wy0), n1, u1, 1.0f - wy0 / H2);
+                            Vertex q2 = B.lit(P(d1, r, wy1), n1, u1, 1.0f - wy1 / H2), q3 = B.lit(P(d0, r, wy1), n0, u0, 1.0f - wy1 / H2);
+                            if (face) B.emit_quad(MAT_WALL, q0, q1, q2, q3); else B.emit_quad(MAT_WALL, q1, q0, q3, q2);
+                            if (!open) {
+                                B.set_tint(BAND[k]);
+                                float by0 = 1.1f, by1 = 1.45f, rr = face ? r + 0.01f : r - 0.01f;
+                                Vertex b0 = B.lit(P(d0, rr, by0), n0, stone.u0, stone.v0), b1 = B.lit(P(d1, rr, by0), n1, stone.u1, stone.v0);
+                                Vertex b2 = B.lit(P(d1, rr, by1), n1, stone.u1, stone.v1), b3 = B.lit(P(d0, rr, by1), n0, stone.u0, stone.v1);
+                                if (face) B.emit_quad(MAT_FURN, b0, b1, b2, b3); else B.emit_quad(MAT_FURN, b1, b0, b3, b2);
+                                B.clear_tint();
+                            }
+                        }
+                        // the deck round the tower (the square of floor outside the round wall), its ceiling over it
+                        auto sq = [&](Vec2 d) { // where the ray from the centre leaves the tower's square of cells
+                            float tx = std::fabs(d.x) > 1e-4f ? (2 * CELL) / std::fabs(d.x) : 1e9f, tz = std::fabs(d.z) > 1e-4f ? (2 * CELL) / std::fabs(d.z) : 1e9f;
+                            return std::min(tx, tz);
+                        };
+                        float e0 = sq(d0), e1 = sq(d1);
+                        Vec3 up{0, 1, 0}, dn{0, -1, 0};
+                        auto fuv = [](Vec3 p, float& u, float& t) { u = p.x / CELL; t = p.z / CELL; };
+                        float fu, ft;
+                        Vec3 f0 = P(d0, R1 + WT, 0), f1 = P(d1, R1 + WT, 0), f2 = P(d1, e1, 0), f3 = P(d0, e0, 0);
+                        Vertex v0, v1, v2, v3;
+                        fuv(f0, fu, ft); v0 = B.lit(f0, up, fu, ft); fuv(f3, fu, ft); v3 = B.lit(f3, up, fu, ft);
+                        fuv(f1, fu, ft); v1 = B.lit(f1, up, fu, ft); fuv(f2, fu, ft); v2 = B.lit(f2, up, fu, ft);
+                        B.emit_quad(MAT_FLOOR, v0, v3, v2, v1);
+                        Vec3 g0 = f0, g1 = f1, g2 = f2, g3 = f3; g0.y = g1.y = g2.y = g3.y = H2;
+                        fuv(g0, fu, ft); v0 = B.lit(g0, dn, fu, ft); fuv(g3, fu, ft); v3 = B.lit(g3, dn, fu, ft);
+                        fuv(g1, fu, ft); v1 = B.lit(g1, dn, fu, ft); fuv(g2, fu, ft); v2 = B.lit(g2, dn, fu, ft);
+                        B.emit_quad(MAT_CEIL, v0, v1, v2, v3);
+                    }
+                    // the core: a round concrete column through every deck
+                    B.set_tint(0xb8b4a8);
+                    B.cyl(MAT_FURN, c.x, c.z, R0, R0, 0, DK, stone, false, false, 2.0f);
+                    B.clear_tint();
+                    // a light in the tower on each deck, on the core
+                    B.quad(MAT_LIGHT, {c.x - 0.3f, 2.5f, c.z + R0 + 0.02f}, {c.x + 0.3f, 2.5f, c.z + R0 + 0.02f}, {c.x + 0.3f, 2.2f, c.z + R0 + 0.02f}, {c.x - 0.3f, 2.2f, c.z + R0 + 0.02f}, 255);
+                    shift(from, DK * k);
+                    (void)sx0; (void)sx1; (void)sz0; (void)sz1;
+                }
             }
     }
     if (id == LevelId::L8) { // 1.5: smooth cave walls. The whole cave (walls, floor, roof) bends through one smooth

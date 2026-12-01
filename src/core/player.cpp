@@ -89,7 +89,7 @@ void player_tick(PlayerState& p, const InputCmd& cmd, const World& world, float 
 
     Vec2 before{p.pos.x, p.pos.z};
     Vec2 pos = before + p.vel * dt;
-    if (!p.noclip) collide_circle(world, pos, PLAYER_RADIUS, world.multi_floor() ? p.pos.y - p.jump : 0.0f); // (1.6: the floor you're on)
+    if (!p.noclip) collide_circle(world, pos, PLAYER_RADIUS, world.multi_floor() ? world.furn_floor(p.pos.y - p.jump) : 0.0f); // (1.6: the floor you're on)
     float floor_h = 0;
     if (world.multi_floor() && !p.noclip) { // 1.4: stairs, walkways, railings (by where your feet would land)
         if (!multi_floor_move(world, before, pos, p.pos.y - p.jump, PLAYER_RADIUS, floor_h)) pos = before;

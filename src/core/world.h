@@ -256,7 +256,18 @@ public:
         if (id_ == LevelId::L0 || id_ == LevelId::L6 || id_ == LevelId::LFun || id_ == LevelId::TSGFar || id_ == LevelId::L1 || id_ == LevelId::TheEnd) return 0;
         return info().pillar_size * 0.5f * 1.1f;
     }
-    bool multi_floor() const { return id_ == LevelId::L33; }
+    bool multi_floor() const { return id_ == LevelId::L33 || id_ == LevelId::L22; }
+    // 1.6: Level 22, three decks of car park 3.2 m apart, joined by round ramp towers: a helix that climbs one
+    // deck per turn, inside a round wall with an opening on every deck (facing +x)
+    static constexpr float PARK_D = 3.2f;
+    static constexpr int PARK_DECKS = 3;
+    static constexpr float PARK_R0 = 1.3f, PARK_R1 = 4.6f; // the core, the outer wall
+    bool park_tower(int cx, int cz, Vec2* centre = nullptr) const; // this cell is part of a ramp tower
+    bool park_tower_at(float x, float z, Vec2& centre) const;
+    // the height furniture collision is measured from: the car park's decks are copies of the ground deck
+    float furn_floor(float y) const { return id_ == LevelId::L22 ? y - std::floor(y / PARK_D + 0.05f) * PARK_D : y; }
+    // entities: where to head to change deck (up or down) from here
+    Vec2 park_route(Vec2 from, float y, bool up) const;
     bool mall_upper(float x, float z) const { return mall_deck(x, z, 1); } // the first-floor walkway is over this point
     bool mall_deck(float x, float z, int floor) const; // 1.6: floor 1 (MALL_G) or floor 2 (2 x MALL_G) walks here
     float mall_stair(float x, float z) const;    // on the stairs: the height of the steps here, else -1

@@ -260,7 +260,7 @@ void App::dev_setup() {
     if (GameSim* sim = session_->sim()) { // poke the sim directly (screenshots / testing)
         PlayerState& p = sim->players[0].st;
         if (dev_.time >= 0) sim->level_time = dev_.time;
-        if (dev_.has_pos) { p.pos.x = dev_.pos_x; p.pos.z = dev_.pos_z; }
+        if (dev_.has_pos) { p.pos.x = dev_.pos_x; p.pos.z = dev_.pos_z; if (dev_.pos_y > 0) p.pos.y = dev_.pos_y; }
         if (dev_.nv) { p.inv[(int)ItemType::NightVision] = 1; p.nv_on = true; }
         if (dev_.at_camp) {
             int pcx = floor_to_int(p.pos.x / CELL), pcz = floor_to_int(p.pos.z / CELL), ccx, ccz;

@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
         else if (a == "--password") dev.password = next();
         else if (a == "--shot") dev.shot_path = next();
         else if (a == "--after") dev.shot_after = (float)std::atof(next());
-        else if (a == "--pos") dev.has_pos = std::sscanf(next(), "%f,%f", &dev.pos_x, &dev.pos_z) == 2;
+        else if (a == "--pos") { int k = std::sscanf(next(), "%f,%f,%f", &dev.pos_x, &dev.pos_z, &dev.pos_y); dev.has_pos = k >= 2; if (k < 3) dev.pos_y = 0; } // (1.6: X,Z or X,Z,Y)
         else if (a == "--yaw") dev.yaw_deg = (float)std::atof(next());
         else if (a == "--pitch") dev.pitch_deg = (float)std::atof(next());
         else if (a == "--walk") dev.walk = (float)std::atof(next());

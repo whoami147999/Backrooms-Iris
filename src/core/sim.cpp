@@ -1008,6 +1008,9 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
         float gy = e.y;
         for (int i = 0; i < IRIS_MAX_PLAYERS; i++)
             if (players[i].active && (Vec2{players[i].st.pos.x, players[i].st.pos.z} - goal).len() < 1.5f) gy = players[i].st.pos.y;
+        if (world.id() == LevelId::L22) { // 1.6: the car park: round the nearest ramp tower
+            if (std::fabs(gy - e.y) > 2.0f) goal = world.park_route(e.pos, e.y, gy > e.y);
+        } else {
         // 1.6: three floors, two flights: take the flight between the floor it's on and the next one toward you
         const float G = World::MALL_G;
         float s = world.mall_stair(e.pos.x, e.pos.z);
@@ -1020,6 +1023,7 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
             int flight = e.y > G + 0.5f ? 1 : 0;
             Vec2 foot = world.mall_stair_end(e.pos, false, flight), head = world.mall_stair_end(e.pos, true, flight);
             goal = (on_stairs || (head - e.pos).len() < 1.2f) ? foot : head;      // to the top, then down
+        }
         }
     }
     Vec2 aim = goal;
@@ -1051,7 +1055,7 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
     step *= world.diff().ent_speed;
     if (step > len) step = len;
     if (len > 1e-4f) e.pos += d * (step / len);
-    if (e.type != EntityType::Smiler) collide_circle(world, e.pos, ent_radius(e.type), world.multi_floor() ? e.y : 0.0f);
+    if (e.type != EntityType::Smiler) collide_circle(world, e.pos, ent_radius(e.type), world.multi_floor() ? world.furn_floor(e.y) : 0.0f);
     if (world.multi_floor()) {
         float h = e.y;
         if (e.type == EntityType::Smiler) { if (world.surface(e.pos.x, e.pos.z, e.y, h)) e.y = h; } // (it drifts through things)

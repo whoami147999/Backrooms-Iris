@@ -451,6 +451,7 @@ bool World::solid(int cx, int cz) const {
         }
         case LevelId::L22: { // parked cars in bays, stairwell cores
             if (near_spawn(cx, cz, 1)) return false;
+            if (park_tower(cx, cz)) return false; // 1.6: the ramp towers stand in the open
             int rx = floor_div(cx, 8), rz = floor_div(cz, 8);
             if (pmod(cx, 8) >= 5 && pmod(cx, 8) <= 6 && pmod(cz, 8) >= 5 && pmod(cz, 8) <= 6 && hash01(seed_, rx, rz, S_LOT) < 0.55f) return true; // stairwell
             int mz = pmod(cz, 4);
@@ -578,7 +579,7 @@ bool World::wall_x(int gx, int cz) const {
             if (std::abs(gx) <= 4 && std::abs(cz) <= 4) return edge_wall_rooms(gx, cz, true);
             return hash01(seed_, gx, cz, S_LINE) < 0.035f;
         case LevelId::L22: // concrete dividing walls here and there
-            if (near_spawn(gx, cz, 2)) return false;
+            if (near_spawn(gx, cz, 2) || park_tower(gx, cz) || park_tower(gx - 1, cz)) return false;
             return edge_wall_l1(gx, cz, true);
         case LevelId::L36: // walls between the gate lounges
             return pmod(gx, AIR_GRID) == 0 && pmod(cz, AIR_GRID) >= 4 && pmod(cz, AIR_GRID) <= 8 && pmod(cz, AIR_GRID) != 6;
@@ -645,6 +646,7 @@ bool World::pillar(int gx, int gz) const {
     switch (id_) {
         case LevelId::L22: { // the car park's grid of columns
             if (pmod(gx, 3) != 0 || pmod(gz, 4) != 0 || near_spawn(gx, gz, 1)) return false;
+            for (int a = -1; a <= 0; a++) for (int b = -1; b <= 0; b++) if (park_tower(gx + a, gz + b)) return false; // (1.6)
             for (int a = -1; a <= 0; a++)
                 for (int b = -1; b <= 0; b++)
                     if (solid(gx + a, gz + b) && block_h(gx + a, gz + b) > 2.0f) return false;
@@ -744,6 +746,7 @@ LightState World::light(int cx, int cz) const {
             return r < 0.18f ? LightState::Flicker : LightState::On;
         }
         case LevelId::L22: {
+            if (park_tower(cx, cz)) { int mx = pmod(cx, 8), mz = pmod(cz, 8); return (mx == 3 && mz == 4) ? LightState::On : LightState::None; } // (1.6: the tower's own light)
             if (pmod(cz, 4) != 0 && pmod(cz, 4) != 3) return LightState::None;
             if ((cx & 1) != 0) return LightState::None;
             if (near_spawn(cx, cz, 1)) return LightState::On;
@@ -1483,7 +1486,7 @@ bool World::outpost_region(int rx, int rz, int& ocx, int& ocz) const {
         for (int b = -1; b <= 1 && ok; b++)
             for (int a = -1; a <= 1 && ok; a++) {
                 int cx = x + a, cz = z + b;
-                if (solid(cx, cz) || exit_cell(cx, cz) || water(cx, cz) || pool(cx, cz) || indoors(cx, cz) || pole(cx, cz) || mall_stair_cell(cx, cz)) ok = false;
+                if (solid(cx, cz) || exit_cell(cx, cz) || water(cx, cz) || pool(cx, cz) || indoors(cx, cz) || pole(cx, cz) || mall_stair_cell(cx, cz) || park_tower(cx, cz)) ok = false;
                 if (ok && a < 1 && (wall_x(cx + 1, cz))) ok = false;
                 if (ok && b < 1 && (wall_z(cx, cz + 1))) ok = false;
             }
@@ -1624,6 +1627,7 @@ ItemType World::container_item(const Furn& f) const {
 }
 
 int World::furniture_raw(int cx, int cz, Furn* out, bool* owner) const {
+    if (id_ == LevelId::L22 && park_tower(cx, cz)) return 0; // 1.6: nothing parked in the ramp towers
     Room room;
     Bldg bd;
     if (building(cx, cz, bd)) { // a building: the front door, the doorways inside, every room furnished
@@ -2627,11 +2631,74 @@ bool World::mall_stair_cell(int cx, int cz) const {
     return mx >= 5 || mx == 0;
 }
 
+// ------------------------------------------------------------------ 1.6: the car park's ramp towers
+bool World::park_tower(int cx, int cz, Vec2* centre) const {
+    if (id_ != LevelId::L22) return false;
+    int rx = floor_div(cx, 8), rz = floor_div(cz, 8), mx = pmod(cx, 8), mz = pmod(cz, 8);
+    if (mx < 2 || mx > 5 || mz < 2 || mz > 5) return false;
+    if (std::abs(rx) <= 0 && std::abs(rz) <= 0) return false;           // not on top of the spawn
+    bool near = std::abs(rx) <= 1 && std::abs(rz) <= 1;
+    if (!(near && rx == 1 && rz == 0) && hash01(seed_, rx, rz, S_LOT + 22) >= 0.28f) return false; // (always one next door)
+    if (centre) *centre = Vec2{(rx * 8 + 4) * CELL, (rz * 8 + 4) * CELL};
+    return true;
+}
+
+bool World::park_tower_at(float x, float z, Vec2& c) const {
+    return park_tower(floor_to_int(x / CELL), floor_to_int(z / CELL), &c);
+}
+
+Vec2 World::park_route(Vec2 from, float y, bool up) const {
+    // already in a tower: keep going round the helix the right way
+    Vec2 c;
+    if (park_tower_at(from.x, from.z, c)) {
+        Vec2 d = from - c;
+        float r = d.len();
+        if (r > PARK_R0 - 0.2f && r < PARK_R1 + 0.2f) {
+            float a = std::atan2(d.z, d.x) + (up ? 0.7f : -0.7f), rm = (PARK_R0 + PARK_R1) * 0.5f;
+            return c + Vec2{std::cos(a) * rm, std::sin(a) * rm};
+        }
+    }
+    // find the nearest tower and make for its opening
+    int cx = floor_to_int(from.x / CELL), cz = floor_to_int(from.z / CELL);
+    float bd = 1e18f; Vec2 best = from;
+    for (int a = -2; a <= 2; a++)
+        for (int b = -2; b <= 2; b++) {
+            int tx = (floor_div(cx, 8) + a) * 8 + 3, tz = (floor_div(cz, 8) + b) * 8 + 3;
+            Vec2 tc;
+            if (!park_tower(tx, tz, &tc)) continue;
+            Vec2 door = tc + Vec2{PARK_R1 + 0.8f, 0};
+            float d = (door - from).len();
+            if (d < bd) { bd = d; best = d < 1.2f ? tc + Vec2{(PARK_R0 + PARK_R1) * 0.5f, up ? 0.6f : -0.6f} : door; }
+        }
+    (void)y;
+    return best;
+}
+
 // 1.6: three floors. Every surface you could be standing on here (the hall floor, either walkway, a
 // flight of stairs); you stand on the one nearest your feet, if it's within a step. Nothing within a step:
 // you can't go there (off the edge of a walkway, into the side of the stairs).
 bool World::surface(float x, float z, float y, float& h) const {
     const float STEP = 0.6f;
+    if (id_ == LevelId::L22) { // 1.6: the car park's decks and ramp towers
+        Vec2 c;
+        float best = 1e9f;
+        auto take = [&](float v) { if (std::fabs(v - y) < std::fabs(best - y)) best = v; };
+        bool tower = park_tower_at(x, z, c);
+        float r = tower ? (Vec2{x, z} - c).len() : 1e9f;
+        if (tower && r < PARK_R0) return false;              // the core
+        if (tower && r <= PARK_R1) {                         // on the helix: one deck per turn
+            float a = std::atan2(z - c.z, x - c.x);
+            if (a < 0) a += 2 * PI;
+            float h0 = PARK_D * a / (2 * PI);
+            for (int k = 0; k < PARK_DECKS - 1; k++) take(h0 + k * PARK_D);
+            if (a < 0.45f || a > 2 * PI - 0.45f) for (int k = 0; k < PARK_DECKS; k++) take(k * PARK_D); // (the openings)
+        } else {
+            for (int k = 0; k < PARK_DECKS; k++) take(k * PARK_D);
+        }
+        if (std::fabs(best - y) > STEP) return false;
+        h = best;
+        return true;
+    }
     float best = 1e9f;
     auto take = [&](float c) { if (std::fabs(c - y) < std::fabs(best - y)) best = c; };
     float s0 = mall_stair_base(x, z);
@@ -2748,7 +2815,7 @@ bool World::exit_on_edge(int gx, int gz, bool vertical) const {
 }
 
 ItemType World::item(int cx, int cz) const {
-    if (near_spawn(cx, cz, 0) || exit_cell(cx, cz) || pole(cx, cz) || mall_stair_cell(cx, cz)) return ItemType::None;
+    if (near_spawn(cx, cz, 0) || exit_cell(cx, cz) || pole(cx, cz) || mall_stair_cell(cx, cz) || park_tower(cx, cz)) return ItemType::None;
     if (solid(cx, cz) && !(id_ == LevelId::L4 && block_h(cx, cz) < 1.0f)) return ItemType::None; // (office desks hold things)
     if (cx < -32000 || cx > 32000 || cz < -32000 || cz > 32000) return ItemType::None; // id range
     // a flashlight waits right next to spawn where you'll need one
@@ -2949,7 +3016,7 @@ const char* note_text(int n) { return n >= 1 && n <= NOTE_COUNT ? NOTES[n - 1] :
 int World::note(int cx, int cz) const {
     if (id_ == LevelId::Hub || greyscale() || near_spawn(cx, cz, 2)) return 0;
     if (hash01(seed_, cx, cz, S_ITEM + 60) >= (id_ == LevelId::TheEnd ? 0.02f : 0.006f)) return 0;
-    if (solid(cx, cz) || exit_cell(cx, cz) || pole(cx, cz) || water(cx, cz) || pool(cx, cz) || mall_stair_cell(cx, cz)) return 0;
+    if (solid(cx, cz) || exit_cell(cx, cz) || pole(cx, cz) || water(cx, cz) || pool(cx, cz) || mall_stair_cell(cx, cz) || park_tower(cx, cz)) return 0;
     if (item(cx, cz) != ItemType::None) return 0;
     return 1 + (int)(hash3(seed_, cx, cz, S_ITEM + 61) % (uint32_t)NOTE_COUNT);
 }
