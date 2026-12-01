@@ -1203,6 +1203,7 @@ static void test_12() {
         } else CHECK(false, "no door in TH3 3ND");
         p = 0;
         for (int i = 0; i < IRIS_MAX_PLAYERS; i++) if (sim.players[i].active) p = i;
+        for (int t = 0; t < 120; t++) sim.tick(1.0f / 60); // (1.6: past the arrival grace)
         if (sim.world.id() == LevelId::TheEnd && sim.nearest_exit({sim.players[p].st.pos.x, sim.players[p].st.pos.z}, ex, &door)) {
             sim.players[p].st.pos = {door.pos.x + door.normal.x * 0.3f, 0, door.pos.z + door.normal.z * 0.3f}; // (in front of it)
             for (int t = 0; t < 5; t++) sim.tick(1.0f / 60);
@@ -1277,6 +1278,62 @@ static void test_16_shots() {
     }
 }
 
+// 1.6: the level-change state machine (no skips, no doubles, locked means locked)
+static void test_16_transit() {
+    GameSim sim(21);
+    sim.auto_spawn = false;
+    sim.start_level(LevelId::L0, 21);
+    int a = sim.add_player("A"), b = sim.add_player("B");
+    using R = GameSim::ExitResult;
+    ExitDoor door; Vec2 ex;
+    Vec3 sp = sim.world.spawn_point();
+    CHECK(sim.nearest_exit({sp.x, sp.z}, ex, &door), "no exit on level 0");
+    auto put = [&](int i, float off) {
+        PlayerState& st = sim.players[i].st;
+        st.pos.x = door.pos.x + door.normal.x * off; st.pos.z = door.pos.z + door.normal.z * off;
+    };
+    // bad ids, a client slot that isn't there
+    CHECK(sim.request_level((LevelId)200) == R::BadLevel, "a junk level id went through");
+    CHECK(sim.request_exit(7, door) == R::BadPlayer && sim.request_exit(-1, door) == R::BadPlayer, "a missing player opened an exit");
+    // behind the wall and too far don't count
+    if (door.side >= 0) { put(a, -0.3f); CHECK(sim.request_exit(a, door) == R::WrongSide, "walked through the door from behind the wall"); }
+    put(a, 3.0f); CHECK(sim.request_exit(a, door) == R::TooFar, "opened the exit from 3 m away");
+    // locked until the objective is done, and ticking at the door doesn't skip
+    sim.objective.required = true; sim.objective.done = false;
+    put(a, 0.3f);
+    CHECK(sim.request_exit(a, door) == R::Locked, "a locked exit opened");
+    for (int t = 0; t < 120; t++) sim.tick(1.0f / 60);
+    CHECK(sim.transitions == 0 && sim.world.id() == LevelId::L0, "skipped a level through a locked door");
+    // open: two players hit it in the same tick, and keep standing in it -> exactly one change
+    sim.objective.done = true;
+    put(a, 0.3f); put(b, 0.25f);
+    CHECK(sim.request_exit(a, door) == R::Ok, "the open exit didn't take");
+    CHECK(sim.request_exit(b, door) == R::Busy, "a second touch while changing level wasn't refused");
+    CHECK(sim.request_level(LevelId::L5) == R::Busy, "a level request mid-change wasn't refused");
+    LevelId want = sim.world.info().next;
+    sim.tick(1.0f / 60);
+    CHECK(sim.transitions == 1 && sim.world.id() == want, "the exit should take everyone to the next level once");
+    CHECK(sim.transit == GameSim::Transit::Resumed, "no grace after arriving");
+    // everybody was put at the new spawn, not left where the old door was
+    Vec3 ns = sim.world.spawn_point();
+    for (int i : {a, b}) {
+        const PlayerState& st = sim.players[i].st;
+        CHECK((Vec2{st.pos.x, st.pos.z} - Vec2{ns.x, ns.z}).len() < 6.0f, "player %d wasn't moved to the new spawn", i);
+    }
+    // during the grace an exit can't fire, even if one is right there
+    ExitDoor d2; Vec2 e2;
+    if (sim.nearest_exit({ns.x, ns.z}, e2, &d2)) {
+        sim.objective.done = true;
+        PlayerState& st = sim.players[a].st; st.pos.x = d2.pos.x + d2.normal.x * 0.3f; st.pos.z = d2.pos.z + d2.normal.z * 0.3f;
+        CHECK(sim.request_exit(a, d2) == R::Grace, "an exit fired right after arriving");
+        st.pos = ns; // (step away again)
+    }
+    for (int t = 0; t < 120; t++) sim.tick(1.0f / 60);
+    CHECK(sim.transit == GameSim::Transit::Normal, "the grace never ended");
+    CHECK(sim.transitions <= 2, "more level changes than doors touched (%u)", sim.transitions);
+    std::printf("  1.6: shot sounds for every weapon, level changes (locked, wrong side, doubles, grace, bad ids) ok\n");
+}
+
 int main() {
     test_determinism();
     test_connectivity();
@@ -1303,6 +1360,7 @@ int main() {
     test_14();
     test_15();
     test_16_shots();
+    test_16_transit();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;

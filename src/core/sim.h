@@ -132,6 +132,18 @@ public:
 
     explicit GameSim(uint32_t seed = 1) : rng_(seed ? seed : 1) {}
 
+    // 1.6: level changes go through one state machine, so a door can't fire twice, a locked door can't
+    // be walked through from behind, and nothing triggers mid-load.
+    //   Normal -> (touch checked) -> Requested -> (host approves at the end of the tick) -> Loading
+    //   -> (world built, everyone put at the spawn) -> Resumed (a short grace, no exits) -> Normal
+    enum class Transit : uint8_t { Normal, Requested, Loading, Resumed };
+    enum class ExitResult : uint8_t { Ok, Locked, WrongSide, TooFar, BadPlayer, BadLevel, Busy, Grace };
+    Transit transit = Transit::Normal;
+    float transit_t = 0;          // seconds in the current state (Resumed counts the grace)
+    uint32_t transitions = 0;     // levels changed this run (tests check there are no doubles)
+    ExitResult request_exit(int player, const ExitDoor& door); // a player walked into this door
+    ExitResult request_level(LevelId id, int player = -1);     // host / sandbox: go to a level
+
     void start_level(LevelId id, uint32_t seed);
     void next_level();
     int add_player(const std::string& name);  // -1 when full

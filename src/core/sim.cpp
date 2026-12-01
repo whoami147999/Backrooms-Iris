@@ -194,6 +194,7 @@ void GameSim::start_level(LevelId id, uint32_t seed) {
     picked_order.clear();
     spawn_t_ = 0;
     pending_level_ = LevelId::COUNT;
+    transit = Transit::Normal; transit_t = 0; // (the tick that changed levels sets Resumed after this)
     outposts_up.clear();
     if (id != LevelId::TheEnd) { escaped = false; won_t = 0; }
     int n = 0;
@@ -340,7 +341,35 @@ void GameSim::complete_objective() {
     event(std::string("OBJECTIVE COMPLETE. EVERYONE GETS ") + pk.name);
 }
 
-void GameSim::next_level() { pending_level_ = world.info().next; }
+void GameSim::next_level() { request_level(world.info().next); }
+
+GameSim::ExitResult GameSim::request_level(LevelId id, int player) {
+    if ((int)id < 0 || id >= LevelId::COUNT) return ExitResult::BadLevel;
+    if (player >= IRIS_MAX_PLAYERS || (player >= 0 && !players[player].active)) return ExitResult::BadPlayer;
+    if (transit == Transit::Requested || transit == Transit::Loading) return ExitResult::Busy;
+    pending_level_ = id;
+    transit = Transit::Requested;
+    transit_t = 0;
+    return ExitResult::Ok;
+}
+
+GameSim::ExitResult GameSim::request_exit(int i, const ExitDoor& door) {
+    if (i < 0 || i >= IRIS_MAX_PLAYERS || !players[i].active || !players[i].st.alive) return ExitResult::BadPlayer;
+    if (transit == Transit::Requested || transit == Transit::Loading) return ExitResult::Busy;
+    if (transit == Transit::Resumed) return ExitResult::Grace;
+    const PlayerState& p = players[i].st;
+    Vec2 rel = Vec2{p.pos.x, p.pos.z} - door.pos;
+    if (rel.len() >= 0.72f) return ExitResult::TooFar;
+    // only from the front: the door sits on the wall line, so standing behind the wall in the next room
+    // used to count as walking through it
+    if (door.side >= 0 && rel.x * door.normal.x + rel.z * door.normal.z <= 0.02f) return ExitResult::WrongSide;
+    if (objective.required && !objective.done && !sandbox) return ExitResult::Locked;
+    if (world.id() == LevelId::TheEnd) { // the last door. for real this time.
+        if (!escaped) { escaped = true; won_t = 0; event(players[i].name + " OPENED THE LAST DOOR. YOU MADE IT OUT."); }
+        return ExitResult::Ok;
+    }
+    return request_level(world.info().next, i);
+}
 
 int GameSim::add_player(const std::string& name) {
     for (int i = 0; i < IRIS_MAX_PLAYERS; i++) {
@@ -913,20 +942,9 @@ void GameSim::update_player_stats(int i, float dt) {
         for (int dx = -1; dx <= 1; dx++) {
             ExitDoor door;
             if (!world.exit_door(cx + dx, cz + dz, &door)) continue;
-            Vec2 rel = Vec2{p.pos.x, p.pos.z} - door.pos;
-            // 1.5: only from the front. The door sits on the wall line, so standing just behind the wall in
-            // the next room used to count as walking through it (you'd skip a level without seeing a door)
-            bool in_front = door.side < 0 || rel.x * door.normal.x + rel.z * door.normal.z > 0.02f;
-            if (rel.len() < 0.72f && in_front) { // walk into the door
-                if (objective.required && !objective.done && !sandbox) { // locked until the job's done
-                    if (level_time - exit_msg_t_[i] > 3.0f) { toast(i, "IT'S LOCKED. " + objective_text(objective)); exit_msg_t_[i] = level_time; }
-                    continue;
-                }
-                if (world.id() == LevelId::TheEnd) { // the last door. for real this time.
-                    if (!escaped) { escaped = true; won_t = 0; event(sp.name + " OPENED THE LAST DOOR. YOU MADE IT OUT."); }
-                    continue;
-                }
-                pending_level_ = world.info().next;
+            ExitResult r = request_exit(i, door); // 1.6: the transition state machine checks everything
+            if (r == ExitResult::Locked && level_time - exit_msg_t_[i] > 3.0f) {
+                toast(i, "IT'S LOCKED. " + objective_text(objective)); exit_msg_t_[i] = level_time;
             }
         }
 }
@@ -1788,9 +1806,19 @@ void GameSim::tick(float dt) {
         spawn_entities();
         spawn_t_ = 2.0f;
     }
-    if (pending_level_ != LevelId::COUNT) {
+    // 1.6: the host approves the request here, once per tick, then loads and puts everyone at the spawn
+    transit_t += dt;
+    if (transit == Transit::Requested && pending_level_ != LevelId::COUNT) {
         LevelId next = pending_level_;
+        transit = Transit::Loading;
         start_level(next, mix32(world.seed() + 0x51ed27u));
+        transitions++;
+        transit = Transit::Resumed; // start_level put everyone at the new spawn
+        transit_t = 0;
+    } else if (transit == Transit::Resumed && transit_t > 1.5f) {
+        transit = Transit::Normal;
+    } else if (transit == Transit::Requested) {
+        transit = Transit::Normal; // nothing to load (shouldn't happen)
     }
 }
 
