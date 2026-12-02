@@ -1,6 +1,6 @@
 # Blender assets
 
-Props are modelled in Python (`assets.py`, helpers in `lib.py`) and baked into `src/client/baked_models.h`, which is
+The 26 props are modelled in Python (`assets.py`, helpers in `lib.py`) and baked into `src/client/baked_models.h`, which is
 committed so a normal build needs no Blender.
 
     python -m venv venv && venv/bin/pip install bpy     # Python 3.11 to 3.13

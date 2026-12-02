@@ -361,6 +361,18 @@ struct Builder {
             case FurnKind::Bin: name = "Bin"; break;
             case FurnKind::Desk: name = "Desk"; break;
             case FurnKind::Couch: name = "Couch"; break;
+            case FurnKind::Table: name = "Table"; break;
+            case FurnKind::Cabinet: name = "Cabinet"; break;
+            case FurnKind::Fridge: name = "Fridge"; break;
+            case FurnKind::Car: name = "Car"; break;
+            case FurnKind::Counter: name = "Counter"; break;
+            case FurnKind::Sofa: name = "Sofa"; break;
+            case FurnKind::Toilet: name = "Toilet"; break;
+            case FurnKind::Bathtub: name = "Bathtub"; break;
+            case FurnKind::Sink: name = "Sink"; break;
+            case FurnKind::Stove: name = "Stove"; break;
+            case FurnKind::Tv: name = "Tv"; break;
+            case FurnKind::Bookcase: name = "Bookcase"; break;
             default: return false;
         }
         static int cache[16]; static bool init = false; (void)cache; (void)init;

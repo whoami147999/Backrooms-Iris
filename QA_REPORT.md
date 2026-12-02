@@ -225,3 +225,12 @@ on Levels 11, 70 and 188 to the top.
 
 - The Thing (Level 7) and the Level 188 window entities.
 - Vita hardware testing of any of this. The Vita build is made by CI.
+
+# Version 1.7.1
+
+### QA-22 More Blender props (S3)
+
+Twelve furniture pieces (table, cabinet, fridge, car, counter, sofa, toilet, bathtub, sink, stove, TV, bookcase) come
+from the Blender pipeline instead of the old box models. Triangle counts are 140 to 920 each; the car is the
+heaviest. Per-chunk vertex counts rose by about 20 percent on Level 11 and TSG 4F0UR (average 17k to 22k on
+Level 11) and were unchanged elsewhere. Checked with a chunk budget tool and screenshots. Not checked on a Vita.
