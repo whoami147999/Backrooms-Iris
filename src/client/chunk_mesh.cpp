@@ -2978,7 +2978,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
             const size_t nv = vs.size(), ni = is.size();
             std::vector<char> skip(nv, 0);
             for (const NoCopy& nc : no_copy) if (nc.mat == mm) for (size_t q = nc.v0; q < nc.v1 && q < nv; q++) skip[q] = 1;
-            for (int k = 1; k < World::PARK_DECKS; k++) {
+            for (int k = 1; k < W.decks(); k++) {
                 uint32_t base = (uint32_t)vs.size();
                 for (size_t q = 0; q < nv; q++) { Vertex v = vs[q]; v.y += DK * k; vs.push_back(v); }
                 for (size_t t = 0; t + 2 < ni; t += 3) {
@@ -2997,7 +2997,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 const int N = 36;
                 const float sx0 = c.x - 2 * CELL, sx1 = c.x + 2 * CELL, sz0 = c.z - 2 * CELL, sz1 = c.z + 2 * CELL;
                 static const uint32_t BAND[3] = {0x3a6ad0, 0x3aa050, 0xd08a2a}; // P1 blue, P2 green, P3 orange
-                for (int k = 0; k < World::PARK_DECKS; k++) {
+                for (int k = 0; k < W.decks(); k++) {
                     size_t from[MAT_COUNT];
                     for (int mm = 0; mm < MAT_COUNT; mm++) from[mm] = B.v[mm].size();
                     const float H2 = li.ceil_h;
@@ -3006,7 +3006,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         Vec2 d0{std::cos(a0), std::sin(a0)}, d1{std::cos(a1), std::sin(a1)};
                         auto P = [&](Vec2 d, float r, float y) { return Vec3{c.x + d.x * r, y, c.z + d.z * r}; };
                         // the helix: one turn per deck, a concrete slab with a curb and a painted centre line
-                        if (k < World::PARK_DECKS - 1 && id == LevelId::L5) { // 1.6.1: the hotel's tower is a carpeted spiral stair
+                        if (k < W.decks() - 1 && id == LevelId::L5) { // 1.6.1: the hotel's tower is a carpeted spiral stair
                             float h0 = DK * i / N, h1 = DK * (i + 1) / N;
                             Vec3 up{0, 1, 0}, dn{0, -1, 0}, rise{-d0.z, 0, d0.x};
                             B.set_tint(0x8a2a2a);
@@ -3021,7 +3021,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                             B.set_tint(0xc8a050); // a brass handrail on the core
                             B.tube(MAT_PROP, P(d0, R0 + 0.06f, h0 + 0.95f), P(d1, R0 + 0.06f, h1 + 0.95f), 0.025f, stone, 0.4f);
                             B.clear_tint();
-                        } else if (k < World::PARK_DECKS - 1) {
+                        } else if (k < W.decks() - 1) {
                             float h0 = DK * i / N, h1 = DK * (i + 1) / N;
                             Vec3 up{0, 1, 0}, dn{0, -1, 0};
                             B.set_tint(0x9c9a92);

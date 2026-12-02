@@ -198,3 +198,30 @@ Fix: decals blend (stains and mould about half opaque, cracks 70 percent), and t
 take the decal's own average colour so filtering can't darken the edge.
 
 Verification: before and after screenshots on a PC in the Vita-style render path. Not tested on Vita hardware.
+
+# Version 1.7
+
+### QA-19 VHS filter looked like heavy scanlines (S3)
+
+Cause: the camcorder pass was a scanline overlay and a flat blur. Fix: a recipe from how VHS works (see the
+README). The Vita overlay is lighter. Verified by screenshots on a PC with the camcorder on, and in the
+Vita-style path. Not tested on Vita hardware.
+
+### QA-20 Mall hitboxes and sameness (S2)
+
+I could not reproduce a stuck spot after the 1.6 fix: 400 random walks over all three floors end with nobody
+stuck. What I found instead was that the layout repeated, so 1.7 adds seven block types and tests that every
+cell is reachable on 60 seeds (`test_17_mall`). If a specific spot still snags, send the level seed and the
+coordinates from the dev menu.
+
+### QA-21 Upper floors (S3, feature)
+
+City buildings and Level 188's hotel ring have storeys joined by a spiral stair. While building it the stair was
+found to be unclimbable three times over (the ground floor was still counted under the flight, the landing
+overlapped the foot of the stair, and the floor under the next turn was missing). `test_17_stairs` walks one stair
+on Levels 11, 70 and 188 to the top.
+
+### Not done in 1.7
+
+- The Thing (Level 7) and the Level 188 window entities.
+- Vita hardware testing of any of this. The Vita build is made by CI.

@@ -448,7 +448,8 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
     float breathe = std::sin(time * 1.6f + e.id) * 0.012f;
     const int seg = std::max(4, (int)std::lround((s_.mesh_detail >= 2 ? 10 : 6) * s_.entity_detail));
     ModelBuilder m(dyn_, seg);
-    const float gy = w.multi_floor() ? e.y : w.floor_y(e.pos.x, e.pos.z); // pools and hills (the mall: which floor)
+    float gy = w.multi_floor() ? e.y : w.floor_y(e.pos.x, e.pos.z); // pools and hills (the mall: which floor)
+    if (e.type == EntityType::Deathmoth) gy += 1.05f + std::sin(time * 2.1f + e.id) * 0.06f; // (it hovers)
     m.place(e.pos, e.yaw, gy);
     m.set_light(light, {0.35f, 0.85f, 0.45f});
     bool stunned = e.state == EntState::Stunned;
@@ -614,6 +615,114 @@ void Renderer::draw_entity(const World& w, const DrawEntity& e, float time) {
                     m.capsule({sd * 0.05f, py + T * 0.9f, fz * 0.88f}, {sd * 0.085f, py + T * 0.55f, fz + 0.004f}, 0.012f, 0.016f, {0.1f, 0.1f, 0.115f}, false);
             }
             m.pop_pose();
+            break;
+        }
+        case EntityType::Deathmoth: {
+            // 1.7 (modelled to the wiki's Entity 4): a dog-sized moth, grey coarse hair, dark brown carapace, four ragged wings
+            // that beat fast, feathered antennae, a needle for a mouth. It hovers about a metre up.
+            const bool female = (e.id % 3u) == 0;
+            Rgb shell{0.23f, 0.16f, 0.12f}, fur{0.55f, 0.55f, 0.53f}, wing{0.5f, 0.5f, 0.47f}, wing2{0.36f, 0.35f, 0.33f};
+            float beat = std::sin(time * (female ? 22.0f : 30.0f) + e.id) * 0.75f;
+            float s = female ? 1.0f : 0.8f;
+            m.push_pose({0, 0, 0}, ease(ps.lean, e.state == EntState::Chase ? 0.35f : 0.0f, 6.0f));
+            m.ellipsoid({0, 0, -0.18f * s}, {0.1f * s, 0.1f * s, 0.24f * s}, shell);                 // abdomen
+            for (int sg = 0; sg < 4; sg++) m.ellipsoid({0, 0.0f, (-0.1f - sg * 0.1f) * s}, {0.105f * s, 0.105f * s, 0.012f}, {0.36f, 0.3f, 0.24f}, 0.6f); // segments
+            m.ellipsoid({0, 0.02f, 0.06f * s}, {0.1f * s, 0.095f * s, 0.12f * s}, fur);              // thorax
+            m.ellipsoid({0, 0.03f, 0.2f * s}, {0.055f * s, 0.055f * s, 0.055f * s}, shell);          // head
+            for (int sd = -1; sd <= 1; sd += 2) {
+                m.ellipsoid({sd * 0.04f * s, 0.05f, 0.235f * s}, {0.028f * s, 0.032f * s, 0.022f * s}, {0.02f, 0.02f, 0.02f}, 0.7f); // compound eyes
+                m.capsule({sd * 0.02f, 0.07f, 0.23f * s}, {sd * 0.11f * s, 0.2f, 0.34f * s}, 0.006f, 0.004f, shell, false);          // antennae
+                for (int f = 0; f < 3; f++) m.capsule({sd * (0.07f + f * 0.014f) * s, 0.13f + f * 0.02f, (0.28f + f * 0.02f) * s}, {sd * (0.1f + f * 0.016f) * s, 0.2f, (0.32f + f * 0.02f) * s}, 0.004f, 0.002f, fur, false);
+                // forewing and hindwing: flat triangles that rotate about the shoulder
+                float a = beat * (female ? 0.5f : 0.6f);
+                Vec3 sh{sd * 0.08f * s, 0.07f, 0.08f * s};
+                Vec3 tip{sd * std::cos(a) * 0.42f * s, 0.07f + std::sin(a) * 0.42f * s, -0.04f * s};
+                Vec3 back{sd * std::cos(a) * 0.3f * s, 0.07f + std::sin(a) * 0.3f * s, -0.34f * s};
+                Vec3 nrm{0, 1, 0};
+                m.tri(sh, nrm, tip, nrm, back, nrm, wing);
+                m.tri(sh, nrm * -1.0f, back, nrm * -1.0f, tip, nrm * -1.0f, wing);
+                Vec3 tip2{sd * std::cos(a * 0.8f) * 0.34f * s, 0.07f + std::sin(a * 0.8f) * 0.34f * s, -0.22f * s};
+                m.tri(sh, nrm, back, nrm, tip2, nrm, wing2);
+                m.tri(sh, nrm * -1.0f, tip2, nrm * -1.0f, back, nrm * -1.0f, wing2);
+                for (int lg = 0; lg < 3; lg++) { // six clawed legs tucked under
+                    Vec3 top{sd * 0.06f * s, -0.05f, (0.12f - lg * 0.1f) * s};
+                    m.capsule(top, top + Vec3{sd * 0.07f, -0.17f, 0.02f - lg * 0.02f}, 0.012f, 0.006f, shell, false);
+                }
+            }
+            m.cone({0, 0.0f, 0.24f * s}, {0, -0.03f, 0.36f * s}, 0.008f, {0.15f, 0.12f, 0.1f}); // the needle
+            m.pop_pose();
+            break;
+        }
+        case EntityType::DeathRat: {
+            // 1.7 (Entity 24): a house rat, black fur, two brown horns with red glowing tips
+            Rgb fur{0.09f, 0.07f, 0.06f}, horn{0.38f, 0.22f, 0.12f}, tail{0.35f, 0.24f, 0.22f};
+            float run = e.state == EntState::Chase ? 1.0f : stride;
+            float y0 = 0.1f;
+            m.ellipsoid({0, y0 + 0.02f, -0.02f}, {0.07f, 0.065f, 0.17f}, fur);
+            m.ellipsoid({0, y0 + 0.02f, 0.15f}, {0.05f, 0.05f, 0.07f}, fur);
+            m.cone({0, y0 + 0.01f, 0.2f}, {0, y0 - 0.005f, 0.285f}, 0.035f, fur);                     // snout
+            m.ellipsoid({0, y0 - 0.005f, 0.285f}, {0.012f, 0.012f, 0.012f}, {0.5f, 0.25f, 0.25f}, 0.5f);
+            for (int sd = -1; sd <= 1; sd += 2) {
+                m.ellipsoid({sd * 0.03f, y0 + 0.06f, 0.17f}, {0.018f, 0.018f, 0.012f}, {0.7f, 0.05f, 0.04f}, 0.6f); // eyes
+                m.ellipsoid({sd * 0.055f, y0 + 0.07f, 0.1f}, {0.025f, 0.03f, 0.008f}, {0.45f, 0.3f, 0.3f}, 0.6f);   // ears
+                Vec3 hb{sd * 0.03f, y0 + 0.07f, 0.13f};
+                m.cone(hb, hb + Vec3{sd * 0.03f, 0.09f, -0.02f}, 0.014f, horn);                          // horns
+                m.ellipsoid(hb + Vec3{sd * 0.03f, 0.09f, -0.02f}, {0.011f, 0.011f, 0.011f}, {1.0f, 0.2f + 0.2f * std::sin(time * 6.0f + sd), 0.1f}, 0.5f); // the red tips
+                for (int lg = 0; lg < 2; lg++) {
+                    float ph = e.anim * 1.6f + (lg ? PI : 0.0f) + (sd > 0 ? PI * 0.5f : 0.0f);
+                    float fz = (lg ? -0.1f : 0.1f) + std::sin(ph) * 0.05f * run;
+                    m.capsule({sd * 0.05f, y0 + 0.01f, lg ? -0.1f : 0.1f}, {sd * 0.06f, 0.0f, fz}, 0.012f, 0.008f, fur, false);
+                }
+            }
+            for (int sg = 0; sg < 5; sg++) { // tail: five links that sway
+                float t0 = sg * 0.07f, sway = std::sin(time * 5.0f + sg * 0.7f) * 0.03f * (sg + 1);
+                Vec3 a{sway * (sg ? 1 : 0), y0 + 0.01f - sg * 0.004f, -0.19f - t0};
+                m.capsule(a, a + Vec3{std::sin(time * 5.0f + (sg + 1) * 0.7f) * 0.03f * (sg + 2) - sway * (sg ? 1 : 0), -0.004f, -0.07f}, 0.009f - sg * 0.001f, 0.007f - sg * 0.001f, tail, false);
+            }
+            break;
+        }
+        case EntityType::Duller: {
+            // 1.7 (Entity 6): 2.2 m, dark grey, thin, no face, arms far too long, an unsteady walk
+            Humanoid h;
+            h.bare_head = false;
+            h.leg = 1.15f; h.torso = 0.85f; h.neck = 0.18f; h.hip_w = 0.1f; h.shoulder_w = 0.2f;
+            h.upper_arm = 0.85f; h.forearm = 0.95f; h.limb_r = 0.05f; h.arm_r = 0.035f;
+            h.chest = {0.17f, 0.3f, 0.1f}; h.belly = {0.13f, 0.28f, 0.09f}; h.head = {0.09f, 0.14f, 0.1f};
+            Rgb sk{0.24f, 0.24f, 0.26f};
+            h.skin = sk; h.top = sk; h.legs = {0.2f, 0.2f, 0.22f}; h.feet = {0.15f, 0.15f, 0.16f}; h.hands = {0.28f, 0.26f, 0.3f}; h.has_hair = false;
+            h.phase = e.anim; h.stride_len = 1.0f / 1.6f; h.stride = std::min(1.0f, stride * 1.2f); h.arm_swing = 0.25f;
+            h.arm_forward = ease(ps.arms, e.state == EntState::Chase ? 0.25f : 0.0f, 4.0f);
+            h.lean = 0.08f + std::sin(time * 0.9f + e.id) * 0.05f; h.head_tilt = 0.18f; // swaying, head cocked
+            h.build(m);
+            m.push_pose(h.head_c, h.head_tilt);
+            for (int sd = -1; sd <= 1; sd += 2) m.ellipsoid(h.head_c + Vec3{sd * 0.035f, h.head.y * 0.2f, h.head.z * 0.9f}, {0.018f, 0.025f, 0.01f}, {0.12f, 0.1f, 0.14f}, 0.6f); // shallow dents where eyes would be
+            m.pop_pose();
+            break;
+        }
+        case EntityType::Crawler: {
+            // 1.7 (Entity 17): a stage five infected person: cut off at the waist, hauling itself along on long arms,
+            // white fungus over the shoulders, sharpened nails
+            Rgb skin{0.55f, 0.42f, 0.36f}, burnt{0.18f, 0.12f, 0.1f}, fungus{0.91f, 0.9f, 0.85f}, flesh{0.45f, 0.06f, 0.05f};
+            float drag = std::sin(e.anim * 1.5f) * 0.5f * (e.speed > 0.1f ? 1.0f : 0.15f);
+            float y0 = 0.2f + std::sin(time * 9.0f + e.id) * 0.006f * (e.state == EntState::Chase ? 1.0f : 0.0f);
+            m.ellipsoid({0, y0, 0.0f}, {0.2f, 0.15f, 0.34f}, skin);                      // torso
+            m.ellipsoid({0, y0 + 0.07f, 0.15f}, {0.22f, 0.13f, 0.2f}, burnt, 0.8f);      // charred back
+            m.cone({0, y0 - 0.02f, -0.3f}, {0, y0 - 0.1f, -0.52f}, 0.16f, flesh);        // the ragged stump
+            m.ellipsoid({0, y0 + 0.06f, 0.4f}, {0.13f, 0.14f, 0.14f}, skin);             // head
+            for (int sd = -1; sd <= 1; sd += 2) {
+                m.ellipsoid({sd * 0.05f, y0 + 0.1f, 0.5f}, {0.025f, 0.02f, 0.012f}, {0.75f, 0.05f, 0.05f}, 0.6f); // bloodshot eyes
+                float ph = e.anim * 1.5f + (sd > 0 ? PI : 0.0f);
+                Vec3 sh{sd * 0.2f, y0 + 0.06f, 0.2f};
+                Vec3 hand{sd * 0.3f, 0.03f, 0.55f + std::sin(ph) * 0.3f * (0.3f + drag * drag * 2.0f)};
+                Vec3 elbow{sd * 0.42f, y0 + 0.02f, (sh.z + hand.z) * 0.5f - 0.05f};
+                m.capsule(sh, elbow, 0.05f, 0.04f, skin, true);
+                m.capsule(elbow, hand, 0.04f, 0.03f, skin, true);
+                for (int n = -1; n <= 1; n++) m.cone(hand + Vec3{n * 0.012f, 0, 0.015f}, hand + Vec3{n * 0.02f, -0.01f, 0.11f}, 0.007f, {0.85f, 0.82f, 0.7f}); // nails
+                m.ellipsoid(sh + Vec3{sd * 0.03f, 0.07f, 0.0f}, {0.1f, 0.06f, 0.1f}, fungus, 0.8f); // fungus on the shoulder
+            }
+            m.ellipsoid({0.05f, y0 + 0.17f, 0.02f}, {0.09f, 0.04f, 0.12f}, fungus, 0.8f);
+            m.ellipsoid({-0.06f, y0 + 0.14f, 0.28f}, {0.06f, 0.035f, 0.07f}, fungus, 0.8f);
+            m.ellipsoid({0.0f, y0 + 0.18f + std::sin(time * 3.0f) * 0.004f, -0.12f}, {0.05f, 0.03f, 0.05f}, {1.0f, 0.55f, 0.15f}, 0.5f); // an ember
             break;
         }
         case EntityType::Faceling: {

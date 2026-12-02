@@ -36,6 +36,7 @@ public:
     // a ring around an axis (seals, cuffs, tape, the rim of a lens)
     void torus(Vec3 c, Vec3 axis, float R, float r, Rgb col);
     int seg() const { return seg_; }
+    void tri(Vec3 a, Vec3 na, Vec3 b, Vec3 nb, Vec3 c, Vec3 nc, Rgb col); // 1.7: one flat triangle (moth wings)
 
 private:
     struct Pose { Vec3 pivot; float cp, sp, cy, sy, cr, sr; };
@@ -49,7 +50,6 @@ private:
     std::vector<Pose> poses_;
     Vec3 xf_point(Vec3 p) const;
     Vec3 xf_dir(Vec3 n) const;
-    void tri(Vec3 a, Vec3 na, Vec3 b, Vec3 nb, Vec3 c, Vec3 nc, Rgb col);
     void quad(Vec3 a, Vec3 na, Vec3 b, Vec3 nb, Vec3 c, Vec3 nc, Vec3 d, Vec3 nd, Rgb col);
     uint8_t shade(Vec3 n_world, float base) const;
 };

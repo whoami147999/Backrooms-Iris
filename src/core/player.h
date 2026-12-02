@@ -40,7 +40,8 @@ struct PerkInfo { const char* name; const char* text; };
 const PerkInfo& perk_info(Perk p);
 
 enum class DeathCause : uint8_t { None, Bacteria, Hound, Smiler, SkinStealer, Partygoer, Sanity, MemoryJuice,
-                                  Landlord, Faceling, Mangled, Animation, Heat, Cold, Toxic, LAST = Toxic };
+                                  Landlord, Faceling, Mangled, Animation, Heat, Cold, Toxic,
+                                  Deathmoth, DeathRat, Duller, Crawler, LAST = Crawler };
 const char* death_text(DeathCause c);
 
 struct PlayerState {

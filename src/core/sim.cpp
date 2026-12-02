@@ -17,6 +17,10 @@ float entity_max_hp(EntityType t) {
         case EntityType::Partygoer: return 100;
         case EntityType::Faceling: return 70;
         case EntityType::Animation: return 90;
+        case EntityType::Deathmoth: return 30;
+        case EntityType::DeathRat: return 25;
+        case EntityType::Duller: return 90;
+        case EntityType::Crawler: return 60;
         default: return 1e9f; // a smile can't be shot (and neither can the Landlord)
     }
 }
@@ -35,6 +39,10 @@ const char* entity_name(EntityType t) {
         case EntityType::FallenAngel: return "FALLEN ANGEL";
         case EntityType::MegMedic: return "M.E.G. MEDIC";
         case EntityType::MegScout: return "M.E.G. SCOUT";
+        case EntityType::Deathmoth: return "DEATHMOTH";
+        case EntityType::DeathRat: return "DEATH RAT";
+        case EntityType::Duller: return "DULLER";
+        case EntityType::Crawler: return "CRAWLER";
         default: return "?";
     }
 }
@@ -59,8 +67,8 @@ std::vector<Population> population(LevelId id, bool night) {
         case LevelId::L1: return {{EntityType::Hound, 3}, {EntityType::Smiler, 1}};  // Wikidot
         case LevelId::L2: return {{EntityType::Hound, 2}, {EntityType::Smiler, 2}};
         case LevelId::L3: return {{EntityType::Hound, 2}, {EntityType::Smiler, 2}};
-        case LevelId::L4: return {{EntityType::Hound, 1}};                           // Hounds (and Dullers) on Wikidot
-        case LevelId::L5: return {{EntityType::Hound, 2}, {EntityType::SkinStealer, 1}}; // (Deathmoths too, which we don't have)
+        case LevelId::L4: return {{EntityType::Hound, 1}, {EntityType::Duller, 1}};  // Hounds and Dullers (Wikidot)
+        case LevelId::L5: return {{EntityType::Hound, 2}, {EntityType::SkinStealer, 1}, {EntityType::Deathmoth, 2}};
         case LevelId::L6: return {};                                                 // nothing found there (Wikidot)
         case LevelId::L7: return {};                                                 // only The Thing (we don't have it)
         case LevelId::L8: return {{EntityType::Smiler, 2}};                          // Smilers in one cave area (Wikidot)
@@ -76,7 +84,7 @@ std::vector<Population> population(LevelId id, bool night) {
         case LevelId::L33: return {{EntityType::SkinStealer, 2}, {EntityType::Smiler, 1}, {EntityType::Hound, 1}}; // Wikidot
         case LevelId::L36: return {{EntityType::Smiler, 2}, {EntityType::Hound, 1}}; // Fandom's terminal
         case LevelId::L37: return {};                                                // safe (both)
-        case LevelId::L51: return {};                                                // Deathmoths, Death Rats, Crawlers (we have none of them)
+        case LevelId::L51: return {{EntityType::Deathmoth, 2}, {EntityType::DeathRat, 2}, {EntityType::Crawler, 1}}; // (the wiki's list)
         case LevelId::L52: return {{EntityType::Faceling, 2}};                       // the faceless staff and students of the old page
         case LevelId::L70: if (night) return {{EntityType::Hound, 3}, {EntityType::SkinStealer, 1}}; return {{EntityType::Hound, 1}, {EntityType::SkinStealer, 1}};
         case LevelId::L94: if (night) return {{EntityType::Animation, 4}, {EntityType::Smiler, 1}, {EntityType::Hound, 1}}; return {}; // safe by day
@@ -89,7 +97,7 @@ std::vector<Population> population(LevelId id, bool night) {
     }
 }
 
-float ent_radius(EntityType t) { return t == EntityType::Hound ? 0.35f : 0.3f; }
+float ent_radius(EntityType t) { return t == EntityType::Hound ? 0.35f : (t == EntityType::DeathRat ? 0.2f : 0.3f); }
 } // namespace
 
 bool level_has_hostiles(LevelId id) { // 1.6.1: does anything hostile live here (day or night)?
@@ -1323,6 +1331,102 @@ void GameSim::update_entity(Entity& e, float dt) {
                     set_state(EntState::Chase);
                     e.target = pi;
                 }
+            }
+            break;
+        }
+        // ----------------------------------------------------------- Deathmoths (Wikidot Entity 4)
+        // A moth the size of a dog. Males are docile scavengers that love almond water; females hunt in swarms and
+        // strip you to the bone. A bright torch draws them in. (Every third one here is a female.)
+        case EntityType::Deathmoth: {
+            const bool female = (e.id % 3u) == 0;
+            const bool tame = tp && tp->has(ItemType::AlmondWater) && !female;
+            if (tame) { // follows you at a distance, hovering, harmless
+                set_state(EntState::Search);
+                if (tp && pd > 3.0f && pd < 25.0f) move_entity(e, ppos, 2.0f, dt); else wander(1.2f);
+                break;
+            }
+            float range = (female ? 14.0f : 6.0f) * sense * (tp && tp->light_on ? 1.4f : 1.0f);
+            if (e.state == EntState::Chase) {
+                if (!tp || pd > 26.0f) { set_state(EntState::Wander); break; }
+                // erratic: a sideways wobble on top of the approach
+                float wob = std::sin(e.state_t * 9.0f + e.id) * 1.4f;
+                Vec2 dir = ppos - e.pos; float dl = std::max(0.1f, dir.len());
+                Vec2 side{-dir.z / dl, dir.x / dl};
+                move_entity(e, ppos + side * wob, 3.3f, dt);
+                if (contact(0.85f) && e.attack_cd <= 0) { damage(pi, female ? 11.0f : 6.0f, DeathCause::Deathmoth); e.attack_cd = 1.1f; }
+                // the pheromone: a hunting female calls the other moths nearby
+                for (Entity& o : ents) if (&o != &e && o.type == EntityType::Deathmoth && o.state == EntState::Wander && (o.pos - e.pos).len() < 15.0f && female) { o.state = EntState::Chase; o.state_t = 0; o.path.clear(); }
+            } else {
+                set_state(EntState::Wander);
+                wander(1.5f);
+                if (los && pd < range && (female || e.state_t > 100.0f)) { set_state(EntState::Chase); e.target = pi; }
+            }
+            break;
+        }
+        // ----------------------------------------------------------- Death Rats (Wikidot Entity 24)
+        // Usually harmless, rat-sized, brown horns with red tips. Leave them alone. Hit one, or crowd one, and they bite.
+        case EntityType::DeathRat: {
+            if (e.state == EntState::Chase) {
+                if (!tp || pd > 14.0f) { set_state(EntState::Wander); break; }
+                move_entity(e, ppos, 4.6f, dt);
+                if (contact(0.6f) && e.attack_cd <= 0) { damage(pi, 12.0f, DeathCause::DeathRat); e.attack_cd = 0.9f; }
+            } else {
+                set_state(EntState::Wander);
+                wander(2.6f);
+                if (los && pd < 2.6f) { set_state(EntState::Chase); e.target = pi; }
+                if (e.hp < entity_max_hp(e.type)) { set_state(EntState::Chase); e.target = pi; } // you hurt it
+            }
+            break;
+        }
+        // ----------------------------------------------------------- Dullers (Wikidot Entity 6)
+        // Tall, grey, faceless. Runs from anything that comes at it, hates almond water, and if you turn your back
+        // near a wall it reaches through and grabs you.
+        case EntityType::Duller: {
+            bool scared = tp && tp->has(ItemType::AlmondWater);
+            bool watched = tp && looking_at(*tp, e.pos, 14.0f, 0.82f);
+            if (e.state == EntState::Retreat) {
+                if (tp && pd < 16.0f) move_entity(e, e.pos + (e.pos - ppos) * (4.0f / std::max(0.1f, pd)), 5.4f, dt); else wander(2.0f);
+                if (e.state_t > 4.0f) set_state(EntState::Wander);
+                break;
+            }
+            if (tp && pd < 9.0f && (watched || scared) && pd > 1.0f) { set_state(EntState::Retreat); break; } // run toward it: it flees
+            if (e.state == EntState::Chase) {
+                if (!tp || pd > 18.0f) { set_state(EntState::Wander); break; }
+                move_entity(e, ppos, 2.9f, dt);
+                // the arm goes through the wall: no line of sight needed, just closeness and your back turned
+                if (pd < 2.4f && !watched && e.attack_cd <= 0) {
+                    damage(pi, 34.0f, DeathCause::Duller);
+                    toast(pi, "SOMETHING GRABBED YOU THROUGH THE WALL");
+                    e.attack_cd = 4.0f;
+                    set_state(EntState::Retreat);
+                }
+            } else {
+                set_state(EntState::Wander);
+                wander(1.4f);
+                if (tp && pd < 14.0f * sense && !scared && !watched) { set_state(EntState::Chase); e.target = pi; }
+            }
+            break;
+        }
+        // ----------------------------------------------------------- Crawlers (Wikidot Entity 17)
+        // A person at stage five of the fungus: cut off at the waist, dragging itself along on its arms. Sharp
+        // hearing, slow on the ground. Shoot it before it gets close.
+        case EntityType::Crawler: {
+            bool heard = tp && pd < std::max(6.0f, tp->noise() * 1.4f) * world.diff().hearing * dev_aggro && pd < 20.0f;
+            if (e.state == EntState::Chase) {
+                if (heard || los) { e.last_seen = ppos; e.state_t = 0; }
+                move_entity(e, los ? ppos : e.last_seen, 3.0f, dt);
+                if (contact(1.2f) && e.attack_cd <= 0) {
+                    damage(pi, 24.0f, DeathCause::Crawler);
+                    if (pi >= 0) players[pi].st.slow = std::max(players[pi].st.slow, 8.0f); // the infection: you're sluggish
+                    toast(pi, "THE FUNGUS IS IN YOU");
+                    e.attack_cd = 1.8f;
+                }
+                if (e.state_t > 5.0f) set_state(EntState::Search);
+            } else {
+                set_state(e.state == EntState::Search ? EntState::Search : EntState::Wander);
+                wander(0.9f);
+                if (heard || (los && pd < 15.0f)) { set_state(EntState::Chase); e.target = pi; }
+                if (e.state == EntState::Search && e.state_t > 6.0f) set_state(EntState::Wander);
             }
             break;
         }

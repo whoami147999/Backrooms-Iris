@@ -19,6 +19,7 @@ namespace iris {
 enum class EntityType : uint8_t { Bacteria, Hound, Smiler, SkinStealer, Partygoer,
                                   Landlord, Faceling, Mangled, Animation, FallenAngel,
                                   MegMedic, MegScout,  // 1.2: M.E.G. officials (on your side)
+                                  Deathmoth, DeathRat, Duller, Crawler, // 1.7: wiki Entities 4, 24, 6 and 17
                                   COUNT };
 bool level_has_hostiles(LevelId id); // 1.6.1: the wiki-checked spawn tables put something hostile here
 inline bool friendly(EntityType t) { return t == EntityType::MegMedic || t == EntityType::MegScout || t == EntityType::FallenAngel; }

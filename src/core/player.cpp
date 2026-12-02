@@ -21,6 +21,10 @@ const char* death_text(DeathCause c) {
         case DeathCause::Heat: return "HEATSTROKE, IN THE SNOW";
         case DeathCause::Cold: return "YOU FROZE IN FROIDETOWN";
         case DeathCause::Toxic: return "THE SEA ATE THROUGH YOU";
+        case DeathCause::Deathmoth: return "THE SWARM TOOK YOU APART";
+        case DeathCause::DeathRat: return "THE RATS WERE NOT HARMLESS";
+        case DeathCause::Duller: return "AN ARM CAME THROUGH THE WALL";
+        case DeathCause::Crawler: return "STAGE FIVE";
         default: return "YOU DIED";
     }
 }

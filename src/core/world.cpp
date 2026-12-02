@@ -3088,10 +3088,10 @@ bool World::surface(float x, float z, float y, float& h) const {
             float a = std::atan2(z - c.z, x - c.x);
             if (a < 0) a += 2 * PI;
             float h0 = PARK_D * a / (2 * PI);
-            for (int k = 0; k < PARK_DECKS - 1; k++) take(h0 + k * PARK_D);
-            if (a < 0.45f || a > 2 * PI - 0.45f) for (int k = 0; k < PARK_DECKS; k++) take(k * PARK_D); // (the openings)
+            for (int k = 0; k < decks() - 1; k++) take(h0 + k * PARK_D);
+            if (a < 0.45f || a > 2 * PI - 0.45f) for (int k = 0; k < decks(); k++) take(k * PARK_D); // (the openings)
         } else {
-            for (int k = 0; k < PARK_DECKS; k++) take(k * PARK_D);
+            for (int k = 0; k < decks(); k++) take(k * PARK_D);
         }
         if (std::fabs(best - y) > STEP) return false;
         h = best;
@@ -3359,7 +3359,7 @@ bool World::item_spot_raw(int cx, int cz, Vec2& pos, float& y) const {
 
 int World::item_deck(int cx, int cz) const {
     if (!decked()) return 0;
-    return (int)(hash3(seed_, cx, cz, S_ITEM + 77) % (uint32_t)PARK_DECKS);
+    return (int)(hash3(seed_, cx, cz, S_ITEM + 77) % (uint32_t)decks());
 }
 
 Vec2 World::item_pos(int cx, int cz) const {

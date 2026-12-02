@@ -2333,6 +2333,8 @@ void App::update_audio(const GameView& v, Vec3 eye, float yaw) {
             if (e.type == EntityType::Smiler && e.state == EntState::Charge) { play_at(SFX_SMILER_CHARGE, e.pos, 1.3f, eye, yaw, w); audio_.play(SFX_STING, 0.5f); }
             if (e.type == EntityType::Hound && e.state == EntState::Chase && last != (int)EntState::Stare) play_at(SFX_HOUND_GROWL, e.pos, 1.1f, eye, yaw, w, 1.15f);
             if (e.type == EntityType::SkinStealer && e.state == EntState::Chase && d < 25) audio_.play(SFX_STING, 0.4f);
+            if ((e.type == EntityType::Deathmoth || e.type == EntityType::Crawler) && e.state == EntState::Chase && d < 25) audio_.play(SFX_STING, 0.35f);
+            if (e.type == EntityType::DeathRat && e.state == EntState::Chase) play_at(SFX_HOUND_GROWL, e.pos, 0.5f, eye, yaw, w, 2.0f);
             last = st;
         }
         if (now_ < next) continue;
@@ -2346,6 +2348,9 @@ void App::update_audio(const GameView& v, Vec3 eye, float yaw) {
             case EntityType::Smiler: if (e.state == EntState::Stare) play_at(SFX_SMILER_WHISPER, e.pos, 0.8f, eye, yaw, w); next = now_ + 3.5 + r * 3; break;
             case EntityType::Partygoer: play_at(SFX_PARTY_GIGGLE, e.pos, e.state == EntState::Chase ? 1.0f : 0.6f, eye, yaw, w, 0.95f + r * 0.1f); next = now_ + 3 + r * 4; break;
             case EntityType::SkinStealer: play_at(SFX_SKIN_GROAN, e.pos, 0.8f, eye, yaw, w, 0.9f + r * 0.2f); next = now_ + 5 + r * 4; break;
+            case EntityType::Deathmoth: play_at(SFX_BACTERIA_CLICK, e.pos, e.state == EntState::Chase ? 0.8f : 0.4f, eye, yaw, w, 2.2f + r * 0.5f); next = now_ + 0.5 + r * 0.6; break; // wing buzz (a fast click)
+            case EntityType::Crawler: play_at(SFX_BACTERIA_CLICK, e.pos, 0.7f, eye, yaw, w, 0.55f + r * 0.1f); next = now_ + 1.2 + r * 1.3; break; // dragging, scratching
+            case EntityType::Duller: if (e.state == EntState::Chase) play_at(SFX_SKIN_GROAN, e.pos, 0.5f, eye, yaw, w, 0.55f); next = now_ + 6 + r * 4; break;
             default: next = now_ + 5; break;
         }
     }

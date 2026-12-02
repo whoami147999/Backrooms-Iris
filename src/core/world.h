@@ -278,7 +278,11 @@ public:
     // 1.6: Level 22, three decks of car park 3.2 m apart, joined by round ramp towers: a helix that climbs one
     // deck per turn, inside a round wall with an opening on every deck (facing +x)
     static constexpr float PARK_D = 3.2f;
-    static constexpr int PARK_DECKS = 3;
+#if defined(__vita__)
+    int decks() const { return 3; }                           // (the Vita's vertex budget: three floors in the hotel too)
+#else
+    int decks() const { return id_ == LevelId::L5 ? 5 : 3; } // 1.7: the hotel has five floors on PC, the car park three
+#endif
     static constexpr float PARK_R0 = 1.3f, PARK_R1 = 4.6f; // the core, the outer wall
     bool park_tower(int cx, int cz, Vec2* centre = nullptr) const; // this cell is part of a ramp tower
     bool park_tower_at(float x, float z, Vec2& centre) const;
