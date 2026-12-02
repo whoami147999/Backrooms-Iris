@@ -1,4 +1,5 @@
 #include "chunk_mesh.h"
+#include "baked_models.h" // 1.7: props modelled in Blender
 
 #include <algorithm>
 #include <cmath>
@@ -303,8 +304,85 @@ struct Builder {
              [](Vec3) { return 1.0f; });
     }
 
+    // ----- 1.7: props modelled in Blender (tools/blender), baked into baked_models.h
+    // The model is stretched to the box of the piece it replaces. Lighting is sampled once per instance along the six
+    // axes and blended by each vertex's normal (sampling every vertex would make big levels slow to build).
+    void emit_baked(const BakedModel& M, float cx, float cz, Vec2 fd, float ex, float ez, float y0, float hy) {
+        const float sa = ex / M.sx, sb = ez / M.sz, sy = hy / M.sy;
+        const Vec2 pp{-fd.z, fd.x};
+        static const Vec3 AX[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        float L[6][3];
+        Vec3 mid{cx, y0 + hy * 0.5f, cz};
+        for (int k = 0; k < 6; k++) shade(mid + AX[k] * (std::max(ex, ez) * 0.5f + 0.05f), AX[k], L[k]);
+        UV sh = cell(FT_SHEET);
+        const float uu = (sh.u0 + sh.u1) * 0.5f, vv = (sh.v0 + sh.v1) * 0.5f;
+        auto& vs = v[MAT_FURN];
+        auto& is = i[MAT_FURN];
+        const uint32_t base = (uint32_t)vs.size();
+        if (base + (uint32_t)M.nv > 4000000u) return;
+        const float save[3] = {tint[0], tint[1], tint[2]};
+        const bool sg = glow; const uint32_t sr = glow_rgb;
+        for (int k = 0; k < M.nv; k++) {
+            float px = M.pos[k * 3] * 0.001f * sa, py = M.pos[k * 3 + 1] * 0.001f * sy, pz = M.pos[k * 3 + 2] * 0.001f * sb;
+            Vec3 p{cx + fd.x * px + pp.x * pz, y0 + py, cz + fd.z * px + pp.z * pz};
+            float nx = M.nrm[k * 3] / 127.0f, ny = M.nrm[k * 3 + 1] / 127.0f, nz = M.nrm[k * 3 + 2] / 127.0f;
+            Vec3 n{fd.x * nx + pp.x * nz, ny, fd.z * nx + pp.z * nz};
+            float c[3] = {0, 0, 0}, wsum = 0;
+            for (int a = 0; a < 6; a++) {
+                float w = std::max(0.0f, n.x * AX[a].x + n.y * AX[a].y + n.z * AX[a].z); w *= w;
+                for (int q = 0; q < 3; q++) c[q] += L[a][q] * w;
+                wsum += w;
+            }
+            if (wsum > 1e-4f) for (int q = 0; q < 3; q++) c[q] /= wsum; else for (int q = 0; q < 3; q++) c[q] = L[2][q];
+            const uint8_t* col = &M.col[k * 4];
+            tint[0] = col[0] / 255.0f; tint[1] = col[1] / 255.0f; tint[2] = col[2] / 255.0f;
+            float ao = 0.78f + 0.22f * std::min(1.0f, py / 0.5f);
+            Vertex vx = vert(p, uu, vv, c, ao);
+            if (col[3]) { glow = true; glow_rgb = ((uint32_t)col[0] << 16) | ((uint32_t)col[1] << 8) | col[2]; glow_vert(vx); glow = sg; glow_rgb = sr; }
+            vs.push_back(vx);
+        }
+        for (int k = 0; k < M.nt * 3; k++) is.push_back(base + M.idx[k]);
+        tint[0] = save[0]; tint[1] = save[1]; tint[2] = save[2];
+    }
+    bool draw_baked(const Furn& f) {
+        const char* name = nullptr;
+        switch (f.kind) {
+            case FurnKind::Forklift: name = "Forklift"; break;
+            case FurnKind::Arcade: name = "Arcade"; break;
+            case FurnKind::Payphone: name = "Payphone"; break;
+            case FurnKind::Gumball: name = "Gumball"; break;
+            case FurnKind::PhotoBooth: name = "PhotoBooth"; break;
+            case FurnKind::Popcorn: name = "Popcorn"; break;
+            case FurnKind::WaterFountain: name = "WaterFountain"; break;
+            case FurnKind::CinemaSeat: name = "CinemaSeats"; break;
+            case FurnKind::Locker: name = "Locker"; break;
+            case FurnKind::Chair: name = "Chair"; break;
+            case FurnKind::Bench: name = "Bench"; break;
+            case FurnKind::Bin: name = "Bin"; break;
+            case FurnKind::Desk: name = "Desk"; break;
+            case FurnKind::Couch: name = "Couch"; break;
+            default: return false;
+        }
+        static int cache[16]; static bool init = false; (void)cache; (void)init;
+        int id = baked_model_id(name);
+        if (id < 0) return false;
+        Vec2 fd = f.face;
+        if (std::fabs(fd.x) < 0.5f && std::fabs(fd.z) < 0.5f) fd = {1, 0};
+        const bool ax = std::fabs(fd.x) > 0.5f;
+        float ex = ax ? f.x1 - f.x0 : f.z1 - f.z0, ez = ax ? f.z1 - f.z0 : f.x1 - f.x0;
+        float hy = f.y1 - f.y0;
+        if (f.kind == FurnKind::Chair || f.kind == FurnKind::Bench || f.kind == FurnKind::Bin || f.kind == FurnKind::Couch || f.kind == FurnKind::Desk) {
+            // these have a fixed designed height: keep it if the box is only a little different, so nothing is squashed
+            hy = BAKED_MODELS[id].sy;
+        }
+        if (ex < 0.05f || ez < 0.05f || hy < 0.05f) return false;
+        emit_baked(BAKED_MODELS[id], (f.x0 + f.x1) * 0.5f, (f.z0 + f.z1) * 0.5f, fd, ex, ez, f.y0, hy);
+        return true;
+    }
+
     // ----- furniture and props
     void furniture(const Furn& f, float H) {
+        if (draw_baked(f)) return;
         const UV WOOD = cell(FT_WOOD), SHEET = cell(FT_SHEET), VELVET = cell(FT_VELVET), DRAWER = cell(FT_DRAWER);
         const UV PAINT = cell(FT_PAINTING), METAL = cell(FT_METAL), LOCKER = cell(FT_LOCKER), CARD = cell(FT_CARDBOARD);
         const UV PLASTIC = cell(FT_PLASTIC), LEAVES = cell(FT_LEAVES), BARK = cell(FT_BARK), RUST = cell(FT_RUST);
