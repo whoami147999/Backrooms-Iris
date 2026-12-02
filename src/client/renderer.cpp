@@ -2048,11 +2048,21 @@ void main() {
     vec2 vres = pix > 0.0 ? vec2(floor(pix * res.x / res.y), pix) : res;
     vec2 p0 = p; // (the bloom reads from here: unsnapped, so its blur levels are picked smoothly)
     if (pix > 0.0) p = (floor(p * vres) + 0.5) / vres; // chunky pixels
-    if (cam > 0.0) { // a tracking band rolls up the picture; lines inside it jitter sideways
-        float band = 1.0 - fract(time * 0.11);
-        float k = smoothstep(0.045, 0.0, abs(uv.y - band)) * cam;
-        p.x += (hash(vec2(floor(uv.y * res.y * 0.5), floor(time * 24.0))) - 0.5) * 0.02 * k;
-        p.x += sin(uv.y * 300.0 + time * 13.0) * 0.0007 * cam;
+    float vhs_lines = 240.0;                       // 1.7: VHS has about 240 lines, whatever the screen has
+    float vl = floor(uv.y * vhs_lines);
+    float vhs_gate = 0.0, vhs_band = 0.0;          // tracking trouble: it comes and goes, it isn't always on
+    if (cam > 0.0) {
+        float ph = time / 11.0, ev = floor(ph), fr = fract(ph);
+        float on = step(0.55, hash(vec2(ev, 3.1))) * smoothstep(0.0, 0.05, fr) * smoothstep(0.62, 0.5, fr); // ~6 s event every 11 s, about half the time
+        vhs_band = on * smoothstep(0.07, 0.0, abs(uv.y - (1.0 - fract(time * 0.13))));
+        vhs_gate = on;
+        float frame = floor(time * 30.0);
+        float lj = (hash(vec2(vl, frame)) - 0.5);
+        p.x += lj * 0.0014;                                                  // a hair of per-line jitter, always
+        p.x += sin(uv.y * 5.0 + time * 0.8) * 0.0007;                         // slow tape wobble
+        p.x += lj * 0.03 * vhs_band;                                         // the tracking band tears sideways
+        float hs = smoothstep(0.935, 1.0, uv.y);                             // head-switching at the very bottom
+        p.x += hs * hs * (0.012 + 0.03 * hash(vec2(vl, frame + 7.0))) * (hash(vec2(frame, 1.7)) > 0.3 ? 1.0 : -1.0);
     }
     vec2 off = c * 2.0 * aberr / (pix > 0.0 ? vres * 2.0 : res);
     // 1.6.1: the picture itself always from the sharpest level. With chunky pixels the sample position jumps at
@@ -2074,10 +2084,33 @@ void main() {
     col = mix(vec3(l), col, sat);
     col *= 1.0 - dim;
     if (cam > 0.0) {
-        col *= 0.90 + 0.10 * sin(uv.y * res.y * 1.5708);
-        col = mix(col, vec3(l) * vec3(1.06, 1.0, 0.88), 0.18 * cam);
-        float k = smoothstep(0.045, 0.0, abs(uv.y - (1.0 - fract(time * 0.11))));
-        col += (hash(uv * res + time) - 0.5) * 0.25 * k * cam;
+        // luma and chroma take different paths, as on tape: luma about 3 MHz (a soft horizontal blur with a bit of
+        // ringing), chroma much narrower and a few pixels late. Every tap reads the sharp level.
+        float px = 1.0 / min(res.x, 480.0); // one "VHS pixel" across
+        float Y0 = dot(tap(p, -16.0), vec3(0.299, 0.587, 0.114));
+        float Yb = 0.0;
+        for (int k = -2; k <= 2; k++) Yb += dot(tap(p + vec2(float(k) * px, 0.0), -16.0), vec3(0.299, 0.587, 0.114)) * (k == 0 ? 0.34 : ((k == 1 || k == -1) ? 0.24 : 0.09));
+        float Y = Yb + (Y0 - Yb) * 0.55;                                   // sharpening: a thin bright/dark halo on edges
+        vec3 cs = vec3(0.0);
+        for (int k = 0; k < 6; k++) cs += tap(p - vec2((2.0 + float(k) * 1.6) * px, 0.0), -16.0);
+        cs /= 6.0;                                                         // chroma: smeared and lagging to the right
+        float Yc = dot(cs, vec3(0.299, 0.587, 0.114));
+        vec3 chroma = cs - vec3(Yc);
+        float lnoise = (hash(vec2(vl, floor(time * 30.0) + 11.0)) - 0.5);  // chroma wanders a little line by line
+        chroma = mix(chroma, chroma.gbr, 0.04 * lnoise);
+        col = vec3(Y) + chroma * 0.82 + glow * bloom * 0.5;
+        // dropouts: rare short white flecks
+        float dfr = floor(time * 30.0);
+        if (hash(vec2(vl, dfr + 3.0)) > 0.9985) { float dx = hash(vec2(vl, dfr)); col = mix(col, vec3(0.95), step(abs(uv.x - dx), 0.04 + 0.05 * hash(vec2(dfr, vl)))); }
+        // noise: mostly in the shadows, streaked along the lines, and wild inside the tracking band
+        float nl = hash(vec2(floor(uv.x * res.x / 3.0), vl + floor(time * 30.0) * 17.0)) - 0.5;
+        col += nl * (0.035 + 0.04 * (1.0 - Y)) * cam + (hash(vec2(uv.x * res.x, vl + time)) - 0.5) * 0.5 * vhs_band;
+        col = mix(col, vec3(1.0), 0.35 * vhs_band * hash(vec2(vl, floor(time * 30.0))));
+        // auto exposure that never quite settles, a lifted black level, a warm cast and tired colour
+        col *= 1.0 + 0.05 * sin(time * 0.37) * sin(time * 0.11 + 1.0);
+        col = col * 0.93 + 0.035;
+        float l2 = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(vec3(l2), col, 0.85) * vec3(1.03, 1.0, 0.94);
     }
     col *= 1.0 - vignette * smoothstep(0.06, 0.5, r2);
     float n = hash(floor(uv * vres) + fract(time * 13.7) * 91.0) - 0.5;

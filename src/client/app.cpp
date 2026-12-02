@@ -1897,7 +1897,17 @@ void App::draw_game(bool overlay_menu) {
             ren_.tiled(SPR_NOISE, 0, 0, W, H, rgba(1, 1, 1, 0.05f), 128 * ui() * 0.5f, ox, oy);
             ren_.sprite(SPR_VIGNETTE, 0, 0, W, H, rgba(1, 1, 1, 0.55f));
         }
-        if (cfg_.camcorder) ren_.tiled(SPR_SCANLINES, 0, 0, W, H, rgba(1, 1, 1, 0.6f), 4, 0, 0);
+        if (cfg_.camcorder) { // 1.7: the no-shader (Vita) camcorder: light touches, not a wall of scanlines
+            ren_.tiled(SPR_SCANLINES, 0, 0, W, H, rgba(1, 1, 1, 0.10f), 4, 0, 0);
+            float fz = (float)(int)(now_ * 30.0);
+            ren_.tiled(SPR_NOISE, 0, H * 0.94f, W, H * 0.06f, rgba(1, 1, 1, 0.55f), 128 * ui() * 0.5f, hash01(21, (int)fz, 0, 1), hash01(21, (int)fz, 1, 1)); // head-switching noise
+            ren_.rect(0, H * 0.94f, W, 2 * ui(), rgba(0, 0, 0, 0.6f));
+            float ph = (float)std::fmod(now_, 11.0) / 11.0;
+            if (hash01(23, (int)(now_ / 11.0), 3, 1) > 0.45f && ph > 0.05f && ph < 0.55f) { // a tracking band rolls up now and then
+                float by = H * (1.0f - (float)std::fmod(now_ * 0.13, 1.0));
+                ren_.tiled(SPR_NOISE, 0, by - H * 0.04f, W, H * 0.08f, rgba(1, 1, 1, 0.45f), 128 * ui() * 0.5f, hash01(22, (int)fz, 0, 1), hash01(22, (int)fz, 1, 1));
+            }
+        }
         if (ren_.flicker_dim() > 0) ren_.rect(0, 0, W, H, rgba(0, 0, 0, ren_.flicker_dim()));
         // 1.6: brightness without the shader (Vita): a faint wash over the picture, or a darker veil
         float g = film.gamma;
