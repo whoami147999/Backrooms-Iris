@@ -1819,6 +1819,9 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 const bool shop33 = id == LevelId::L33 && W.indoors(cx, cz); // inside a mall shop: a low ceiling
                 const float IH = W.indoors(cx, cz) ? W.indoor_h(cx, cz) : H;
                 const bool shack = (id == LevelId::TSG0 || id == LevelId::TSG2) && cx >= -1 && cx <= 1 && cz >= -1 && cz <= 1;
+                const int NF = (W.storeyed() && indoors) ? W.storeys(cx, cz) : 1; // 1.7: storeys in this building
+                Vec2 stair_c, stair_e;
+                const bool stair_here = NF > 1 && W.stair_cell(cx, cz, stair_c, stair_e);
                 if (W.terrain()) { // pools and hills: the floor follows the ground, finely
                     int ts = ((id == LevelId::L94 || id == LevelId::L24) ? 3 : (W.pool(cx, cz) ? 4 : 1)) * D;
                     B.grid(fmat, {x0, 0, z1}, {CELL, 0, 0}, {0, 0, -CELL}, ts, ts, {0, 1, 0}, floor_uv,
@@ -1830,14 +1833,64 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                     if (W.city()) W.city_room(cx, cz, qa, qb, ck, dd);
                     static const int CITY_FLOOR[4] = {FT_STONE, FT_WOOD, FT_FABRIC, FT_STONE};
                     B.atlas_grid(W.city() ? CITY_FLOOR[ck & 3] : FT_WOOD, {x0, 0.002f, z1}, {CELL, 0, 0}, {0, 0, -CELL}, {0, 1, 0}, sub, 1.25f, 0.85f);
-                    B.set_tint(0xf2ece0);
-                    B.atlas_grid(FT_SHEET, {x0, IH - 0.02f, z0}, {CELL, 0, 0}, {0, 0, CELL}, {0, -1, 0}, sub, CELL, 0.75f);
-                    B.clear_tint();
+                    if (!stair_here) {
+                        B.set_tint(0xf2ece0);
+                        B.atlas_grid(FT_SHEET, {x0, IH - 0.02f, z0}, {CELL, 0, 0}, {0, 0, CELL}, {0, -1, 0}, sub, CELL, 0.75f);
+                        B.clear_tint();
+                    }
                 } else {
                     B.grid(fmat, {x0, 0, z1}, {CELL, 0, 0}, {0, 0, -CELL}, sub, sub, {0, 1, 0}, floor_uv,
                            [&](Vec3 p) { return B.corner_ao(p) * damp(p); });
-                    if (W.court() && indoors) // the hotel ring's plaster ceiling
+                    if (W.court() && indoors && !stair_here) // the hotel ring's plaster ceiling
                         B.grid(MAT_CEIL, {x0, IH, z0}, {CELL, 0, 0}, {0, 0, CELL}, sub, sub, {0, -1, 0}, floor_uv, ao);
+                }
+                if (NF > 1 && !W.solid(cx, cz)) { // 1.7: the floors above: a slab per storey (its top is that floor, its underside the ceiling below)
+                    const float Hs = W.storey_h();
+                    int ck2 = 0, qa2, qb2, dd2;
+                    if (W.city()) W.city_room(cx, cz, qa2, qb2, ck2, dd2);
+                    static const int CITY_FLOOR2[4] = {FT_STONE, FT_WOOD, FT_FABRIC, FT_STONE};
+                    for (int k = 1; k < NF && !stair_here; k++) {
+                        float y = k * Hs;
+                        if (W.city()) {
+                            B.atlas_grid(CITY_FLOOR2[ck2 & 3], {x0, y + 0.002f, z1}, {CELL, 0, 0}, {0, 0, -CELL}, {0, 1, 0}, sub, 1.25f, 0.85f);
+                            B.set_tint(0xf2ece0);
+                            B.atlas_grid(FT_SHEET, {x0, y - 0.02f, z0}, {CELL, 0, 0}, {0, 0, CELL}, {0, -1, 0}, sub, CELL, 0.75f);
+                            B.clear_tint();
+                        } else {
+                            B.grid(fmat, {x0, y + 0.002f, z1}, {CELL, 0, 0}, {0, 0, -CELL}, sub, sub, {0, 1, 0}, floor_uv, [](Vec3) { return 0.95f; });
+                            B.grid(MAT_CEIL, {x0, y - 0.02f, z0}, {CELL, 0, 0}, {0, 0, CELL}, sub, sub, {0, -1, 0}, floor_uv, ao);
+                        }
+                    }
+                }
+                if (stair_here) { // 1.7: the spiral stair: a core, treads and risers, a brass handrail, one turn per storey
+                    const float Hs = W.storey_h(), R0 = World::STAIR_R0, R1 = World::STAIR_R1;
+                    const int N = 20;
+                    Builder::UV stone = Builder::cell(FT_STONE);
+                    Vec3 up{0, 1, 0}, dn{0, -1, 0};
+                    auto P = [&](float th, float r, float y) { // th runs away from the entry, the way surface() measures it
+                        float dx = std::cos(th) * stair_e.x + std::sin(th) * stair_e.z, dz = -std::sin(th) * stair_e.x + std::cos(th) * stair_e.z;
+                        return Vec3{stair_c.x + dx * r, y, stair_c.z + dz * r};
+                    };
+                    B.set_tint(0xb8b4a8);
+                    B.cyl(MAT_FURN, stair_c.x, stair_c.z, R0, R0, 0, NF * Hs, stone, false, false, 1.5f);
+                    for (int k = 0; k < NF - 1; k++)
+                        for (int i = 0; i < N; i++) {
+                            float t0 = 2 * PI * i / N, t1 = 2 * PI * (i + 1) / N;
+                            float hp = k * Hs + Hs * (float)i / N, hc = k * Hs + Hs * (i + 0.5f) / N;
+                            Vec3 rn = P(t0 - 0.5f, 1.0f, 0) - Vec3{stair_c.x, 0, stair_c.z}; rn = rn * (1.0f / std::max(0.01f, rn.len())); // (a riser faces back along the flight)
+                            B.set_tint((i & 1) ? 0x8c887e : 0x9c988e);
+                            B.emit_quad(MAT_FURN, B.lit(P(t0, R0, hc), up, stone.u0, stone.v0), B.lit(P(t0, R1, hc), up, stone.u1, stone.v0), B.lit(P(t1, R1, hc), up, stone.u1, stone.v1), B.lit(P(t1, R0, hc), up, stone.u0, stone.v1));
+                            B.set_tint(0x6a665e);
+                            B.emit_quad(MAT_FURN, B.lit(P(t1, R0, hc - 0.09f), dn, stone.u0, stone.v1), B.lit(P(t1, R1, hc - 0.09f), dn, stone.u1, stone.v1), B.lit(P(t0, R1, hc - 0.09f), dn, stone.u1, stone.v0), B.lit(P(t0, R0, hc - 0.09f), dn, stone.u0, stone.v0));
+                            Vec3 tn = P(t0 + 0.2f, 1.0f, 0) - P(t0, 1.0f, 0); tn = tn * (1.0f / std::max(0.01f, tn.len()));
+                            B.set_tint(0x7a766c);
+                            B.emit_quad(MAT_FURN, B.lit(P(t0, R0, hp), tn * -1.0f, stone.u0, stone.v1), B.lit(P(t0, R1, hp), tn * -1.0f, stone.u1, stone.v1), B.lit(P(t0, R1, hc), tn * -1.0f, stone.u1, stone.v0), B.lit(P(t0, R0, hc), tn * -1.0f, stone.u0, stone.v0));
+                            (void)rn;
+                            B.set_tint(0xc8a050);
+                            B.tube(MAT_PROP, P(t0, R1 - 0.04f, hc + 0.95f), P(t1, R1 - 0.04f, hc + Hs / N + 0.95f), 0.022f, stone, 0.35f);
+                            if ((i & 3) == 0) { B.set_tint(0x909494); B.tube(MAT_PROP, P(t0, R1 - 0.04f, hc), P(t0, R1 - 0.04f, hc + 0.95f), 0.016f, stone, 0.3f); }
+                        }
+                    B.clear_tint();
                 }
                 if (W.court() && W.court_cell(cx, cz) == 0) { // the atrium's glass roof, way up
                     float ry = li.ceil_h;
@@ -2653,10 +2706,22 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 float L = a.len();
                 Vec3 ad = a * (1.0f / L);
                 const float S = 0.95f, T = 2.15f, J = 0.6f; // sill, head, jamb width
-                part(o, a, 0, S);
-                part(o, a, T, h);
-                part(o, ad * J, S, T);
-                part(o + ad * (L - J), ad * J, S, T);
+                const int nst = W.storeyed() ? std::max(W.storeys(fcx, fcz), W.storeys(ocx, ocz)) : 1;
+                if (nst <= 1) {
+                    part(o, a, 0, S);
+                    part(o, a, T, h);
+                    part(o, ad * J, S, T);
+                    part(o + ad * (L - J), ad * J, S, T);
+                } else { // 1.7: a window in every storey of the building
+                    const float Hs = W.storey_h();
+                    for (int k = 0; k < nst; k++) {
+                        float y0 = k * Hs, top = k == nst - 1 ? h : (k + 1) * Hs;
+                        part(o, a, y0, y0 + S);
+                        part(o, a, y0 + T, top);
+                        part(o, ad * J, y0 + S, y0 + T);
+                        part(o + ad * (L - J), ad * J, y0 + S, y0 + T);
+                    }
+                }
             };
             auto window_trim = [&](Vec3 c, Vec3 along, Vec3 n) { // the reveal, a sill and a cross of glazing bars in an empty frame
                 const float S = 0.95f, T = 2.15f, Wd = CELL - 1.2f;
@@ -2671,6 +2736,15 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 B.box(MAT_PROP, c.x, c.z, std::fabs(along.x) * 0.02f + std::fabs(n.x) * 0.02f, std::fabs(along.z) * 0.02f + std::fabs(n.z) * 0.02f, S, T, 0.1f, 1.0f, 1);
                 B.tube(MAT_PROP, {l.x, (S + T) * 0.5f, l.z}, {r.x, (S + T) * 0.5f, r.z}, 0.02f, uv, 0.5f);
             };
+            auto trims = [&](Vec3 c, Vec3 along, Vec3 n, int ocx, int ocz) { // window_trim on every storey of the building
+                int F = W.storeyed() ? std::max(W.storeys(cx, cz), W.storeys(ocx, ocz)) : 1;
+                for (int k = 0; k < std::max(1, F); k++) {
+                    size_t vb[MAT_COUNT];
+                    for (int mm = 0; mm < MAT_COUNT; mm++) vb[mm] = B.v[mm].size();
+                    window_trim(c, along, n);
+                    if (k) for (int mm = 0; mm < MAT_COUNT; mm++) for (size_t q = vb[mm]; q < B.v[mm].size(); q++) B.v[mm][q].y += k * W.storey_h();
+                }
+            };
             auto header = [&](Vec3 o, Vec3 a, Vec3 n, int fcx, int fcz, int ocx, int ocz) { // over a doorway: the facade continues above it
                 const float DT = 2.45f;
                 bool fin = W.indoors(fcx, fcz);
@@ -2684,7 +2758,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                     bool win = W.window_edge(cx, cz, true);
                     bface({x0 + hw, 0, z1}, {0, 0, -CELL}, {1, 0, 0}, cx, cz, cx - 1, cz, win);
                     bface({x0 - hw, 0, z0}, {0, 0, CELL}, {-1, 0, 0}, cx - 1, cz, cx, cz, win);
-                    if (win) window_trim({x0, 0, z0 + CELL * 0.5f}, {0, 0, 1}, {1, 0, 0});
+                    if (win) trims({x0, 0, z0 + CELL * 0.5f}, {0, 0, 1}, {1, 0, 0}, cx - 1, cz);
                 } else if (!W.solid(cx, cz) && !W.solid(cx - 1, cz) && W.indoors(cx, cz) != W.indoors(cx - 1, cz)) {
                     header({x0 + hw, 0, z1}, {0, 0, -CELL}, {1, 0, 0}, cx, cz, cx - 1, cz);
                     header({x0 - hw, 0, z0}, {0, 0, CELL}, {-1, 0, 0}, cx - 1, cz, cx, cz);
@@ -2694,7 +2768,7 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                     bool win = W.window_edge(cz, cx, false);
                     bface({x0, 0, z0 + hw}, {CELL, 0, 0}, {0, 0, 1}, cx, cz, cx, cz - 1, win);
                     bface({x1, 0, z0 - hw}, {-CELL, 0, 0}, {0, 0, -1}, cx, cz - 1, cx, cz, win);
-                    if (win) window_trim({x0 + CELL * 0.5f, 0, z0}, {1, 0, 0}, {0, 0, 1});
+                    if (win) trims({x0 + CELL * 0.5f, 0, z0}, {1, 0, 0}, {0, 0, 1}, cx, cz - 1);
                 } else if (!W.solid(cx, cz) && !W.solid(cx, cz - 1) && W.indoors(cx, cz) != W.indoors(cx, cz - 1)) {
                     header({x0, 0, z0 + hw}, {CELL, 0, 0}, {0, 0, 1}, cx, cz, cx, cz - 1);
                     header({x1, 0, z0 - hw}, {-CELL, 0, 0}, {0, 0, -1}, cx, cz - 1, cx, cz);
@@ -2841,13 +2915,33 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 Furn fs[MAX_FURN];
                 bool owner = false;
                 int nf = W.furniture(cx, cz, fs, &owner);
+                const int NFl = W.storeyed() ? W.storeys(cx, cz) : 1; // 1.7
                 for (int k = 0; owner && k < nf; k++) {
                     const Furn& f = fs[k];
                     if (f.kind == FurnKind::DoorLeaf && f.width > 0) { out.doors.push_back(f); continue; } // drawn live
                     if (World::searchable(f.kind)) out.containers.push_back(f);
                     size_t vb[MAT_COUNT];
                     for (int mm = 0; mm < MAT_COUNT; mm++) vb[mm] = B.v[mm].size();
-                    B.furniture(fs[k], W.indoors(cx, cz) ? W.indoor_h(cx, cz) : (li.outdoor ? 2.6f : H));
+                    B.furniture(fs[k], W.indoors(cx, cz) ? (NFl > 1 ? W.storey_h() : W.indoor_h(cx, cz)) : (li.outdoor ? 2.6f : H));
+                    if (NFl > 1 && W.indoors(cx, cz)) { // 1.7: the same plan on the floors above (furnished on the first two, bare higher up)
+                        const bool structural = f.kind == FurnKind::WallPiece || f.kind == FurnKind::Lintel || f.kind == FurnKind::DoorFrame;
+                        bool skip = false;
+                        if (structural && W.city()) { // the front doorway's pieces sit on the facade: the facade is whole upstairs
+                            Bldg bb;
+                            if (W.building(cx, cz, bb)) {
+                                float mxp = (f.x0 + f.x1) * 0.5f, mzp = (f.z0 + f.z1) * 0.5f;
+                                float bx0 = bb.x0 * CELL, bx1 = (bb.x0 + bb.w) * CELL, bz0 = bb.z0 * CELL, bz1 = (bb.z0 + bb.d) * CELL;
+                                skip = std::fabs(mxp - bx0) < 0.35f || std::fabs(mxp - bx1) < 0.35f || std::fabs(mzp - bz0) < 0.35f || std::fabs(mzp - bz1) < 0.35f;
+                            }
+                        }
+                        const int kmax = structural ? NFl - 1 : std::min(NFl - 1, D >= 2 ? 2 : 1);
+                        for (int kk = 1; kk <= kmax && !skip; kk++) {
+                            size_t vb2[MAT_COUNT];
+                            for (int mm = 0; mm < MAT_COUNT; mm++) vb2[mm] = B.v[mm].size();
+                            B.furniture(fs[k], W.storey_h());
+                            for (int mm = 0; mm < MAT_COUNT; mm++) for (size_t q = vb2[mm]; q < B.v[mm].size(); q++) B.v[mm][q].y += kk * W.storey_h();
+                        }
+                    }
                     float gy = id == LevelId::L94 ? W.floor_y((f.x0 + f.x1) * 0.5f, (f.z0 + f.z1) * 0.5f) : 0.0f;
                     if (gy != 0.0f) // Motion's hills: stand it on the slope
                         for (int mm = 0; mm < MAT_COUNT; mm++)

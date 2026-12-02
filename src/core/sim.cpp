@@ -1029,7 +1029,7 @@ void GameSim::move_entity(Entity& e, Vec2 goal, float speed, float dt) {
             if (players[i].active && (Vec2{players[i].st.pos.x, players[i].st.pos.z} - goal).len() < 1.5f) gy = players[i].st.pos.y;
         if (world.decked()) { // 1.6: the car park (and 1.6.1 the hotel): round the nearest ramp tower
             if (std::fabs(gy - e.y) > 2.0f) goal = world.park_route(e.pos, e.y, gy > e.y);
-        } else {
+        } else if (world.id() == LevelId::L33) {
         // 1.6: three floors, two flights: take the flight between the floor it's on and the next one toward you
         const float G = World::MALL_G;
         float s = world.mall_stair(e.pos.x, e.pos.z);
@@ -1464,6 +1464,7 @@ bool furniture_in_front(const World& w, const PlayerState& p, bool doors, Furn& 
 bool GameSim::use_door(int i, bool quiet) {
     PlayerState& p = players[i].st;
     Furn d;
+    if (world.storeyed() && p.pos.y - p.jump > 1.0f) return false; // 1.7: the doors are on the ground floor
     if (!furniture_in_front(world, p, true, d, 1.7f)) return false;
     uint32_t id = World::door_id(d);
     bool open = world.door_open(id);
@@ -1499,6 +1500,7 @@ bool GameSim::use_door(int i, bool quiet) {
 bool GameSim::search_furniture(int i) {
     PlayerState& p = players[i].st;
     Furn f;
+    if (world.storeyed() && p.pos.y - p.jump > 1.0f) return false; // 1.7: only the ground floor's drawers can be searched
     if (!furniture_in_front(world, p, false, f, 1.3f)) return false;
     uint32_t id = World::furn_id(f);
     if (searched.count(id)) { toast(i, "YOU ALREADY WENT THROUGH THIS"); return true; }

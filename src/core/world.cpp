@@ -1388,7 +1388,7 @@ int World::court_cell(int cx, int cz) const {
     bool bx = lx <= 4 || lx >= 19, bz = lz <= 4 || lz >= 19;
     if (!bx && !bz) return 0;
     int ax = lx <= 4 ? lx : 23 - lx, az = lz <= 4 ? lz : 23 - lz;
-    if (bx && bz) return (ax == 2 || az == 2) ? 1 : 4; // the corners: the corridors meet, stairwells fill the rest
+    if (bx && bz) return (ax == 2 || az == 2) ? 1 : ((ax == 3 && az == 3) ? 5 : 4); // the corners: the corridors meet; one cell is the spiral stair (5), the rest is stairwell fill
     int a = bx ? ax : az, b = bx ? lz : lx;
     if (a == 2) return 1;
     if (a >= 3 && (b == 8 || b == 15)) return 3;      // the ways through to the atrium
@@ -1441,6 +1441,19 @@ bool World::window_edge(int line, int along, bool vertical) const {
 // Buildings you can walk into. Level 11 / 4Four: one per 3x3 quarter of a block (a shop, a flat,
 // an office, a diner). Froidetown: some of the downtown towers, a 6x6 lobby with two flats behind
 // it. Each has a real front door on a street and rooms inside, with doorways between them.
+// 1.7: where a building's spiral stair is: the local corner (w-1, w-1), entered from local (w-2, w-1)
+static bool bldg_stair(const Bldg& b, int& sx, int& sz, int& ex, int& ez) {
+    bool got = false, got_e = false;
+    for (int z = b.z0; z < b.z0 + b.d; z++)
+        for (int x = b.x0; x < b.x0 + b.w; x++) {
+            int u, v;
+            bldg_local(b, x, z, u, v);
+            if (u == b.w - 1 && v == b.w - 1) { sx = x; sz = z; got = true; }
+            if (u == b.w - 2 && v == b.w - 1) { ex = x; ez = z; got_e = true; }
+        }
+    return got && got_e;
+}
+
 bool World::building(int cx, int cz, Bldg& b) const {
     if (!city()) return false;
     int mx = pmod(cx, CITY_GRID), mz = pmod(cz, CITY_GRID);
@@ -1494,6 +1507,7 @@ bool World::city_wall(int line, int along, bool vertical) const {
     bool ina = building(ax, az, ba), inb = building(bx, bz, bb);
     if (!ina && !inb) return false;
     if (ina && inb && ba.x0 == bb.x0 && ba.z0 == bb.z0) { // inside one building
+        if (storeys(ax, az) > 1) { int sx, sz, ex, ez; if (bldg_stair(ba, sx, sz, ex, ez) && ((ax == sx && az == sz) || (bx == sx && bz == sz))) return false; } // (1.7: the stair's cell is open)
         int ua, va, ub, vb;
         bldg_local(ba, ax, az, ua, va);
         bldg_local(ba, bx, bz, ub, vb);
@@ -1514,7 +1528,7 @@ bool World::indoors(int cx, int cz) const {
     switch (id_) {
         case LevelId::L9: case LevelId::L94: return house(cx, cz);
         case LevelId::L70: { Bldg b; return house(cx, cz) || building(cx, cz, b); }
-        case LevelId::L188: { int c = court_cell(cx, cz); return c == 1 || c == 2 || c == 3; }
+        case LevelId::L188: { int c = court_cell(cx, cz); return c == 1 || c == 2 || c == 3 || c == 5; }
         case LevelId::L11: case LevelId::TSG4: { Bldg b; return building(cx, cz, b); }
         case LevelId::L33: { // inside a shop: a normal ceiling, not the gallery's glass roof
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
@@ -1525,10 +1539,11 @@ bool World::indoors(int cx, int cz) const {
 }
 
 float World::indoor_h(int cx, int cz) const {
+    if (storeyed()) { int F = storeys(cx, cz); if (F > 1) return F * storey_h(); } // 1.7: the whole height of the building
     switch (id_) {
         case LevelId::L9: case LevelId::L94: return house_h();
         case LevelId::L70: return house(cx, cz) ? house_h() : 3.2f;
-        case LevelId::L188: return 3.4f;
+        case LevelId::L188: return 3.2f;
         case LevelId::L33: return 3.8f;
         default: (void)cx; (void)cz; return 3.2f;
     }
@@ -1655,6 +1670,23 @@ namespace { thread_local int g_exit_check = 0; } // 1.5: inside an exit check (s
 
 int World::furniture(int cx, int cz, Furn* out, bool* owner) const {
     int n = furniture_raw(cx, cz, out, owner);
+    if (city() && n > 0) { // 1.7: nothing stands in a spiral stair or in the way of its door
+        Bldg bd;
+        int sx, sz, ex, ez;
+        if (building(cx, cz, bd) && storeys(cx, cz) > 1 && bldg_stair(bd, sx, sz, ex, ez)) {
+            const float in = 0.03f;
+            int m = 0;
+            for (int k = 0; k < n; k++) {
+                const Furn& f = out[k];
+                auto hit = [&](int qx, int qz) { return f.x1 > qx * CELL + in && f.x0 < (qx + 1) * CELL - in && f.z1 > qz * CELL + in && f.z0 < (qz + 1) * CELL - in; };
+                bool structural = f.kind == FurnKind::DoorFrame || f.kind == FurnKind::DoorLeaf || f.kind == FurnKind::Lintel;
+                if (hit(sx, sz) && f.kind != FurnKind::DoorFrame && f.kind != FurnKind::DoorLeaf) continue;
+                if (hit(ex, ez) && !structural && f.kind != FurnKind::WallPiece) continue;
+                out[m++] = f;
+            }
+            n = m;
+        }
+    }
     if (g_exit_check) { // where the exits go mustn't depend on which doors someone has opened: doors don't count
         int m = 0;
         for (int k = 0; k < n; k++) if (out[k].kind != FurnKind::DoorLeaf) out[m++] = out[k];
@@ -2804,6 +2836,35 @@ bool World::mall_stair_cell(int cx, int cz) const {
     return mx >= 5 || mx == 0;
 }
 
+// ------------------------------------------------------------------ 1.7: storeys and spiral stairs in buildings
+int World::storeys(int cx, int cz) const {
+    if (court()) { int c = court_cell(cx, cz); return (c == 1 || c == 2 || c == 5) ? 7 : 1; }
+    if (!city()) return 1;
+    Bldg b;
+    if (!building(cx, cz, b)) return 1;
+    const float h = block_h(b.x0, b.z0); // the facade height of this building
+    const int cap = id_ == LevelId::L70 ? 8 : 6;
+    return std::max(1, std::min(cap, (int)((h - 0.4f) / storey_h())));
+}
+
+bool World::stair_cell(int cx, int cz, Vec2& c, Vec2& entry) const {
+    if (court()) {
+        if (court_cell(cx, cz) != 5) return false;
+        int lx = cx + HOTEL_HALF;
+        c = {(cx + 0.5f) * CELL, (cz + 0.5f) * CELL};
+        entry = {lx <= 4 ? -1.0f : 1.0f, 0.0f};
+        return true;
+    }
+    if (!city()) return false;
+    Bldg b;
+    if (!building(cx, cz, b) || storeys(cx, cz) <= 1) return false;
+    int sx, sz, ex, ez;
+    if (!bldg_stair(b, sx, sz, ex, ez) || sx != cx || sz != cz) return false;
+    c = {(cx + 0.5f) * CELL, (cz + 0.5f) * CELL};
+    entry = {(float)(ex - sx), (float)(ez - sz)};
+    return true;
+}
+
 // ------------------------------------------------------------------ 1.6: the car park's ramp towers
 bool World::park_tower(int cx, int cz, Vec2* centre) const {
     if (!decked()) return false;
@@ -2852,6 +2913,36 @@ Vec2 World::park_route(Vec2 from, float y, bool up) const {
 // you can't go there (off the edge of a walkway, into the side of the stairs).
 bool World::surface(float x, float z, float y, float& h) const {
     const float STEP = 0.6f;
+    if (storeyed()) { // 1.7: buildings with upper floors
+        const int cx = floor_to_int(x / CELL), cz = floor_to_int(z / CELL);
+        const int F = storeys(cx, cz);
+        const float H = storey_h();
+        float best = 1e9f;
+        auto take = [&](float v) { if (std::fabs(v - y) < std::fabs(best - y)) best = v; };
+        Vec2 c, e;
+        if (F > 1 && stair_cell(cx, cz, c, e)) {
+            Vec2 d{x - c.x, z - c.z};
+            float r = d.len();
+            if (r < STAIR_R0) return false;                          // the core
+            if (r > STAIR_R1) {                                      // the rest of the cell: every floor
+                for (int k = 0; k < F; k++) take(k * H);
+            } else {
+                float along = d.x * e.x + d.z * e.z, lat = d.x * e.z - d.z * e.x;
+                float th = std::atan2(lat, along);
+                if (th < 0) th += 2 * PI;
+                for (int k = 0; k < F - 1; k++) take(k * H + H * th / (2 * PI)); // the flight: one turn up per storey
+                if (th > 2 * PI * 0.62f)                             // under the next turn (2 m of headroom): the floor itself
+                    for (int k = 0; k < F; k++) take(k * H);
+                if (along > 0 && std::fabs(lat) < 0.62f) take((F - 1) * H); // the top landing
+            }
+        } else {
+            take(0.0f);
+            if (F > 1) for (int k = 1; k < F; k++) take(k * H);
+        }
+        if (std::fabs(best - y) > STEP) return false;
+        h = best;
+        return true;
+    }
     if (decked()) { // 1.6: the car park's decks and ramp towers (1.6.1: and the hotel's floors and stair towers)
         const float PARK_D = deck_h();
         Vec2 c;

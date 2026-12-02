@@ -62,7 +62,8 @@ void collide_circle(const World& W, Vec2& pos, float r, float floor_y) {
                     Furn f[MAX_FURN];
                     int n = W.furniture(gx, gz, f); // (every cell of a room repeats it: harmless)
                     for (int k = 0; k < n; k++)
-                        if (f[k].solid && f[k].y1 > floor_y + 0.15f && f[k].y0 < floor_y + 1.9f) // (1.6: only what's at your height)
+                        if (f[k].solid && f[k].y1 > floor_y + 0.15f && f[k].y0 < floor_y + 1.9f &&
+                            !(floor_y > 0.5f && f[k].kind == FurnKind::DoorLeaf)) // (1.6: only what's at your height; 1.7: no doors upstairs)
                             push_out(pos, r, {f[k].x0, f[k].z0, f[k].x1, f[k].z1});
                 }
                 if (W.pole(gx, gz)) { // streetlight pole in the middle of the cell

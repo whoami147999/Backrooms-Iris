@@ -263,7 +263,15 @@ public:
         if (id_ == LevelId::L0 || id_ == LevelId::L6 || id_ == LevelId::LFun || id_ == LevelId::TSGFar || id_ == LevelId::L1 || id_ == LevelId::TheEnd) return 0;
         return info().pillar_size * 0.5f * 1.1f;
     }
-    bool multi_floor() const { return id_ == LevelId::L33 || decked(); }
+    bool multi_floor() const { return id_ == LevelId::L33 || decked() || storeyed(); }
+    // 1.7: the city's buildings and the big hotel have real upper floors. A building is F storeys of 3.2 m; one cell of it
+    // is a spiral stair (a round flight, one turn per storey, entered from a neighbouring cell). Floors above are copies
+    // of the ground floor's plan.
+    bool storeyed() const { return city() || court(); }
+    float storey_h() const { return 3.2f; }
+    int storeys(int cx, int cz) const;                                     // 1 where there is nothing above the ground floor
+    bool stair_cell(int cx, int cz, Vec2& centre, Vec2& entry) const;      // the spiral stair's cell, and the way into it
+    static constexpr float STAIR_R0 = 0.28f, STAIR_R1 = 1.12f;
     // 1.6.1: levels built as identical decks stacked up (the car park, the Terror Hotel's floors)
     bool decked() const { return id_ == LevelId::L22 || id_ == LevelId::L5; }
     float deck_h() const { return id_ == LevelId::L5 ? 3.3f : 3.2f; } // floor to floor
@@ -275,7 +283,11 @@ public:
     bool park_tower(int cx, int cz, Vec2* centre = nullptr) const; // this cell is part of a ramp tower
     bool park_tower_at(float x, float z, Vec2& centre) const;
     // the height furniture collision is measured from: the car park's decks are copies of the ground deck
-    float furn_floor(float y) const { return decked() ? y - std::floor(y / deck_h() + 0.05f) * deck_h() : y; }
+    float furn_floor(float y) const {
+        if (decked()) return y - std::floor(y / deck_h() + 0.05f) * deck_h();
+        if (storeyed()) return y - std::floor(y / storey_h() + 0.05f) * storey_h();
+        return y;
+    }
     // 1.6.1: which deck an item lies on (decked levels share them out over every floor)
     int item_deck(int cx, int cz) const;
     // entities: where to head to change deck (up or down) from here
