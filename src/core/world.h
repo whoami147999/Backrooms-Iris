@@ -298,6 +298,11 @@ public:
     float mall_stair_base(float x, float z) const; // 1.6: which flight: 0 (ground to 1) or MALL_G (1 to 2), else -1
     static constexpr int MALL_HALF = 3;          // 1.6: the mall is finite: 6 x 6 blocks of 20 m, walled in
     bool mall_inside(int cx, int cz) const;
+    // 1.7: every 20 m block of the mall is its own thing: a store, an anchor store, an open court, a food court,
+    // a cramped arcade, a collapsed wing or a shuttered one. The block next to the start is always open.
+    enum MallKind { MK_STORE, MK_SHUTTER, MK_ANCHOR, MK_COURT, MK_ARCADE, MK_FOOD, MK_DEAD };
+    int mall_kind(int bx, int bz) const;
+    bool mall_shop_solid(int cx, int cz) const;  // the walls and shelves of the block's 5 x 5 cells
     bool mall_stair_cell(int cx, int cz) const;  // the stairs pass through this cell (nothing else is put there)
     // multi-floor levels: the height you'd stand at here, coming from height y. false: you can't go there
     // (a railing, the side of the stairs, a drop)

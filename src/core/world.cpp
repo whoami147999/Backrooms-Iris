@@ -485,12 +485,7 @@ bool World::solid(int cx, int cz) const {
             if (!mall_inside(cx, cz)) return true; // 1.6: the mall ends: its outer walls
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
             if (mx < 3 || mz < 3) return false; // the galleries (fountains, planters and escalators are props now)
-            int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID);
-            bool open = hash01(seed_, bx, bz, S_LOT) < 0.65f;
-            if (!open) return true; // shuttered store
-            bool ring = mx == 3 || mx == 7 || mz == 3 || mz == 7;
-            if (ring) return !((mx == 5 && mz == 3) || (mz == 5 && mx == 3)); // two doorways
-            return (mx == 4 || mx == 6) && mz != 5;                            // shelves inside
+            return mall_shop_solid(cx, cz);
         }
         case LevelId::L36: { // concourses, gate lounges with rows of seats, window walls
             int mx = pmod(cx, AIR_GRID), mz = pmod(cz, AIR_GRID);
@@ -561,9 +556,10 @@ float World::block_h(int cx, int cz) const {
         case LevelId::L24: return 1.8f + hash01(seed_, cx, cz, S_HEIGHT) * 2.2f; // a boulder
         case LevelId::L33: {
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
-            bool open = hash01(seed_, floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID), S_LOT) < 0.65f;
             bool ring = mx == 3 || mx == 7 || mz == 3 || mz == 7;
-            return (open && !ring) ? 1.6f : info().ceil_h;      // shelves / shop front
+            int k = mall_kind(floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID));
+            if (k == MK_SHUTTER || ring) return info().ceil_h;                        // shop front
+            return k == MK_DEAD ? 2.6f : (k == MK_ANCHOR ? 1.2f : 1.6f);              // shelves, islands, rubble
         }
         case LevelId::L36: {
             int mz = pmod(cz, AIR_GRID);
@@ -828,8 +824,16 @@ LightState World::light(int cx, int cz) const {
         }
         case LevelId::L33: {
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
-            if (mx == 5 && mz == 5) return r < 0.5f ? LightState::Dead : LightState::Flicker; // a shop, its lights half dead
-            if (!(mx < 3 || mz < 3) || ((cx + cz) & 1)) return LightState::None;
+            int mk = (mx >= 3 && mz >= 3) ? mall_kind(floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID)) : -1;
+            bool hall = mx < 3 || mz < 3 || mk == MK_COURT || mk == MK_FOOD;       // (an open court is lit like a gallery)
+            if (!hall) {
+                if (mk == MK_DEAD || mk == MK_SHUTTER) return LightState::None;
+                if (mk == MK_ANCHOR) return ((mx == 4 || mx == 6) && (mz == 4 || mz == 6)) ? (r < 0.3f ? LightState::Dead : LightState::On) : LightState::None;
+                if (mk == MK_ARCADE) return (mx == 5 && mz == 5) || (mx == 4 && mz == 6) ? (r < 0.5f ? LightState::Flicker : LightState::On) : LightState::None;
+                if (mx == 5 && mz == 5) return r < 0.5f ? LightState::Dead : LightState::Flicker; // a shop, its lights half dead
+                return LightState::None;
+            }
+            if ((cx + cz) & 1) return LightState::None;
             if (near_spawn(cx, cz, 1)) return LightState::On;
             if (r < 0.15f) return LightState::Dead;
             return r < 0.22f ? LightState::Flicker : LightState::On;
@@ -1022,7 +1026,9 @@ int World::floor_mat(int cx, int cz) const {
         case LevelId::L24: return fbm2(seed_, cx / 4.0f, cz / 4.0f, S_NOISE + 40) > 0.64f ? 1 : 0; // craters
         case LevelId::L33: { // tiles in the halls, carpet in the open shops
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
-            return (mx < 3 || mz < 3) ? 0 : 1;
+            if (mx < 3 || mz < 3) return 0;
+            int k = mall_kind(floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID));
+            return (k == MK_COURT || k == MK_FOOD) ? 0 : 1;
         }
         case LevelId::L36: return pmod(cz, AIR_GRID) <= 3 ? 1 : 0; // polished concourse, carpeted lounges
         case LevelId::L51: { // paved streets, dirt elsewhere
@@ -1115,7 +1121,11 @@ uint32_t World::tint(int cx, int cz) const {
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
             if (mx < 3 || mz < 3) return 0xffffff;
             static const uint32_t SHOP[] = {0xffd0e0, 0xd0f0ff, 0xfff0c0, 0xd8ffd0, 0xe8d8ff, 0xffffff};
-            return SHOP[hash3(seed_, floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID), S_TINT) % 6u];
+            int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID), k = mall_kind(bx, bz);
+            if (k == MK_DEAD) return 0x8a8680;
+            if (k == MK_ANCHOR) { static const uint32_t ANC[] = {0xd8e4f4, 0xf4e6d0, 0xdcecd8}; return ANC[hash3(seed_, bx, bz, S_TINT + 1) % 3u]; }
+            if (k == MK_ARCADE) { static const uint32_t ARC[] = {0xe0c8ff, 0xc8f0ec, 0xffc8d8}; return ARC[hash3(seed_, bx, bz, S_TINT + 2) % 3u]; }
+            return SHOP[hash3(seed_, bx, bz, S_TINT) % 6u];
         }
         case LevelId::L10: { // red barns, grey silos, straw-coloured hay
             float h = block_h(cx, cz);
@@ -1532,7 +1542,9 @@ bool World::indoors(int cx, int cz) const {
         case LevelId::L11: case LevelId::TSG4: { Bldg b; return building(cx, cz, b); }
         case LevelId::L33: { // inside a shop: a normal ceiling, not the gallery's glass roof
             int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
-            return mx >= 3 && mz >= 3;
+            if (mx < 3 || mz < 3) return false;
+            int k = mall_kind(floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID));
+            return k != MK_COURT && k != MK_FOOD;      // (1.7: courts and food courts are open to the glass roof)
         }
         default: return false;
     }
@@ -1544,7 +1556,10 @@ float World::indoor_h(int cx, int cz) const {
         case LevelId::L9: case LevelId::L94: return house_h();
         case LevelId::L70: return house(cx, cz) ? house_h() : 3.2f;
         case LevelId::L188: return 3.2f;
-        case LevelId::L33: return 3.8f;
+        case LevelId::L33: {
+            int k = mall_kind(floor_div(cx, MALL_GRID), floor_div(cz, MALL_GRID));
+            return k == MK_ANCHOR ? 5.4f : (k == MK_ARCADE ? 3.0f : 3.8f);
+        }
         default: (void)cx; (void)cz; return 3.2f;
     }
 }
@@ -2199,6 +2214,42 @@ int World::cell_props(int cx, int cz, Furn* out) const {
     if (id_ == LevelId::L33) { // the galleries: fountains and planters at the crossings, escalators, benches, kiosks, a food court
         if (!mall_inside(cx, cz)) return n; // (1.6: outside the mall's walls)
         int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
+        if (mx >= 3 && mz >= 3) { // 1.7: what each kind of block puts inside
+            int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID), mk = mall_kind(bx, bz);
+            float q = hash01(seed_, cx, cz, S_PROP + 60);
+            if (mk == MK_COURT) { // an open court: a fountain or a stage in the middle, planters and benches round it
+                if (mx == 5 && mz == 5) {
+                    if (hash01(seed_, bx, bz, S_PROP + 61) < 0.6f) put(FurnKind::Fountain, x0 + 0.05f, z0 + 0.05f, x0 + CELL - 0.05f, z0 + CELL - 0.05f, 0, 1.9f, true, {0, 1});
+                    else put(FurnKind::Planter, x0 + 0.1f, z0 + 0.1f, x0 + CELL - 0.1f, z0 + CELL - 0.1f, 0, 0.9f, true, {0, 1});
+                } else if ((mx == 4 || mx == 6) && (mz == 4 || mz == 6)) put(FurnKind::Planter, x0 + 0.5f, z0 + 0.5f, x0 + 2.0f, z0 + 2.0f, 0, 0.6f, true, {0, 1});
+                else if (q < 0.35f && !near_spawn(cx, cz, 1)) {
+                    if (mz == 5 || mx == 5) put(FurnKind::Bench, x0 + 0.4f, z0 + 1.0f, x0 + 2.1f, z0 + 1.5f, 0, 0.48f, true, {0, 1});
+                    else put(FurnKind::Bin, x0 + 1.0f, z0 + 1.0f, x0 + 1.5f, z0 + 1.5f, 0, 0.8f, true, {0, 1});
+                }
+                return n;
+            }
+            if (mk == MK_FOOD) { // tables and chairs, a counter or two against the far wall
+                if (near_spawn(cx, cz, 1)) return n;
+                if (mz == 7 && mx >= 4 && mx <= 6 && q < 0.75f) {
+                    put(FurnKind::Counter, x0 + 0.1f, z0 + 0.5f, x0 + CELL - 0.1f, z0 + 1.6f, 0, 1.05f, true, {0, -1});
+                } else if (((mx + mz) & 1) == 0 && q < 0.8f) {
+                    put(FurnKind::RoundTable, x0 + 0.7f, z0 + 0.7f, x0 + 1.8f, z0 + 1.8f, 0, 0.75f, true, {0, 1});
+                    put(FurnKind::Chair, x0 + 1.01f, z0 + 0.05f, x0 + 1.49f, z0 + 0.53f, 0, 0.92f, true, {0, 1});
+                    if (hash3(seed_, cx, cz, S_PROP + 62) & 1) put(FurnKind::Chair, x0 + 1.01f, z0 + 1.97f, x0 + 1.49f, z0 + 2.45f, 0, 0.92f, true, {0, -1});
+                }
+                return n;
+            }
+            if (mk == MK_ANCHOR && !solid(cx, cz) && mx != 3 && mx != 7 && mz != 3 && mz != 7 && q < 0.5f && !near_spawn(cx, cz, 1)) { // racks of clothes between the islands
+                bool ax = hash3(seed_, bx, bz, S_PROP + 63) & 1;
+                if (ax) put(FurnKind::Rack, x0 + 0.2f, z0 + 1.0f, x0 + CELL - 0.2f, z0 + 1.5f, 0, 1.6f, true, {0, 1});
+                else put(FurnKind::Rack, x0 + 1.0f, z0 + 0.2f, x0 + 1.5f, z0 + CELL - 0.2f, 0, 1.6f, true, {1, 0});
+                return n;
+            }
+            if (mk == MK_DEAD && !solid(cx, cz) && q < 0.45f && !near_spawn(cx, cz, 1)) { // a heap of ceiling
+                put(FurnKind::Rubble, x0 + 0.5f, z0 + 0.5f, x0 + 2.0f, z0 + 2.0f, 0, 0.7f, true, {0, 1});
+                return n;
+            }
+        }
         if (mx < 3 || mz < 3) {
             int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID);
             float r = hash01(seed_, bx, bz, S_PROP + 40);
@@ -2785,6 +2836,88 @@ float mall_mod(float a) { float m = std::fmod(a, MALL_T); return m < 0 ? m + MAL
 } // namespace
 
 int World::mall_upper_rects(const Rect*& out, int floor) { out = MALL_UP; return floor >= 2 ? 8 : 7; }
+
+
+// ------------------------------------------------------------------ 1.7: the mall's blocks
+int World::mall_kind(int bx, int bz) const {
+    if (id_ != LevelId::L33) return MK_STORE;
+    if (bx == 0 && bz == 0) return hash01(seed_, bx, bz, S_LOT + 5) < 0.5f ? MK_COURT : MK_STORE; // (the start is never walled off)
+    float h = hash01(seed_, bx, bz, S_LOT);
+    if (h < 0.28f) return MK_STORE;
+    if (h < 0.40f) return MK_SHUTTER;
+    if (h < 0.52f) return MK_ANCHOR;
+    if (h < 0.64f) return MK_COURT;
+    if (h < 0.77f) return MK_ARCADE;
+    if (h < 0.88f) return MK_FOOD;
+    return MK_DEAD;
+}
+
+namespace {
+// The 3 x 3 cells inside a block's ring (local 4..6): which are solid for a given pattern.
+bool mall_pattern(int pat, int ix, int iz) { // ix, iz: 0..2
+    switch (pat) {
+        case 0: return (ix == 0 && iz == 0) || (ix == 2 && iz == 2);   // diagonal blocks
+        case 1: return (ix == 0 && iz == 2) || (ix == 2 && iz == 0);
+        case 2: return ix == 1 && iz != 1;                              // rows along z with a gap
+        case 3: return iz == 1 && ix != 1;                              // rows along x with a gap
+        case 4: return ix != 1 && iz != 1;                              // four pillars
+        case 5: return ix == 1 && iz == 1;                              // one island
+        default: return false;
+    }
+}
+} // namespace
+
+bool World::mall_shop_solid(int cx, int cz) const {
+    int mx = pmod(cx, MALL_GRID), mz = pmod(cz, MALL_GRID);
+    if (mx < 3 || mz < 3) return false;
+    int bx = floor_div(cx, MALL_GRID), bz = floor_div(cz, MALL_GRID);
+    int k = mall_kind(bx, bz);
+    if (k == MK_SHUTTER) return true;
+    if (k == MK_COURT || k == MK_FOOD) return false;
+    bool ring = mx == 3 || mx == 7 || mz == 3 || mz == 7;
+    int ix = mx - 4, iz = mz - 4;
+    uint32_t hv = hash3(seed_, bx, bz, S_LOT + 2);
+    // the pattern inside (stores: any of six; arcades: the cramped ones; anchors and collapsed wings: pillars or nothing)
+    int pat;
+    if (k == MK_STORE) pat = (int)(hv % 6u);
+    else if (k == MK_ARCADE) pat = (int)(hv % 4u);
+    else if (k == MK_ANCHOR) pat = (hv & 1u) ? 4 : ((hv & 2u) ? 5 : 9);
+    else pat = (hv & 1u) ? 4 : 9;
+    if (!ring) {
+        if (!mall_pattern(pat, ix, iz)) return false;
+        if (k == MK_DEAD) return hash01(seed_, cx, cz, S_LOT + 3) < 0.65f; // some of the pillars have come down
+        return true;
+    }
+    // the ring: a wall, with doorways. side: 0 west (mx==3), 1 east (mx==7), 2 north (mz==3), 3 south (mz==7); p: 4..6 along it
+    if ((mx == 3 || mx == 7) && (mz == 3 || mz == 7)) return true; // corners
+    int side = mx == 3 ? 0 : (mx == 7 ? 1 : (mz == 3 ? 2 : 3));
+    int p = (side < 2) ? mz : mx;
+    auto inner_free = [&](int s, int pp) { // the cell just inside the doorway (and a gallery outside it: the mall's far edge is walled)
+        if ((s == 1 && bx >= MALL_HALF - 1) || (s == 3 && bz >= MALL_HALF - 1)) return false;
+        int ixx = s == 0 ? 0 : (s == 1 ? 2 : pp - 4), izz = s == 2 ? 0 : (s == 3 ? 2 : pp - 4);
+        return !mall_pattern(pat, ixx, izz);
+    };
+    auto door = [&](int s, int pp) {
+        if (!inner_free(s, pp)) return false;
+        float chance = k == MK_ANCHOR ? 0.85f : (k == MK_DEAD ? 0.9f : (k == MK_ARCADE ? 0.45f : 0.30f));
+        if (k == MK_ANCHOR || k == MK_DEAD) { // wide mouths: all three cells of a side open together
+            return hash01(seed_, bx * 4 + s, bz, S_LOT + 4) < chance * (k == MK_DEAD ? 0.7f : 0.7f);
+        }
+        return pp == 5 ? hash01(seed_, bx * 4 + s, bz, S_LOT + 4) < chance + 0.15f : hash01(seed_, bx * 12 + s * 3 + pp, bz, S_LOT + 6) < chance * 0.5f;
+    };
+    if (door(side, p)) return false;
+    // at least one way in: the first side whose middle is free opens if nothing else does
+    bool any = false;
+    for (int s = 0; s < 4 && !any; s++) for (int pp = 4; pp <= 6 && !any; pp++) any = door(s, pp);
+    if (!any) {
+        int fs = (int)(hv % 4u);
+        for (int t = 0; t < 4; t++) {
+            int s = (fs + t) & 3;
+            for (int pp : {5, 4, 6}) if (inner_free(s, pp)) return !(side == s && p == pp);
+        }
+    }
+    return true;
+}
 
 bool World::mall_inside(int cx, int cz) const {
     const int H = MALL_HALF * MALL_GRID;

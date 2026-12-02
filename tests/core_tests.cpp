@@ -1411,6 +1411,69 @@ static void test_16_dev() {
 
 // 1.6: two clients see each other's animation state: held item, crouch, jump, emote, shots (with a late
 // joiner and dropped packets: everything is state, so it catches up)
+
+// 1.7: every cell of the mall can be reached from the start, whatever the seed (no sealed shops, no doors into the outer wall)
+static void test_17_mall() {
+    int kinds[7] = {0};
+    for (uint32_t seed = 1; seed <= 60; seed++) {
+        World w(LevelId::L33, seed);
+        const int H = World::MALL_HALF * 8, N = 2 * H;
+        std::vector<char> seen(N * N, 0), freec(N * N, 0);
+        auto id = [&](int x, int z) { return (z + H) * N + (x + H); };
+        auto in = [&](int x, int z) { return x >= -H && x < H && z >= -H && z < H; };
+        for (int z = -H; z < H; z++) for (int x = -H; x < H; x++) freec[id(x, z)] = !w.solid(x, z);
+        std::vector<int> st{id(1, 1)};
+        seen[id(1, 1)] = 1;
+        while (!st.empty()) {
+            int v = st.back(); st.pop_back();
+            int x = v % N - H, z = v / N - H;
+            const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (auto& d : D) { int a = x + d[0], b = z + d[1]; if (in(a, b) && freec[id(a, b)] && !seen[id(a, b)]) { seen[id(a, b)] = 1; st.push_back(id(a, b)); } }
+        }
+        int sealed = 0;
+        for (int i = 0; i < N * N; i++) if (freec[i] && !seen[i]) sealed++;
+        CHECK(sealed == 0, "mall seed %u has %d unreachable cells", seed, sealed);
+        for (int bz = -3; bz < 3; bz++) for (int bx = -3; bx < 3; bx++) kinds[w.mall_kind(bx, bz)]++;
+    }
+    for (int k = 0; k < 7; k++) CHECK(kinds[k] > 0, "mall block kind %d never appears", k);
+}
+
+// 1.7: the spiral stairs of the multi-storey buildings really climb to the top floor
+static void test_17_stairs() {
+    for (LevelId id : {LevelId::L11, LevelId::L70, LevelId::L188}) {
+        World w(id, 21);
+        int tested = 0;
+        for (int cz = -60; cz < 60 && tested < 2; cz++) for (int cx = -60; cx < 60 && tested < 2; cx++) {
+            Vec2 c, e;
+            if (!w.stair_cell(cx, cz, c, e)) continue;
+            tested++;
+            const int F = w.storeys(cx, cz);
+            PlayerState p;
+            p.pos = {c.x + e.x * 2.2f, 0, c.z + e.z * 2.2f};
+            InputCmd cmd;
+            cmd.move_z = 1;
+            float maxy = 0, th = 0;
+            for (int t = 0; t < 60 * 90; t++) {
+                Vec2 d = Vec2{p.pos.x, p.pos.z} - c;
+                float r = d.len(), along = d.x * e.x + d.z * e.z, lat = d.x * e.z - d.z * e.x;
+                Vec2 goal;
+                if (r > 1.3f && std::fabs(p.pos.y) < 0.6f && th == 0) goal = c + e * 0.9f;
+                else {
+                    float a = std::atan2(lat, along); if (a < 0) a += 2 * PI; th = a;
+                    float na = a + 0.55f, rm = 0.7f;
+                    goal = c + Vec2{(std::cos(na) * e.x + std::sin(na) * e.z) * rm, (-std::sin(na) * e.x + std::cos(na) * e.z) * rm};
+                }
+                Vec2 g = goal - Vec2{p.pos.x, p.pos.z};
+                cmd.yaw = std::atan2(-g.x, -g.z);
+                player_tick(p, cmd, w, 1.0f / 60);
+                maxy = std::max(maxy, p.pos.y);
+            }
+            CHECK(maxy > (F - 1) * w.storey_h() - 0.5f, "level %d stair at %d,%d: climbed to %.2f of %.2f", (int)id, cx, cz, maxy, (F - 1) * w.storey_h());
+        }
+        CHECK(tested > 0, "level %d has no stairs", (int)id);
+    }
+}
+
 static void test_16_anim_sync() {
     Server srv;
     ServerConfig cfg;
@@ -1495,6 +1558,8 @@ int main() {
     test_16_transit();
     test_16_dev();
     test_16_anim_sync();
+    test_17_mall();
+    test_17_stairs();
     if (g_fail) { std::printf("%d check(s) failed\n", g_fail); return 1; }
     std::printf("all core tests passed\n");
     return 0;
