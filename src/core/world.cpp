@@ -7,6 +7,7 @@
 #include <string>
 
 #include "hash.h"
+#include "tiles_l52.h" // 1.8: Level 52's rooms, authored in Blender
 
 namespace iris {
 namespace {
@@ -20,7 +21,7 @@ enum Salt : uint32_t {
 // clang-format off
 const LevelInfo LEVELS[(int)LevelId::COUNT] = {
     // code              name                 num        ceil   wall   out    dark   fog                      dens    vita    ambient                  light colour            pow   rad   y      pillar drain  items   next
-    {"LEVEL 0",         "THE LOBBY",         "0",       2.7f,  2.7f,  false, false, {0.24f, 0.21f, 0.12f},   0.055f, 0.070f, {0.17f, 0.16f, 0.13f},   {1.00f, 0.95f, 0.82f},  1.35f, 7.5f, 2.65f, 0.6f, 0.10f, 0.011f, LevelId::L1},
+    {"LEVEL 0",         "THE LOBBY",         "0",       2.7f,  2.7f,  false, false, {0.34f, 0.30f, 0.16f},   0.055f, 0.070f, {0.15f, 0.14f, 0.11f},   {1.00f, 0.95f, 0.82f},  1.35f, 7.5f, 2.65f, 0.6f, 0.10f, 0.011f, LevelId::L1},
     {"LEVEL 1",         "HABITABLE ZONE",    "1",       4.2f,  4.2f,  false, false, {0.20f, 0.22f, 0.24f},   0.065f, 0.080f, {0.13f, 0.14f, 0.15f},   {0.92f, 0.96f, 1.00f},  1.50f, 9.0f, 3.80f, 1.0f, 0.12f, 0.022f, LevelId::L2},
     {"LEVEL 2",         "PIPE DREAMS",       "2",       2.5f,  2.5f,  false, false, {0.07f, 0.045f, 0.03f},  0.090f, 0.100f, {0.10f, 0.08f, 0.06f},   {1.00f, 0.55f, 0.25f},  1.25f, 6.5f, 2.35f, 0.6f, 0.20f, 0.016f, LevelId::L3},
     {"LEVEL 3",         "ELECTRICAL STATION","3",       3.0f,  3.0f,  false, false, {0.06f, 0.05f, 0.04f},   0.072f, 0.088f, {0.22f, 0.19f, 0.16f},   {1.00f, 0.62f, 0.30f},  1.25f, 6.5f, 2.85f, 0.6f, 0.25f, 0.013f, LevelId::L4},
@@ -348,7 +349,76 @@ bool World::office_wall(int line, int along, bool vertical) const {
 
 // 1.6: Level 52's blocks: a classroom, or now and then the cafeteria. Level 290's: an auditorium, or a
 // concession lobby.
-static bool school_canteen(uint32_t seed, int bx, int bz) { return hash01(seed, bx, bz, 5201) < 0.15f; }
+// ----- 1.8: tiles authored in Blender. A level's tiles are picked per block by the seed (integer weights over the
+// table in name order, no floats, so every machine picks the same) and turned a quarter turn at a time. Rotation
+// works in doubled cell units so cell centres and edge midpoints stay integers.
+struct TileSet { const TileDef* defs; int count; };
+static TileSet tileset(LevelId id) {
+    if (id == LevelId::L52) return {L52_TILES, L52_TILE_COUNT};
+    return {nullptr, 0};
+}
+static int tile_pick(const TileSet& ts, uint32_t seed, int bx, int bz, int& rot) {
+    uint32_t total = 0;
+    for (int i = 0; i < ts.count; i++) total += ts.defs[i].weight;
+    uint32_t r = hash3(seed, bx, bz, 5301) % (total ? total : 1u);
+    int k = 0;
+    for (; k < ts.count - 1; k++) { if (r < ts.defs[k].weight) break; r -= ts.defs[k].weight; }
+    rot = ts.defs[k].rotatable ? (int)(hash3(seed, bx, bz, 5302) & 3u) : 0;
+    return k;
+}
+// (a, b) in doubled units of a tile 2n across, turned r quarter turns
+static void tile_rot2(int r, int L2, int& a, int& b) {
+    int x = a, z = b;
+    switch (r & 3) {
+        case 1: a = L2 - z; b = x; break;
+        case 2: a = L2 - x; b = L2 - z; break;
+        case 3: a = z; b = L2 - x; break;
+        default: break;
+    }
+}
+// is there a wall on the tile's world-facing x line i (0..n), beside world-facing row j?
+static bool tile_edge(const TileDef& t, int rot, bool xline, int i, int j) {
+    int a = xline ? 2 * i : 2 * j + 1, b = xline ? 2 * j + 1 : 2 * i;
+    tile_rot2((4 - rot) & 3, 2 * t.n, a, b);
+    if ((a & 1) == 0) return (t.wx[a / 2] >> ((b - 1) / 2)) & 1;
+    return (t.wz[b / 2] >> ((a - 1) / 2)) & 1;
+}
+static void tile_cell(const TileDef& t, int rot, int u, int v, int& tu, int& tv) {
+    int a = 2 * u + 1, b = 2 * v + 1;
+    tile_rot2((4 - rot) & 3, 2 * t.n, a, b);
+    tu = (a - 1) / 2; tv = (b - 1) / 2;
+}
+// a tile's furniture turned into world metres, and which world-facing cell of the tile owns each piece
+static Furn tile_furn(const TileFurn& f, int rot, int n, float ox, float oz) {
+    const int L = n * 250;
+    int ax = f.x0, az = f.z0, bx = f.x1, bz = f.z1, fx = f.fx, fz = f.fz;
+    auto turn = [&](int& x, int& z) {
+        int x0 = x, z0 = z;
+        switch (rot & 3) { case 1: x = L - z0; z = x0; break; case 2: x = L - x0; z = L - z0; break; case 3: x = z0; z = L - x0; break; default: break; }
+    };
+    turn(ax, az); turn(bx, bz);
+    for (int k = 0; k < (rot & 3); k++) { int t = fx; fx = -fz; fz = t; }
+    Furn o{};
+    o.kind = (FurnKind)f.kind; o.solid = f.solid != 0;
+    o.x0 = ox + std::min(ax, bx) * 0.01f; o.x1 = ox + std::max(ax, bx) * 0.01f;
+    o.z0 = oz + std::min(az, bz) * 0.01f; o.z1 = oz + std::max(az, bz) * 0.01f;
+    o.y0 = f.y0 * 0.01f; o.y1 = f.y1 * 0.01f;
+    o.face = {(float)fx, (float)fz};
+    return o;
+}
+static int tile_furn_cell(const TileFurn& f, int rot, int n) { // which world-facing cell (u + v * n) owns it
+    const int L = n * 250;
+    int cx2 = f.x0 + f.x1, cz2 = f.z0 + f.z1; // doubled centre, cm
+    int x = cx2, z = cz2, L2 = 2 * L;
+    switch (rot & 3) { case 1: x = L2 - cz2; z = cx2; break; case 2: x = L2 - cx2; z = L2 - cz2; break; case 3: x = cz2; z = L2 - cx2; break; default: break; }
+    int u = std::min(n - 1, std::max(0, x / 500)), v = std::min(n - 1, std::max(0, z / 500));
+    return u + v * n;
+}
+// Level 52: the 6 x 6 room inside each 8 x 8 block is a tile; the 2-cell halls round it stay in code
+static const TileDef& school_tile(uint32_t seed, int bx, int bz, int& rot) {
+    TileSet ts = tileset(LevelId::L52);
+    return ts.defs[tile_pick(ts, seed, bx, bz, rot)];
+}
 static bool cinema_lobby(uint32_t seed, int bx, int bz) { return hash01(seed, bx, bz, 29001) < 0.2f; }
 
 // ------------------------------------------------------------------ geometry
@@ -587,11 +657,12 @@ float World::block_h(int cx, int cz) const {
 
 bool World::wall_x(int gx, int cz) const {
     switch (id_) {
-        case LevelId::L52: { // 1.6: classroom walls; a door on the west side
+        case LevelId::L52: { // 1.8: the room walls come from the block's Blender tile (line 0 = m 2, line 6 = the next block's m 0)
             int m = pmod(gx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
-            if (mz < 2) return false;
-            if (m == 2) return school_canteen(seed_, floor_div(gx, SCHOOL_GRID), floor_div(cz, SCHOOL_GRID)) ? !(mz == 3 || mz == 6) : mz != 4;
-            return m == 0;
+            if (mz < 2 || m == 1) return false;
+            int bx = floor_div(gx, SCHOOL_GRID) - (m == 0 ? 1 : 0), bz = floor_div(cz, SCHOOL_GRID), rot;
+            const TileDef& t = school_tile(seed_, bx, bz, rot);
+            return tile_edge(t, rot, true, m == 0 ? t.n : m - 2, mz - 2);
         }
         case LevelId::L290: { // 1.6: auditorium walls; the way in at the back (west), a lobby open along its front
             int m = pmod(gx, CINEMA_GRID), mz = pmod(cz, CINEMA_GRID);
@@ -635,9 +706,10 @@ bool World::wall_z(int cx, int gz) const {
     switch (id_) {
         case LevelId::L52: {
             int m = pmod(gz, SCHOOL_GRID), mx = pmod(cx, SCHOOL_GRID);
-            if (mx < 2) return false;
-            if (m == 2) return mx != 5; // a second door on the north side
-            return m == 0;
+            if (mx < 2 || m == 1) return false;
+            int bx = floor_div(cx, SCHOOL_GRID), bz = floor_div(gz, SCHOOL_GRID) - (m == 0 ? 1 : 0), rot;
+            const TileDef& t = school_tile(seed_, bx, bz, rot);
+            return tile_edge(t, rot, false, m == 0 ? t.n : m - 2, mx - 2);
         }
         case LevelId::L290: {
             int m = pmod(gz, CINEMA_GRID), mx = pmod(cx, CINEMA_GRID);
@@ -768,7 +840,13 @@ LightState World::light(int cx, int cz) const {
         case LevelId::L52: { // 1.6: fluorescent panels down the halls and over the desks
             int mx = pmod(cx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
             bool hall = mx < 2 || mz < 2;
-            if (hall ? ((cx + cz) & 1) != 0 || (mx != 0 && mz != 0) : !((mx == 3 || mx == 6) && (mz == 3 || mz == 6))) return LightState::None;
+            if (hall) { if (((cx + cz) & 1) != 0 || (mx != 0 && mz != 0)) return LightState::None; }
+            else { // 1.8: the room's lights are where its Blender tile put them
+                int rot, tu, tv;
+                const TileDef& t = school_tile(seed_, floor_div(cx, SCHOOL_GRID), floor_div(cz, SCHOOL_GRID), rot);
+                tile_cell(t, rot, mx - 2, mz - 2, tu, tv);
+                if (!((t.light[tv] >> tu) & 1)) return LightState::None;
+            }
             if (near_spawn(cx, cz, 1)) return LightState::On;
             if (r < 0.1f) return LightState::Dead;
             return r < 0.2f ? LightState::Flicker : LightState::On;
@@ -992,13 +1070,25 @@ LightState World::light(int cx, int cz) const {
     }
 }
 
+bool World::tile_at(int bx, int bz, int& tile, int& rot, int& cx0, int& cz0, int& n) const {
+    TileSet ts = tileset(id_);
+    if (!ts.count) return false;
+    tile = tile_pick(ts, seed_, bx, bz, rot);
+    n = ts.defs[tile].n;
+    cx0 = bx * SCHOOL_GRID + 2; cz0 = bz * SCHOOL_GRID + 2; // (Level 52: the room sits inside the halls)
+    return true;
+}
+
 int World::floor_mat(int cx, int cz) const {
     switch (id_) {
         case LevelId::L20: { int mz = pmod(cz, WH_GRID); return mz == 3 ? 1 : (mz == 5 ? 2 : 0); } // 1.6: yellow lines down the aisle's sides
         case LevelId::L52: {
             int mx = pmod(cx, SCHOOL_GRID), mz = pmod(cz, SCHOOL_GRID);
             if (mx < 2 || mz < 2) return 1;                                                                   // the halls
-            return school_canteen(seed_, floor_div(cx, SCHOOL_GRID), floor_div(cz, SCHOOL_GRID)) ? 2 : 0;    // canteen / classroom
+            int rot, tu, tv;                                                                                  // a room: its tile says
+            const TileDef& t = school_tile(seed_, floor_div(cx, SCHOOL_GRID), floor_div(cz, SCHOOL_GRID), rot);
+            tile_cell(t, rot, mx - 2, mz - 2, tu, tv);
+            return t.floor[tu + tv * t.n];
         }
         case LevelId::L290: {
             int mx = pmod(cx, CINEMA_GRID), mz = pmod(cz, CINEMA_GRID);
@@ -2345,38 +2435,22 @@ int World::cell_props(int cx, int cz, Furn* out) const {
         int bx = floor_div(cx, SCHOOL_GRID), bz = floor_div(cz, SCHOOL_GRID);
         float q = hash01(seed_, cx, cz, S_PROP + 210);
         float x1 = x0 + CELL, z1 = z0 + CELL;
-        if (mx >= 2 && mz >= 2) { // inside a block
-            if (school_canteen(seed_, bx, bz)) {
-                if (mx >= 3 && mx <= 6 && mz >= 3 && mz <= 6) {
-                    put(FurnKind::Table, x0 + 0.2f, z0 + 0.8f, x0 + 2.3f, z0 + 1.7f, 0, 0.75f, true, {0, 1});
-                    put(FurnKind::Bench, x0 + 0.2f, z0 + 0.2f, x0 + 2.3f, z0 + 0.6f, 0, 0.45f, true, {0, 1});
-                    put(FurnKind::Bench, x0 + 0.2f, z0 + 1.9f, x0 + 2.3f, z0 + 2.3f, 0, 0.45f, true, {0, -1});
-                } else if (mx == 7 && (mz == 3 || mz == 6)) put(FurnKind::Counter, x1 - 0.8f, z0, x1, z1, 0, 0.95f, true, {-1, 0});
-                return n;
-            }
-            if (mz == 2 && (mx == 3 || mx == 4)) put(FurnKind::Chalkboard, x0, z0, x1, z0 + 0.06f, 0.9f, 2.2f, false, {0, 1});
-            if (mz == 2 && mx == 6) put(FurnKind::Clock, x0 + 1.0f, z0, x0 + 1.4f, z0 + 0.05f, 2.3f, 2.7f, false, {0, 1});
-            if (mz == 3 && mx == 3) {
-                put(FurnKind::Desk, x0 + 0.3f, z0 + 0.5f, x0 + 2.2f, z0 + 1.3f, 0, 0.76f, true, {0, 1}); // the teacher's desk
-                put(FurnKind::Chair, x0 + 1.0f, z0 + 0.0f, x0 + 1.5f, z0 + 0.45f, 0, 0.9f, true, {0, 1});
-            }
-            if (mx >= 3 && mx <= 6 && mz >= 4 && mz <= 7) { // rows of desks facing the board
-                if (q < 0.08f) put(FurnKind::Chair, x0 + 0.8f, z0 + 1.2f, x0 + 1.3f, z0 + 1.7f, 0, 0.9f, true, {1, 0}); // knocked over (just a chair)
-                else {
-                    put(FurnKind::Table, x0 + 0.6f, z0 + 0.4f, x0 + 1.9f, z0 + 1.0f, 0, 0.72f, true, {0, -1});
-                    put(FurnKind::Chair, x0 + 1.0f, z0 + 1.15f, x0 + 1.5f, z0 + 1.6f, 0, 0.88f, true, {0, -1});
-                }
-            }
-            if (mx == 7 && mz == 7) put(FurnKind::Bookcase, x1 - 0.45f, z0 + 0.2f, x1, z1 - 0.2f, 0, 1.9f, true, {-1, 0});
-            if (mx == 2 && mz == 7) put(FurnKind::Bin, x0 + 0.1f, z1 - 0.5f, x0 + 0.5f, z1 - 0.1f, 0, 0.6f, true, {0, 1});
+        if (mx >= 2 && mz >= 2) { // inside a block: the room's Blender tile (pieces belong to the cell their centre is in)
+            int rot;
+            const TileDef& t = school_tile(seed_, bx, bz, rot);
+            const int want = (mx - 2) + (mz - 2) * t.n;
+            const float ox = (bx * SCHOOL_GRID + 2) * CELL, oz = (bz * SCHOOL_GRID + 2) * CELL;
+            for (int k = 0; k < t.nfurn && n < MAX_FURN; k++)
+                if (tile_furn_cell(t.furn[k], rot, t.n) == want) out[n++] = tile_furn(t.furn[k], rot, t.n, ox, oz);
+            (void)q; (void)x1; (void)z1;
             return n;
         }
         // the halls: lockers against the classroom walls (not across a door), a drinking fountain, a trophy case
-        int wall = -1; // 0 +x, 1 +z, 2 -x, 3 -z
-        if (mx == 1 && mz >= 2 && mz != 4) wall = 0;
-        else if (mx == 0 && mz >= 2) wall = 2;
-        else if (mz == 1 && mx >= 2 && mx != 5) wall = 1;
-        else if (mz == 0 && mx >= 2) wall = 3;
+        int wall = -1; // 0 +x, 1 +z, 2 -x, 3 -z (1.8: wherever the room's tile has a wall and not a doorway)
+        if (mx == 1 && mz >= 2 && wall_x(cx + 1, cz)) wall = 0;
+        else if (mx == 0 && mz >= 2 && wall_x(cx, cz)) wall = 2;
+        else if (mz == 1 && mx >= 2 && wall_z(cx, cz + 1)) wall = 1;
+        else if (mz == 0 && mx >= 2 && wall_z(cx, cz)) wall = 3;
         if (wall >= 0 && !near_spawn(cx, cz, 1)) {
             bool ax = wall == 1 || wall == 3;
             Vec2 face{wall == 0 ? -1.0f : (wall == 2 ? 1.0f : 0.0f), wall == 1 ? -1.0f : (wall == 3 ? 1.0f : 0.0f)};

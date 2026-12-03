@@ -221,3 +221,33 @@ def bookcase():
             w = .05 + .02 * ((k + r) % 3); h = .24 + .05 * ((k * 3 + r) % 3)
             if y + w > .44: break
             box((.02, y + w / 2, z0 + h / 2 + .02), (.22, w, h), C[(k + r) % 5], 0); y += w + .005
+
+# ----- 1.8: the dressing kit. Building parts the mesher lays along the walls and ceilings a level already has, at
+# their real size (they are not stretched like props): baseboards, the ceiling's T-bar grid, troffer frames, vents.
+@asset("KitBaseboard", 2.5, .03, .12)
+def kit_baseboard():
+    W = mat("board", (.55, .44, .26))
+    strip(box((0, 0, .055), (2.5, .018, .11), W, 0), up=False, ends='x'); strip(box((0, 0, .113), (2.5, .026, .014), W, 0), up=False, ends='x')
+
+@asset("KitCeilGrid", 2.5, 2.5, .012)
+def kit_ceil_grid():
+    # 2 ft x 4 ft drop-ceiling tiles: the bars sit so a 1.2 x 0.6 m troffer fits a hole in the middle of the cell
+    T = mat("tbar", (.96, .95, .9))
+    for x in (-.625, .625): strip(box((x, 0, .006), (.024, 2.5, .012), T, 0), ends='y')
+    for y in (-.9375, -.3125, .3125, .9375): strip(box((0, y, .006), (2.5, .024, .012), T, 0), ends='x')
+
+@asset("KitTroffer", 1.26, .66, .05)
+def kit_troffer():
+    A = mat("alu", (.78, .78, .76)); D = mat("reflector", (.92, .92, .9))
+    for y in (-.31, .31): strip(box((0, y, .025), (1.26, .04, .05), A, 0))
+    for x in (-.61, .61): strip(box((x, 0, .025), (.04, .66, .05), A, 0))
+    for x in (-.3, 0, .3): strip(box((x, 0, .008), (.012, .58, .016), D, 0))   # louvres under the tubes
+    strip(box((0, 0, .008), (1.18, .012, .016), D, 0))
+
+@asset("KitVent", .62, .62, .03)
+def kit_vent():
+    F = mat("ventframe", (.8, .79, .74)); K = mat("ventdark", (.16, .15, .13))
+    strip(box((0, 0, .028), (.56, .56, .004), K, 0))
+    for y in (-.29, .29): strip(box((0, y, .015), (.62, .04, .03), F, 0))
+    for x in (-.29, .29): strip(box((x, 0, .015), (.04, .62, .03), F, 0))
+    for k in range(6): strip(box((0, -.2 + k * .08, .012), (.54, .012, .024), F, 0))

@@ -234,3 +234,38 @@ Twelve furniture pieces (table, cabinet, fridge, car, counter, sofa, toilet, bat
 from the Blender pipeline instead of the old box models. Triangle counts are 140 to 920 each; the car is the
 heaviest. Per-chunk vertex counts rose by about 20 percent on Level 11 and TSG 4F0UR (average 17k to 22k on
 Level 11) and were unchanged elsewhere. Checked with a chunk budget tool and screenshots. Not checked on a Vita.
+
+# Version 1.8.0
+
+### QA-23 Level 52 from Blender tiles (S2, feature)
+
+The rooms inside Level 52's school blocks come from `tools/blender/tiles/L52_school.blend` (seven tiles, any of four
+turns). The bake checks each tile on its own: walls on the grid, solid furniture within a cell of its owner cell, and
+every cell reachable from a doorway. It caught one rule break while the tiles were being written, a rug too big for
+its cell, and the rule was then limited to solid pieces. `test_18_tiles` floods 36 blocks per seed over 40 seeds
+with walls and furniture counted. Every room is reachable, allowing up to two cells per room boxed in by furniture,
+and every tile shows up in all four turns. Lockers in the halls now read the room's walls, so they no longer stand
+across a doorway when a room is turned. The protocol version went to 14, because Level 52's layout changed.
+
+Chunk budget at PC detail, average vertices per chunk (worst in brackets), before and after this release:
+
+| Level | 1.7.1 | 1.8.0 |
+|---|---|---|
+| L0 | 10.3k (12.4k) | 20.1k (23.5k) |
+| L4 | not recorded | 20.5k (23.9k) |
+| L52 | 44.5k (45.8k) | 53.5k (67.2k) |
+
+The ceiling grid is about half of that growth, and it's left out at Vita detail. Not measured on a Vita.
+
+### QA-24 Lighting and the dressing kit (S3)
+
+Lighting changed in the mesher for every level. Each light gets a brighter core inside 42% of its radius, wall bases
+are darker (0.80 to 0.66), and wall tops darker where they meet the ceiling (0.84). Floor corner darkening went from
+0.82 to 0.70. Levels 0, 4, FUN and 52 also get the Blender dressing kit (ceiling grid, troffer frames, vents,
+baseboards; baseboards skip exit doors). Checked by screenshot comparison on Levels 0, 4 and 52 only. Other levels
+got the same lighting change but weren't looked at one by one.
+
+### Not done in 1.8
+
+- Vita hardware testing.
+- Other levels as tiles. The research report puts Level 290 next, then the other grid levels.

@@ -136,6 +136,7 @@ enum class FurnKind : uint8_t {
     Rowboat,                                                                    // 1.5: adrift on the clock sea
     Payphone, Arcade, Gumball, MallMap, PhotoBooth, NeonSign,                   // 1.6: the mall, as it was in 1989
     Forklift, Chalkboard, WaterFountain, CinemaSeat, Screen, Popcorn,          // 1.6: the warehouse, the school, the multiplex
+    Collider,                                                                   // 1.8: blocks you, draws nothing (Blender tiles' COL boxes)
 };
 struct Furn {
     FurnKind kind;
@@ -273,6 +274,9 @@ public:
     bool stair_cell(int cx, int cz, Vec2& centre, Vec2& entry) const;      // the spiral stair's cell, and the way into it
     static constexpr float STAIR_R0 = 0.28f, STAIR_R1 = 1.12f;
     // 1.6.1: levels built as identical decks stacked up (the car park, the Terror Hotel's floors)
+    // 1.8: Blender-authored tiles (tiles.h). For a tiled level, the tile the seed put in block (bx, bz): its index in
+    // the level's table, its quarter turns, its north-west cell and its size in cells. False on other levels.
+    bool tile_at(int bx, int bz, int& tile, int& rot, int& cx0, int& cz0, int& n) const;
     bool decked() const { return id_ == LevelId::L22 || id_ == LevelId::L5; }
     float deck_h() const { return id_ == LevelId::L5 ? 3.3f : 3.2f; } // floor to floor
     // 1.6: Level 22, three decks of car park 3.2 m apart, joined by round ramp towers: a helix that climbs one

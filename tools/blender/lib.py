@@ -53,3 +53,18 @@ def ball(loc, r, m, scale=(1, 1, 1), seg=12):
     bpy.ops.mesh.primitive_uv_sphere_add(location=loc, radius=r, segments=seg, ring_count=max(4, seg // 2))
     o = bpy.context.object; o.scale = scale; bpy.ops.object.transform_apply(scale=True)
     return _fin(o, m, 0, True)
+
+def strip(o, up=True, ends=None):
+    """1.8: delete faces nobody sees: tops of pieces fixed to a ceiling, and the end caps (ends='x' or 'y') of
+    pieces that butt into their neighbour. Keeps kit pieces cheap on the Vita."""
+    import bmesh
+    me = o.data; bm = bmesh.new(); bm.from_mesh(me)
+    kill = []
+    for f in bm.faces:
+        n = f.normal
+        if up and n.z > 0.9: kill.append(f)
+        elif ends == 'x' and abs(n.x) > 0.9: kill.append(f)
+        elif ends == 'y' and abs(n.y) > 0.9: kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bm.to_mesh(me); bm.free()
+    return o

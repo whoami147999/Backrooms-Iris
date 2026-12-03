@@ -2,8 +2,8 @@
 // together with IRIS_PROTOCOL_VERSION).
 #pragma once
 
-#define IRIS_VERSION "1.7.1"
-#define IRIS_PROTOCOL_VERSION 13
+#define IRIS_VERSION "1.8.0"
+#define IRIS_PROTOCOL_VERSION 14 // 1.8: Level 52 built from Blender tiles (tiles_l52.h)
 #define IRIS_DEFAULT_PORT 27315
 #define IRIS_MAX_PLAYERS 4
 

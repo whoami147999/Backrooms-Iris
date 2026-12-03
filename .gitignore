@@ -7,3 +7,4 @@ dryrun-root/
 compile_commands.json
 research_notes/
 reports/
+__pycache__/

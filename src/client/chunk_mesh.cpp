@@ -1,5 +1,8 @@
 #include "chunk_mesh.h"
 #include "baked_models.h" // 1.7: props modelled in Blender
+#include "tile_meshes.h"  // 1.8: level tiles modelled in Blender
+#include <unordered_map>
+#include <array>
 
 #include <algorithm>
 #include <cmath>
@@ -63,6 +66,10 @@ struct Builder {
             float lam = (n.y < -0.5f && l.pos.y > p.y - 0.5f) ? 0.30f : std::max(0.0f, n.dot(d) / dist);
             if (lam <= 0) continue;
             if (W.segment_blocked(sample, {l.pos.x, l.pos.z})) att *= 0.10f;
+            // 1.8: a bright core right under the fixture on top of the wide falloff, so a lit room has a
+            // pool of light and a dimmer edge instead of one even wash (the light hierarchy)
+            float core = 1.0f - dist / (li.light_radius * 0.42f);
+            if (core > 0) att += 0.55f * core * core;
             float k = l.power * att * lam;
             for (int c = 0; c < 3; c++) out[c] += li.light_color[c] * k;
         }
@@ -127,7 +134,7 @@ struct Builder {
         Vec3 base{o.x, y0, o.z};
         grid(m, base, a, Vec3{0, y1 - y0, 0}, su, sv, n,
              [&](Vec3 p, float& u, float& t) { u = p.dot(ad) / tex_w; t = (y1 - p.y) / tex_h; },
-             [&](Vec3 p) { return p.y < 0.01f ? 0.80f : 1.0f; },
+             [&](Vec3 p) { return p.y < 0.01f ? 0.66f : ((p.y > y1 - 0.01f && y1 > 2.0f) ? 0.84f : 1.0f); }, // 1.8: darker seams at the floor and the ceiling
              [&](Vec3 p) {
                  if (cave && p.y > y1 - 0.01f) p.y = ceiling_y(W, p.x, p.z); // meet the lumpy ceiling
                  return p;
@@ -150,15 +157,15 @@ struct Builder {
         bool on_x = std::fabs(gxf - gx) < 1e-3f, on_z = std::fabs(gzf - gz) < 1e-3f;
         float ao = 1.0f;
         if (on_x && on_z) {
-            if (W.post(gx, gz)) ao = 0.72f;
+            if (W.post(gx, gz)) ao = 0.62f;
             int s = W.solid(gx - 1, gz - 1) + W.solid(gx, gz - 1) + W.solid(gx - 1, gz) + W.solid(gx, gz);
-            if (s > 0 && s < 4) ao = std::min(ao, 0.80f);
+            if (s > 0 && s < 4) ao = std::min(ao, 0.68f);
         } else if (on_x) {
             int cz = floor_to_int(gzf);
-            if (W.wall_x(gx, cz) || W.solid(gx - 1, cz) != W.solid(gx, cz)) ao = 0.82f;
+            if (W.wall_x(gx, cz) || W.solid(gx - 1, cz) != W.solid(gx, cz)) ao = 0.70f;
         } else if (on_z) {
             int cx = floor_to_int(gxf);
-            if (W.wall_z(cx, gz) || W.solid(cx, gz - 1) != W.solid(cx, gz)) ao = 0.82f;
+            if (W.wall_z(cx, gz) || W.solid(cx, gz - 1) != W.solid(cx, gz)) ao = 0.70f;
         }
         return ao;
     }
@@ -336,10 +343,64 @@ struct Builder {
             if (wsum > 1e-4f) for (int q = 0; q < 3; q++) c[q] /= wsum; else for (int q = 0; q < 3; q++) c[q] = L[2][q];
             const uint8_t* col = &M.col[k * 4];
             tint[0] = col[0] / 255.0f; tint[1] = col[1] / 255.0f; tint[2] = col[2] / 255.0f;
-            float ao = 0.78f + 0.22f * std::min(1.0f, py / 0.5f);
+            float ao = kit_piece ? 1.0f : 0.78f + 0.22f * std::min(1.0f, py / 0.5f); // (kit pieces: no floor darkening)
             Vertex vx = vert(p, uu, vv, c, ao);
             if (col[3]) { glow = true; glow_rgb = ((uint32_t)col[0] << 16) | ((uint32_t)col[1] << 8) | col[2]; glow_vert(vx); glow = sg; glow_rgb = sr; }
             vs.push_back(vx);
+        }
+        for (int k = 0; k < M.nt * 3; k++) is.push_back(base + M.idx[k]);
+        tint[0] = save[0]; tint[1] = save[1]; tint[2] = save[2];
+    }
+    // 1.8: a dressing-kit piece at its modelled size, its front (+x in Blender) along fd, standing on y0
+    void kit(const char* name, float cx, float cz, Vec2 fd, float y0) {
+        int id = baked_model_id(name);
+        if (id < 0) return;
+        const BakedModel& M = BAKED_MODELS[id];
+        kit_piece = true;
+        emit_baked(M, cx, cz, fd, M.sx, M.sz, y0, M.sy);
+        kit_piece = false;
+    }
+    bool kit_piece = false;
+
+    // 1.8: a Blender tile's DETAIL mesh, turned `rot` quarter turns inside an n-cell tile whose north-west corner is
+    // (ox, oz). Light is worked out per vertex but shared between vertices in the same half-metre and facing the same
+    // way (a room's worth of shade() calls would make the chunk slow to build).
+    void emit_tile(const BakedModel& M, float ox, float oz, int rot, int n) {
+        const float L = n * CELL;
+        UV sh = cell(FT_SHEET);
+        const float uu = (sh.u0 + sh.u1) * 0.5f, vv = (sh.v0 + sh.v1) * 0.5f;
+        auto& vs = v[MAT_FURN];
+        auto& is = i[MAT_FURN];
+        const uint32_t base = (uint32_t)vs.size();
+        if (base + (uint32_t)M.nv > 4000000u) return;
+        std::unordered_map<uint64_t, std::array<float, 3>> cache;
+        const float save[3] = {tint[0], tint[1], tint[2]};
+        const bool sg = glow; const uint32_t sr = glow_rgb;
+        for (int k = 0; k < M.nv; k++) {
+            float x = M.pos[k * 3] * 0.001f, y = M.pos[k * 3 + 1] * 0.001f, z = M.pos[k * 3 + 2] * 0.001f;
+            float nx = M.nrm[k * 3] / 127.0f, ny = M.nrm[k * 3 + 1] / 127.0f, nz = M.nrm[k * 3 + 2] / 127.0f;
+            for (int r = 0; r < (rot & 3); r++) { // (x, z) -> (L - z, x), and the normal with it
+                float t = x; x = L - z; z = t;
+                float tn = nx; nx = -nz; nz = tn;
+            }
+            Vec3 p{ox + x, y, oz + z}, nn{nx, ny, nz};
+            int ax = std::fabs(nx) > std::fabs(ny) ? (std::fabs(nx) > std::fabs(nz) ? (nx > 0 ? 0 : 1) : (nz > 0 ? 4 : 5))
+                                                   : (std::fabs(ny) > std::fabs(nz) ? (ny > 0 ? 2 : 3) : (nz > 0 ? 4 : 5));
+            uint64_t key = ((uint64_t)(uint16_t)floor_to_int(p.x * 2) << 32) | ((uint64_t)(uint16_t)floor_to_int(p.z * 2) << 16) |
+                           ((uint64_t)(uint8_t)floor_to_int(p.y * 2) << 8) | (uint64_t)ax;
+            auto it = cache.find(key);
+            float c[3];
+            if (it == cache.end()) {
+                static const Vec3 AX[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+                shade(p + AX[ax] * 0.04f, AX[ax], c);
+                cache.emplace(key, std::array<float, 3>{c[0], c[1], c[2]});
+            } else { c[0] = it->second[0]; c[1] = it->second[1]; c[2] = it->second[2]; }
+            const uint8_t* col = &M.col[k * 4];
+            tint[0] = col[0] / 255.0f; tint[1] = col[1] / 255.0f; tint[2] = col[2] / 255.0f;
+            Vertex vx = vert(p, uu, vv, c, 1.0f);
+            if (col[3]) { glow = true; glow_rgb = ((uint32_t)col[0] << 16) | ((uint32_t)col[1] << 8) | col[2]; glow_vert(vx); glow = sg; glow_rgb = sr; }
+            vs.push_back(vx);
+            (void)nn;
         }
         for (int k = 0; k < M.nt * 3; k++) is.push_back(base + M.idx[k]);
         tint[0] = save[0]; tint[1] = save[1]; tint[2] = save[2];
@@ -1743,6 +1804,9 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
     const LevelId id = W.id();
     const bool cave = id == LevelId::L8 || id == LevelId::L19 || id == LevelId::L51 || id == LevelId::L2; // uneven ceilings
     const int c0x = kx * CHUNK_CELLS, c0z = kz * CHUNK_CELLS;
+    // 1.8: which levels get the Blender dressing kit (office-like ceilings and walls)
+    const bool kit_ceiling = id == LevelId::L0 || id == LevelId::LFun || id == LevelId::L4 || id == LevelId::L52;
+    const bool kit_base = id == LevelId::L0 || id == LevelId::LFun || id == LevelId::L4;
     out.exits.clear();
     out.items.clear();
     out.balloons.clear();
@@ -2179,9 +2243,38 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                         }
                         out.lights.push_back({{cxm, y, czm}, sx, sz, ls});
                         B.quad(MAT_LIGHT, {cxm - sx, y, czm - sz}, {cxm + sx, y, czm - sz}, {cxm + sx, y, czm + sz}, {cxm - sx, y, czm + sz}, lum);
+                        if (kit_ceiling && !indoors && !gallery && sx == 0.6f && sz == 0.3f) B.kit("KitTroffer", cxm, czm, {1, 0}, y - 0.02f); // 1.8: an aluminium troffer frame round the panel
                         if (id == LevelId::L1) { // hanging cables
                             B.box(MAT_PROP, cxm - 0.6f, czm, 0.01f, 0.01f, li.light_y, H, 0.1f, 1, 1);
                             B.box(MAT_PROP, cxm + 0.6f, czm, 0.01f, 0.01f, li.light_y, H, 0.1f, 1, 1);
+                        }
+                    }
+                }
+
+                // ----- 1.8: the Blender dressing kit: a T-bar ceiling grid, return vents, baseboards along every wall
+                if (kit_ceiling && D >= 2 && !cave && !indoors && !stair_here) {
+                    B.kit("KitCeilGrid", x0 + CELL * 0.5f, z0 + CELL * 0.5f, {1, 0}, H - 0.012f);
+                    if (ls == LightState::None && hash01(W.seed(), cx, cz, 8101) < 0.07f)
+                        B.kit("KitVent", x0 + CELL * 0.5f, z0 + CELL * 0.5f, {1, 0}, H - 0.03f);
+                }
+                if (kit_base) {
+                    ExitDoor ed;
+                    int eside = W.exit_door(cx, cz, &ed) ? ed.side : -9;
+                    auto ex_n = [&](int ncx, int ncz, int nside) { ExitDoor e2; return W.exit_door(ncx, ncz, &e2) && e2.side == nside; };
+                    // (side: 0 west, 1 east, 2 north, 3 south; the board stands off a thin wall by half its thickness)
+                    for (int sd = 0; sd < 4; sd++) {
+                        if (sd == eside) continue;
+                        const int ncx = cx + (sd == 0 ? -1 : sd == 1 ? 1 : 0), ncz = cz + (sd == 2 ? -1 : sd == 3 ? 1 : 0);
+                        bool thin = sd == 0 ? W.wall_x(cx, cz) : sd == 1 ? W.wall_x(cx + 1, cz) : sd == 2 ? W.wall_z(cx, cz) : W.wall_z(cx, cz + 1);
+                        if (!thin && !W.solid(ncx, ncz)) continue;
+                        if (ex_n(ncx, ncz, sd ^ 1)) continue;
+                        const float off = (thin ? hw : 0.0f) + 0.015f;
+                        if (sd < 2) {
+                            float bx = sd == 0 ? x0 + off : x1 - off;
+                            B.kit("KitBaseboard", bx, z0 + CELL * 0.5f, {0, 1}, 0);
+                        } else {
+                            float bz = sd == 2 ? z0 + off : z1 - off;
+                            B.kit("KitBaseboard", x0 + CELL * 0.5f, bz, {1, 0}, 0);
                         }
                     }
                 }
@@ -3096,6 +3189,13 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                     (void)sx0; (void)sx1; (void)sz0; (void)sz1;
                 }
             }
+    }
+    { // 1.8: Blender tiles: the free detail geometry of the tile the seed put in this chunk's block
+        int tile, rot, tcx, tcz, tn;
+        if (W.tile_at(kx, kz, tile, rot, tcx, tcz, tn)) {
+            for (int pc = 0; pc < (D >= 2 ? 2 : 1); pc++)
+                if (const BakedModel* M = tile_mesh(id, tile, pc == 1)) B.emit_tile(*M, tcx * CELL, tcz * CELL, rot, tn);
+        }
     }
     if (id == LevelId::L8) { // 1.5: smooth cave walls. The whole cave (walls, floor, roof) bends through one smooth
         // field, so neighbouring faces move together (no cracks) and the grid of square blocks turns into rock
