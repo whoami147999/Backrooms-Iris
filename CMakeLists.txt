@@ -106,6 +106,9 @@ if(IRIS_BUILD_CLIENT)
     # VitaSDK's SDL2 (sdl2 or sdl2_vitagl) keeps its headers in include/SDL2 (we include <SDL.h>)
     target_include_directories(iris_vita PRIVATE "$ENV{VITASDK}/arm-vita-eabi/include/SDL2")
     target_compile_options(iris_vita PRIVATE -O2 -ffast-math -mfpu=neon -mcpu=cortex-a9)
+    # 1.9: room for vita-elf-create's SCE module info between the code and the 64 KiB-aligned data segment. Without
+    # it the build fails ("segment 1 overlaps") whenever the code happens to end within ~4 KiB of a 64 KiB boundary
+    target_link_options(iris_vita PRIVATE "-Wl,--defsym,__sce_headroom=0x2000")
     target_link_libraries(iris_vita PRIVATE
       iris_core
       SDL2
