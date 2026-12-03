@@ -1443,7 +1443,12 @@ struct Builder {
                 fbox(M, f.x0, f.z0, f.x1, f.z1, f.y0, f.y1, METAL, METAL, METAL, f.face);
                 glow = true; glow_g = 0.95f; glow_b = 1.0f;
                 set_tint(0x9aa6aa);
-                fbox(M, f.x0 + std::fabs(fd.z) * 0.03f, f.z0 + std::fabs(fd.x) * 0.03f, f.x1 - std::fabs(fd.z) * 0.03f, f.z1 - std::fabs(fd.x) * 0.03f, f.y0 + 0.03f, f.y1 - 0.03f, SHEET, SHEET, SHEET, f.face);
+                { // 1.9: the glass stands 6 mm proud of the frame (it shared the frame's front face and z-fought)
+                    float gx0 = f.x0 + std::fabs(fd.z) * 0.03f, gz0 = f.z0 + std::fabs(fd.x) * 0.03f, gx1 = f.x1 - std::fabs(fd.z) * 0.03f, gz1 = f.z1 - std::fabs(fd.x) * 0.03f;
+                    if (fd.x > 0.5f) gx1 += 0.006f; else if (fd.x < -0.5f) gx0 -= 0.006f;
+                    if (fd.z > 0.5f) gz1 += 0.006f; else if (fd.z < -0.5f) gz0 -= 0.006f;
+                    fbox(M, gx0, gz0, gx1, gz1, f.y0 + 0.03f, f.y1 - 0.03f, SHEET, SHEET, SHEET, f.face);
+                }
                 clear_tint();
                 glow = false; glow_g = glow_b = 1;
                 break;

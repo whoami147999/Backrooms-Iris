@@ -1485,20 +1485,61 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
         if (!dyn_.empty()) flush_dyn(spr_[SPR_GRIT]);
         if (door_anim_.size() > 400)
             for (auto it = door_anim_.begin(); it != door_anim_.end();) it = time - it->second.seen > 10.0f ? door_anim_.erase(it) : std::next(it);
-        if (searched_) { // drawers pulled out of everything somebody searched
+        static const bool all_open = std::getenv("IRIS_SEARCHED_ALL") != nullptr; // (dev: draw every container opened)
+        if (searched_ || all_open) { // 1.9: what somebody searched hangs open the way that piece opens
+            int no = 0;
             for (const GpuChunk* g : visible)
                 for (const Furn& f : g->containers) {
-                    if (!searched_->count(World::furn_id(f))) continue;
-                    float mx = (f.x0 + f.x1) * 0.5f, mz = (f.z0 + f.z1) * 0.5f, hx = (f.x1 - f.x0) * 0.5f, hz = (f.z1 - f.z0) * 0.5f;
+                    if (!all_open && !searched_->count(World::furn_id(f))) continue;
                     Vec2 fd = f.face;
-                    float fw = std::fabs(fd.x) > 0.5f ? hz : hx, fdp = std::fabs(fd.x) > 0.5f ? hx : hz;
-                    float y = std::min(0.7f, f.y1 * 0.55f);
+                    if (std::fabs(fd.x) < 0.5f && std::fabs(fd.z) < 0.5f) fd = {0, 1};
+                    const bool ax = std::fabs(fd.x) > 0.5f;
+                    const float mx = (f.x0 + f.x1) * 0.5f, mz = (f.z0 + f.z1) * 0.5f;
+                    const float fw = ax ? (f.z1 - f.z0) * 0.5f : (f.x1 - f.x0) * 0.5f;  // half the front's width
+                    const float fdp = ax ? (f.x1 - f.x0) * 0.5f : (f.z1 - f.z0) * 0.5f; // half the depth
+                    const float H = f.y1 - f.y0;
                     float l = clampf(w.light_level({mx, 1.0f, mz}) * 0.75f + 0.15f, 0.1f, 1.0f);
                     m.set_light(l, {0.35f, 0.85f, 0.45f});
-                    m.place({mx + fd.x * (fdp + 0.18f), mz + fd.z * (fdp + 0.18f)}, std::atan2(fd.x, fd.z) + PI, w.floor_y(mx, mz));
-                    const Rgb wood{0.4f, 0.28f, 0.17f}, inside{0.08f, 0.07f, 0.06f};
-                    m.box({0, y, 0}, {fw * 0.8f, 0.1f, 0.2f}, wood);
-                    m.box({0, y + 0.1f, 0}, {fw * 0.7f, 0.005f, 0.17f}, inside);
+                    // local frame: origin on the middle of the front face at the floor, +z out of the front, +x along it
+                    m.place({mx + fd.x * fdp, mz + fd.z * fdp}, std::atan2(-fd.x, -fd.z), f.y0);
+                    const Rgb dark{0.05f, 0.045f, 0.04f};
+                    Rgb body{0.40f, 0.28f, 0.17f};
+                    switch (f.kind) {
+                        case FurnKind::Locker: body = {0.13f, 0.26f, 0.19f}; break;
+                        case FurnKind::Fridge: body = {0.86f, 0.86f, 0.84f}; break;
+                        case FurnKind::Cabinet: body = H > 1.2f ? Rgb{0.40f, 0.28f, 0.17f} : Rgb{0.52f, 0.53f, 0.54f}; break;
+                        case FurnKind::Crate: body = {0.55f, 0.42f, 0.25f}; break;
+                        case FurnKind::Boxes: body = {0.62f, 0.48f, 0.3f}; break;
+                        case FurnKind::Reception: body = {0.35f, 0.24f, 0.15f}; break;
+                        default: break;
+                    }
+                    const bool door = f.kind == FurnKind::Locker || f.kind == FurnKind::Wardrobe || f.kind == FurnKind::Fridge ||
+                                      (f.kind == FurnKind::Cabinet && H > 1.2f);
+                    const bool lid = f.kind == FurnKind::Crate || f.kind == FurnKind::Boxes;
+                    if (door) { // the door swung open on its hinge, and the dark inside showing where it was
+                        const float y0 = 0.04f, y1 = H - 0.04f, hh = (y1 - y0) * 0.5f;
+                        m.box({0, y0 + hh, 0.004f}, {fw - 0.025f, hh - 0.01f, 0.004f}, f.kind == FurnKind::Fridge ? Rgb{0.85f, 0.88f, 0.9f} : dark);
+                        if (f.kind != FurnKind::Fridge) m.box({0, y0 + hh * 0.9f, 0.006f}, {fw - 0.04f, 0.008f, 0.004f}, {0.2f, 0.2f, 0.2f}); // a shelf edge
+                        const float th = f.kind == FurnKind::Fridge ? 0.06f : 0.018f, ang = 1.95f; // ~110 degrees
+                        m.push_pose({-fw, 0, 0}, 0, -ang);
+                        m.box({-fw + fw, y0 + hh, th * 0.5f}, {fw, hh, th * 0.5f}, body);
+                        if (f.kind == FurnKind::Locker) for (int k = 0; k < 3; k++) // the vent slots
+                            m.box({0, y1 - 0.12f - k * 0.04f, th + 0.001f}, {fw * 0.6f, 0.006f, 0.002f}, dark);
+                        m.pop_pose();
+                    } else if (lid) { // the lid off, leaning against the side
+                        m.box({0, H - 0.01f, -fdp}, {fw - 0.04f, 0.012f, fdp - 0.04f}, dark);
+                        m.push_pose({fw + 0.03f, 0, -fdp}, 0, 0, -1.25f);
+                        m.box({fw + 0.03f + fdp * 0.95f, 0.012f, -fdp}, {fdp * 0.95f, 0.012f, fw * 0.95f}, body);
+                        m.pop_pose();
+                    } else { // a drawer pulled out of the front, flush with it, the right size for the piece
+                        const float dh = std::min(0.11f, H * 0.12f), dy = H > 0.9f ? H * 0.62f : H * 0.68f;
+                        const float out = std::min(0.32f, fdp * 1.2f), dw = fw * 0.82f;
+                        m.box({0, dy, out * 0.5f}, {dw, dh, out * 0.5f}, body);                 // the drawer
+                        m.box({0, dy + dh + 0.001f, out * 0.5f - 0.01f}, {dw - 0.02f, 0.002f, out * 0.5f - 0.02f}, dark); // inside
+                        m.box({0, dy, out + 0.01f}, {dw + 0.015f, dh + 0.012f, 0.01f}, body); // its front
+                        m.box({0, dy + dh * 0.2f, out + 0.025f}, {0.06f, 0.008f, 0.008f}, {0.7f, 0.7f, 0.68f}); // handle
+                    }
+                    if (++no % 24 == 0) flush_dyn(spr_[SPR_GRIT]);
                 }
             if (!dyn_.empty()) flush_dyn(spr_[SPR_GRIT]);
         }

@@ -52,6 +52,53 @@ def bake_ao(objs, samples):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.bake(type='AO')
 
+def flat_faces(o, ox, oy):
+    """axis-aligned faces of a mesh in game coordinates: (axis, sign, plane, (a0, b0, a1, b1)) for the z-fight check"""
+    out = []
+    mw = o.matrix_world
+    for poly in o.data.polygons:
+        n = (mw.to_3x3() @ poly.normal).normalized()
+        gn = (n.x, n.z, -n.y)
+        ax = max(range(3), key=lambda k: abs(gn[k]))
+        if abs(gn[ax]) < 0.999: continue
+        pts = [g(mw @ o.data.vertices[i].co, ox, oy) for i in poly.vertices]
+        oth = [k for k in range(3) if k != ax]
+        a = [p[oth[0]] for p in pts]; b = [p[oth[1]] for p in pts]
+        out.append((ax, 1 if gn[ax] > 0 else -1, sum(p[ax] for p in pts) / len(pts), (min(a), min(b), max(a), max(b))))
+    return out
+
+def zfight_check(col, objs, ox, oy):
+    """two faces in the same plane, facing the same way and overlapping flicker in the game: refuse them"""
+    faces = []
+    walls = [f for o in objs if o.name.startswith("WALL") for f in flat_faces(o, ox, oy)]
+    def hidden(f): # flat against a wall and facing into it: nobody sees it
+        ax, sg, pl, r = f
+        ws_ = [wr for wa, ws, wp, wr in walls if wa == ax and ws == -sg and abs(wp - pl) < 0.0015]
+        if not ws_: return False
+        for i in range(5): # sample the face: every point must be on some wall (a face can span two wall pieces)
+            for j in range(5):
+                a = r[0] + (r[2] - r[0]) * (0.02 + 0.24 * i); b = r[1] + (r[3] - r[1]) * (0.02 + 0.24 * j)
+                if not any(wr[0] - 0.001 <= a <= wr[2] + 0.001 and wr[1] - 0.001 <= b <= wr[3] + 0.001 for wr in ws_): return False
+        return True
+    for o in objs:
+        for f in flat_faces(o, ox, oy):
+            if not o.name.startswith("WALL") and hidden(f): continue
+            faces.append((o.name, f))
+    by = {}; bad = []; seen = set()
+    for nm, (ax, sg, pl, r) in faces: by.setdefault((ax, sg, round(pl * 200)), []).append((nm, pl, r))
+    for key, lst in by.items():
+        cand = lst + by.get((key[0], key[1], key[2] + 1), []) + by.get((key[0], key[1], key[2] - 1), [])
+        for i in range(len(lst)):
+            n1, p1, r1 = lst[i]
+            for n2, p2, r2 in cand:
+                if n2 == n1 or abs(p1 - p2) > 0.0015: continue
+                if n1.startswith("WALL") and n2.startswith("WALL"): continue
+                w = min(r1[2], r2[2]) - max(r1[0], r2[0]); h = min(r1[3], r2[3]) - max(r1[1], r2[1])
+                if w > 0.002 and h > 0.002 and (n2, n1) not in seen:
+                    seen.add((n1, n2))
+                    bad.append("%s and %s share a face on %s = %.3f m (z-fighting)" % (n1, n2, "xyz"[key[0]], p1))
+    if bad: raise BakeError(col.name + ":\n  " + "\n  ".join(bad) + "\n  move one of each pair at least 2 mm")
+
 def tile_data(col, kinds):
     obs = list(col.all_objects)
     org = [o for o in obs if o.name.startswith("ORIGIN")]
@@ -122,6 +169,7 @@ def tile_data(col, kinds):
     if len(seen) < N * N:
         miss = sorted(set((u, v) for u in range(N) for v in range(N)) - seen)
         raise BakeError("%s: cells you can't walk to: %s" % (col.name, miss))
+    zfight_check(col, detail + [o for o in obs if o.type == 'MESH' and o.name.startswith("WALL")], ox, oy)
     furn.sort()
     return dict(name=col.name, weight=int(col.get("weight", 10)), rot=1 if col.get("rotatable", True) else 0, n=N,
                 wx=wx, wz=wz, light=light, floor=floor, furn=furn, detail=detail, ox=ox, oy=oy)
@@ -166,7 +214,11 @@ def bake_file(path, use_ao, samples):
     kinds = furn_kinds()
     cols = sorted([c for c in bpy.data.collections if c.name.upper().startswith("L" + lvl.upper() + ".")], key=lambda c: c.name)
     if not cols: raise BakeError("%s: no collections named L%s.<tile>" % (path, lvl))
-    tiles = [tile_data(c, kinds) for c in cols]
+    tiles, errs = [], []
+    for c in cols:
+        try: tiles.append(tile_data(c, kinds))
+        except BakeError as e: errs.append(str(e))
+    if errs: raise BakeError("\n".join(errs))
     if use_ao:
         bake_ao([o for t in tiles for o in t["detail"]], samples)
     pre = "L" + lvl.upper()

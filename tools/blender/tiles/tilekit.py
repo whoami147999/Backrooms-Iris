@@ -70,8 +70,9 @@ def walls_with_doors(line, at, cells, doors, rail=None):
             m, side = rail
             a, b = k * CELL, j * CELL
             o = 0.08 * side
+            # (rails along z sit 2 mm higher so the two rails crossing in a corner don't share faces)
             if line == 'x': detail(at + o, a, at + o + 0.03 * side, b, 0.86, 0.93, m)
-            else: detail(a, at + o, b, at + o + 0.03 * side, 0.86, 0.93, m)
+            else: detail(a, at + o, b, at + o + 0.03 * side, 0.862, 0.932, m)
         k = j
 
 def furn(kind, x0, z0, x1, z1, y0, y1, face=(0, 1), solid=True):

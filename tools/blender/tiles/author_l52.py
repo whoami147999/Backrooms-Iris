@@ -38,12 +38,12 @@ def door_trim(side, k):
     if side in "WE":
         x = 0.0 if side == "W" else S
         s = 1 if side == "W" else -1
-        for zz in (a, b - 0.08): detail(x + s * T, zz, x + s * (T + 0.03), zz + 0.08, 0, 2.3, OAK)
+        for zz in (a, b - 0.08): detail(x + s * T, zz, x + s * (T + 0.03), zz + 0.08, 0, 2.22, OAK)
         detail(x + s * T, a, x + s * (T + 0.03), b, 2.22, 2.3, OAK)
     else:
         z = 0.0 if side == "N" else S
         s = 1 if side == "N" else -1
-        for xx in (a, b - 0.08): detail(xx, z + s * T, xx + 0.08, z + s * (T + 0.03), 0, 2.3, OAK)
+        for xx in (a, b - 0.08): detail(xx, z + s * T, xx + 0.08, z + s * (T + 0.03), 0, 2.22, OAK)
         detail(a, z + s * T, b, z + s * (T + 0.03), 2.22, 2.3, OAK)
 
 def radiator(x0, z0, x1, z1):
@@ -88,13 +88,13 @@ def lights4():
 tile("L52.classroom", 0, 34)
 room(doors_w=(2,), doors_n=(3,))
 door_trim("W", 2); door_trim("N", 3)
-furn("Chalkboard", 2.5, T, 7.5, T + 0.06, 0.9, 2.2, (0, 1), False)
-detail(2.5, T, 7.5, T + 0.1, 0.86, 0.9, ALU)                       # chalk tray
-detail(2.4, T, 7.6, T + 0.04, 2.2, 2.28, OAK)                       # map rail
-detail(3.0, T, 7.0, T + 0.16, 2.6, 2.74, WHITE, pc_only=True)       # the projector screen, rolled up
+furn("Chalkboard", 2.2, T, 7.2, T + 0.06, 0.9, 2.2, (0, 1), False)
+detail(2.2, T, 7.2, T + 0.1, 0.85, 0.9, ALU)                       # chalk tray
+detail(2.1, T, 7.3, T + 0.04, 2.2, 2.28, OAK)                       # map rail
+detail(2.7, T, 6.7, T + 0.16, 2.6, 2.74, WHITE, pc_only=True)       # the projector screen, rolled up
 for k in range(3): detail(3.2 + k * 0.35, T + 0.06, 3.27 + k * 0.35, T + 0.1, 0.9, 0.92, CHALK, pc_only=True)
 furn("Clock", 11.0, T, 11.4, T + 0.05, 2.3, 2.7, (0, 1), False)
-detail(7.85, T, 8.2, T + 0.12, 2.45, 2.8, lib.mat("speaker", (.3, .28, .25)))  # the PA speaker
+detail(1.2, T, 1.55, T + 0.12, 2.45, 2.8, lib.mat("speaker", (.3, .28, .25)))  # the PA speaker
 furn("Desk", 2.8, 3.0, 4.7, 3.8, 0, 0.76, (0, 1))
 furn("Chair", 3.5, 2.5, 4.0, 2.95, 0, 0.9, (0, 1))
 detail(3.0, 3.1, 3.5, 3.45, 0.76, 0.84, PAPER[0], pc_only=True)     # marking on the desk
@@ -115,7 +115,7 @@ tile("L52.classroom_pods", 1, 20)
 room(doors_w=(1,), doors_n=(2,), doors_s=(4,))
 door_trim("W", 1); door_trim("N", 2); door_trim("S", 4)
 furn("Chalkboard", T, 6.25, T + 0.06, 11.25, 0.9, 2.2, (1, 0), False)
-detail(T, 6.25, T + 0.1, 11.25, 0.86, 0.9, ALU)
+detail(T, 6.25, T + 0.1, 11.25, 0.85, 0.9, ALU)
 detail(T, 6.15, T + 0.04, 11.35, 2.2, 2.28, OAK)
 furn("Desk", 1.6, 7.9, 2.4, 9.6, 0, 0.76, (1, 0)); furn("Chair", 0.95, 8.5, 1.4, 9.0, 0, 0.9, (1, 0))
 for px, pz in ((6.25, 3.75), (11.25, 3.75), (6.25, 8.75), (11.25, 8.75), (8.75, 12.5)):   # pods of four, facing in
@@ -127,7 +127,7 @@ for px, pz in ((6.25, 3.75), (11.25, 3.75), (6.25, 8.75), (11.25, 8.75), (8.75, 
 furn("Shelf", S - T - 0.45, 1.0, S - T, 3.4, 0, 1.6, (-1, 0))
 furn("Plant", S - 0.9, 13.8, S - 0.3, 14.4, 0, 1.2)
 notices(S, 6.0, 11.0, 1.0, 1.9, -1)
-radiator(5.0, T, 8.0, T + 0.12)
+radiator(8.6, T, 11.4, T + 0.12)
 furn("Clock", 6.5, S - T - 0.05, 6.9, S - T, 2.3, 2.7, (0, -1), False)
 for k in range(4): poster(1.0 + k * 1.1, S - T - 0.01, 1.8 + k * 1.1, S - T, 1.4, 2.0, k + 1)
 lights4(); floor(0, 0, 0, 5, 5)
@@ -137,7 +137,7 @@ tile("L52.science_lab", 2, 16)
 room(doors_w=(4,), doors_n=(1,))
 door_trim("W", 4); door_trim("N", 1)
 furn("Chalkboard", 7.5, T, 12.5, T + 0.06, 0.9, 2.2, (0, 1), False)
-detail(7.5, T, 12.5, T + 0.1, 0.86, 0.9, ALU)
+detail(7.5, T, 12.5, T + 0.1, 0.85, 0.9, ALU)
 furn("Counter", 7.8, 1.1, 12.2, 1.85, 0, 0.95, (0, 1))               # the demonstration bench
 furn("Cabinet", 1.0, T + 0.02, 2.0, T + 0.9, 0, 2.3, (0, 1))        # the fume cupboard
 detail(1.05, T + 0.9, 1.95, T + 0.93, 1.0, 2.0, GLASS)
@@ -149,7 +149,7 @@ for bz in (5.0, 10.0):
         mx = (bx0 + bx1) / 2
         detail(mx - 0.3, bz - 0.2, mx + 0.3, bz + 0.2, 0.955, 0.965, STEEL)         # the sink
         dtube((mx, bz, 0.96), (mx, bz, 1.25), 0.015, STEEL)                          # gooseneck tap
-        dtube((mx, bz, 1.25), (mx, bz + 0.15, 1.2), 0.015, STEEL)
+        dtube((mx, bz, 1.25), (mx, bz + 0.15, 1.2), 0.012, STEEL)
         for k in range(3):
             sx = bx0 + 0.7 + k * 1.45
             for sz, f in ((bz - 1.1, (0, 1)), (bz + 0.65, (0, -1))):
@@ -193,7 +193,7 @@ dball(8.0, 1.3, 1.17, 0.15, lib.mat("globe", (.25, .45, .7)), 10)
 dcyl(8.0, 1.3, 1.0, 1.03, 0.08, OAK, 8, pc_only=True)
 furn("Cabinet", 12.8, T + 0.02, 13.8, T + 0.6, 0, 1.3, (0, 1))      # the card catalogue
 furn("Plant", 0.3, 0.3, 0.9, 0.9, 0, 1.2)
-detail(10.0, T, 12.5, T + 0.01, 2.2, 2.5, lib.mat("readsign", (.15, .3, .55)))       # READ banner
+detail(1.5, T, 4.0, T + 0.01, 2.2, 2.5, lib.mat("readsign", (.15, .3, .55)))       # READ banner
 lights4(); light(2, 2); light(3, 3); floor(0, 0, 0, 5, 5)
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -218,11 +218,11 @@ detail(S - T - 0.02, 3.0, S - T, 12.0, 1.9, 2.6, BOARD)                         
 for k in range(6): detail(S - T - 0.025, 3.4 + k * 1.4, S - T - 0.02, 4.4 + k * 1.4, 2.35, 2.42, CHALK, pc_only=True)
 for vx in (4.0, 6.0):                                               # vending machines on the south wall
     col(vx, S - T - 0.8, vx + 1.0, S - T, 0, 1.85)
-    detail(vx, S - T - 0.8, vx + 1.0, S - T, 0, 1.85, lib.mat("vendbody", (.6, .1, .12)))
+    detail(vx, S - T - 0.8, vx + 1.0, S - T - 0.004, 0, 1.85, lib.mat("vendbody", (.6, .1, .12)))
     detail(vx + 0.08, S - T - 0.82, vx + 0.7, S - T - 0.8, 0.5, 1.75, SCREEN)
     detail(vx + 0.75, S - T - 0.82, vx + 0.92, S - T - 0.8, 1.1, 1.5, BLACK)
 furn("Bin", 0.2, 0.2, 0.6, 0.6, 0, 0.75); furn("Bin", 0.2, 14.4, 0.6, 14.8, 0, 0.75)
-detail(5.5, T, 9.5, T + 0.01, 2.0, 2.5, POSTER[2])                                   # CAFETERIA banner
+detail(10.6, T, 13.6, T + 0.01, 2.0, 2.5, POSTER[2])                                   # CAFETERIA banner
 lights4(); light(2, 2); light(3, 3); light(2, 5); light(3, 0)
 floor(2, 0, 0, 5, 5)
 
@@ -280,13 +280,13 @@ for r, n in ((4.0, 7), (6.0, 9)):                                  # two arcs of
         detail(sx - 0.22, sz - 0.02, sx + 0.22, sz + 0.02, 1.0, 1.3, BLACK, pc_only=r > 5)
 furn("Desk", 7.3, 2.1, 8.7, 2.7, 0, 0.9, (0, 1))                  # the podium
 # an upright piano on the west wall
-col(T, 9.0, T + 0.65, 10.6, 0, 1.25)
+col(T, 10.6, T + 0.65, 12.2, 0, 1.25)
 PIANO = lib.mat("piano", (.08, .05, .04))
-detail(T, 9.0, T + 0.6, 10.6, 0.0, 1.25, PIANO)
-detail(T + 0.6, 9.05, T + 0.65, 10.55, 0.68, 0.72, WHITE)
-for k in range(12): detail(T + 0.6, 9.15 + k * 0.12, T + 0.66, 9.2 + k * 0.12, 0.72, 0.735, BLACK, pc_only=True)
-detail(T + 0.4, 9.0, T + 0.8, 10.6, 0.66, 0.68, PIANO)
-furn("Bench", T + 0.8, 9.4, T + 1.3, 10.2, 0, 0.5, (-1, 0))
+detail(T, 10.6, T + 0.6, 12.2, 0.0, 1.25, PIANO)
+detail(T + 0.6, 10.65, T + 0.65, 12.15, 0.68, 0.72, WHITE)
+for k in range(12): detail(T + 0.6, 10.75 + k * 0.12, T + 0.66, 10.8 + k * 0.12, 0.72, 0.735, BLACK, pc_only=True)
+detail(T + 0.4, 10.61, T + 0.8, 12.19, 0.66, 0.68, PIANO)
+furn("Bench", T + 0.8, 11.0, T + 1.3, 11.8, 0, 0.5, (-1, 0))
 # a drum kit in the north-east corner
 DR = lib.mat("drum", (.75, .1, .12))
 col(12.2, 1.0, 14.6, 3.0, 0, 0.9)
