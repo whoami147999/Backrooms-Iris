@@ -269,3 +269,47 @@ got the same lighting change but weren't looked at one by one.
 
 - Vita hardware testing.
 - Other levels as tiles. The research report puts Level 290 next, then the other grid levels.
+
+# Version 1.9.0
+
+### QA-25 Searched containers (S2, user report)
+
+Opening a locker or anything else that isn't a door drew the same wooden drawer sliding out of the side, whatever the
+piece was. Now each kind opens its own way: lockers, wardrobes, fridges and cabinets over 1.2 m swing a door about 110
+degrees, crates and boxes show a dark open top with the lid leaning against the side, and only the rest pull out a
+drawer sized to the piece. Two bugs turned up while checking by screenshot. The crate's open top sat 1 cm inside the
+model, so it couldn't be seen, and the lid was rotated into the floor. A box stack could be drawn shorter than its
+hitbox, so the open top floated above it. The stack now always reaches its hitbox. Checked by screenshot on lockers,
+a dresser, a crate and boxes.
+
+### QA-26 Mirror z-fighting, and a z-fight check (S2, user report)
+
+The mirror glass was in the same plane as the front of its frame, so the two flickered. The glass now stands 6 mm
+proud. `bake_tiles.py` now refuses two faces that face the same way, lie within 1.5 mm of each other and overlap by
+more than 2 mm. A face lying flat against a wall and facing into it is skipped, because nobody can see it. On the
+school tiles it found about 30 pairs. Most were trim and chair rails, but some were real layout mistakes: a banner, the READ
+sign and a radiator hung across doorways, the piano stood across a door, and the chalkboard ran into a door casing.
+All of them are fixed. The check runs on every bake, so new tiles get it too.
+
+### QA-27 Level 290 from Blender tiles (S2, feature)
+
+The multiplex rooms are five tiles in `tools/blender/tiles/L290_multiplex.blend`. The tile code was made general: a
+tiled level is a grid of blocks with halls along two sides, and Level 52 (8-cell blocks) and Level 290 (10-cell
+blocks) both use it. Level 290's blocks don't line up with the 8-cell chunks, so the mesher draws every block that
+overlaps a chunk and keeps the triangles whose middle is inside it. `test_18_tiles` now runs on both levels (36
+blocks per seed over 40 seeds, walls and furniture counted), and passes. The protocol version went to 15.
+
+| Level | 1.8.0 | 1.9.0 |
+|---|---|---|
+| L52 | 53.6k (67.4k) | 53.6k (67.4k) |
+| L290 | 36.9k (58.6k) | 28.5k (48.4k) |
+
+Average vertices per chunk at PC detail, worst in brackets. Level 290 got lighter, because the seat rows are one
+model per cell and the old screens and wall strips are gone.
+
+### Not done in 1.9
+
+- Vita hardware testing.
+- Tiles for the other levels. Level 4's cubicles decide where items spawn (desks are solid cells), the mall and the
+  hotels have several floors, and the rest are open floors, terrain or outdoors, which tiles don't suit.
+

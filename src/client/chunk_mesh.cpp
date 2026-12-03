@@ -365,8 +365,24 @@ struct Builder {
     // 1.8: a Blender tile's DETAIL mesh, turned `rot` quarter turns inside an n-cell tile whose north-west corner is
     // (ox, oz). Light is worked out per vertex but shared between vertices in the same half-metre and facing the same
     // way (a room's worth of shade() calls would make the chunk slow to build).
-    void emit_tile(const BakedModel& M, float ox, float oz, int rot, int n) {
+    // (1.9: only the triangles whose middle is inside [cx0, cx1) x [cz0, cz1): a block can straddle chunks)
+    void emit_tile(const BakedModel& M, float ox, float oz, int rot, int n, float cx0, float cz0, float cx1, float cz1) {
         const float L = n * CELL;
+        std::vector<int> remap(M.nv, -1);
+        std::vector<float> wp(M.nv * 2);
+        for (int k = 0; k < M.nv; k++) {
+            float x = M.pos[k * 3] * 0.001f, z = M.pos[k * 3 + 2] * 0.001f;
+            for (int r = 0; r < (rot & 3); r++) { float t = x; x = L - z; z = t; }
+            wp[k * 2] = ox + x; wp[k * 2 + 1] = oz + z;
+        }
+        std::vector<char> keep(M.nt, 0);
+        bool any = false;
+        for (int t = 0; t < M.nt; t++) {
+            const int a = M.idx[t * 3], b = M.idx[t * 3 + 1], c = M.idx[t * 3 + 2];
+            const float mx = (wp[a * 2] + wp[b * 2] + wp[c * 2]) / 3.0f, mz = (wp[a * 2 + 1] + wp[b * 2 + 1] + wp[c * 2 + 1]) / 3.0f;
+            if (mx >= cx0 && mx < cx1 && mz >= cz0 && mz < cz1) { keep[t] = 1; remap[a] = remap[b] = remap[c] = 0; any = true; }
+        }
+        if (!any) return;
         UV sh = cell(FT_SHEET);
         const float uu = (sh.u0 + sh.u1) * 0.5f, vv = (sh.v0 + sh.v1) * 0.5f;
         auto& vs = v[MAT_FURN];
@@ -376,7 +392,10 @@ struct Builder {
         std::unordered_map<uint64_t, std::array<float, 3>> cache;
         const float save[3] = {tint[0], tint[1], tint[2]};
         const bool sg = glow; const uint32_t sr = glow_rgb;
+        uint32_t next = base;
         for (int k = 0; k < M.nv; k++) {
+            if (remap[k] < 0) continue;
+            remap[k] = (int)(next++ - base);
             float x = M.pos[k * 3] * 0.001f, y = M.pos[k * 3 + 1] * 0.001f, z = M.pos[k * 3 + 2] * 0.001f;
             float nx = M.nrm[k * 3] / 127.0f, ny = M.nrm[k * 3 + 1] / 127.0f, nz = M.nrm[k * 3 + 2] / 127.0f;
             for (int r = 0; r < (rot & 3); r++) { // (x, z) -> (L - z, x), and the normal with it
@@ -402,7 +421,8 @@ struct Builder {
             vs.push_back(vx);
             (void)nn;
         }
-        for (int k = 0; k < M.nt * 3; k++) is.push_back(base + M.idx[k]);
+        for (int t = 0; t < M.nt; t++)
+            if (keep[t]) for (int j = 0; j < 3; j++) is.push_back(base + (uint32_t)remap[M.idx[t * 3 + j]]);
         tint[0] = save[0]; tint[1] = save[1]; tint[2] = save[2];
     }
     bool draw_baked(const Furn& f) {
@@ -641,9 +661,11 @@ struct Builder {
             case FurnKind::Boxes: { // a few cardboard boxes stacked a bit crooked
                 float y = 0;
                 int nb = 1 + (int)(hsh % 3u);
-                for (int k = 0; k < nb && y < f.y1; k++) {
-                    float sh = 0.85f - k * 0.15f, ox = ((hsh >> (k * 3)) % 5u - 2.0f) * 0.03f, oz = ((hsh >> (k * 3 + 1)) % 5u - 2.0f) * 0.03f;
+                for (int k = 0; k < 5 && y < f.y1 - 0.01f; k++) { // (1.9: the stack always reaches the top of its box,
+                    // so what you collide with and where a searched box opens are where the boxes are)
+                    float sh = 0.85f - std::min(k, 2) * 0.15f, ox = ((hsh >> (k * 3)) % 5u - 2.0f) * 0.03f, oz = ((hsh >> (k * 3 + 1)) % 5u - 2.0f) * 0.03f;
                     float bh = std::min(f.y1 - y, 0.3f + ((hsh >> (k + 4)) % 3u) * 0.08f);
+                    if (f.y1 - y - bh < 0.18f || k + 1 >= nb + 2) bh = f.y1 - y; // (no sliver of a box on top)
                     fbox(M, mx - hx * sh + ox, mz - hz * sh + oz, mx + hx * sh + ox, mz + hz * sh + oz, y, y + bh, CARD, CARD, CARD, fd);
                     y += bh;
                 }
@@ -3195,12 +3217,16 @@ void build_chunk_mesh(const World& W, int kx, int kz, ChunkMesh& out, int detail
                 }
             }
     }
-    { // 1.8: Blender tiles: the free detail geometry of the tile the seed put in this chunk's block
-        int tile, rot, tcx, tcz, tn;
-        if (W.tile_at(kx, kz, tile, rot, tcx, tcz, tn)) {
-            for (int pc = 0; pc < (D >= 2 ? 2 : 1); pc++)
-                if (const BakedModel* M = tile_mesh(id, tile, pc == 1)) B.emit_tile(*M, tcx * CELL, tcz * CELL, rot, tn);
-        }
+    if (const int G = W.tile_grid_size()) { // 1.8: Blender tiles: the detail geometry of every tile block over this chunk
+        const int c0x = kx * CHUNK_CELLS, c0z = kz * CHUNK_CELLS; // (1.9: blocks needn't line up with chunks)
+        const float x0 = c0x * CELL, z0 = c0z * CELL, x1 = (c0x + CHUNK_CELLS) * CELL, z1 = (c0z + CHUNK_CELLS) * CELL;
+        for (int bz = floor_div(c0z, G); bz <= floor_div(c0z + CHUNK_CELLS - 1, G); bz++)
+            for (int bx = floor_div(c0x, G); bx <= floor_div(c0x + CHUNK_CELLS - 1, G); bx++) {
+                int tile, rot, tcx, tcz, tn;
+                if (!W.tile_at(bx, bz, tile, rot, tcx, tcz, tn)) continue;
+                for (int pc = 0; pc < (D >= 2 ? 2 : 1); pc++)
+                    if (const BakedModel* M = tile_mesh(id, tile, pc == 1)) B.emit_tile(*M, tcx * CELL, tcz * CELL, rot, tn, x0, z0, x1, z1);
+            }
     }
     if (id == LevelId::L8) { // 1.5: smooth cave walls. The whole cave (walls, floor, roof) bends through one smooth
         // field, so neighbouring faces move together (no cracks) and the grid of square blocks turns into rock

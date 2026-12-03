@@ -277,6 +277,8 @@ public:
     // 1.8: Blender-authored tiles (tiles.h). For a tiled level, the tile the seed put in block (bx, bz): its index in
     // the level's table, its quarter turns, its north-west cell and its size in cells. False on other levels.
     bool tile_at(int bx, int bz, int& tile, int& rot, int& cx0, int& cz0, int& n) const;
+    int tile_grid_size() const; // 1.9: cells per block on a tiled level (0: not tiled); tiles sit `hall` cells in
+    int tile_hall() const;
     bool decked() const { return id_ == LevelId::L22 || id_ == LevelId::L5; }
     float deck_h() const { return id_ == LevelId::L5 ? 3.3f : 3.2f; } // floor to floor
     // 1.6: Level 22, three decks of car park 3.2 m apart, joined by round ramp towers: a helix that climbs one
@@ -342,6 +344,7 @@ public:
     District district(int cx, int cz) const; // room-style levels (0, 6, Fun)
 
 private:
+    int tile_furniture(int cx, int cz, Furn* out, int n) const; // 1.9
     LevelId id_;
     uint32_t seed_;
     Difficulty diff_;

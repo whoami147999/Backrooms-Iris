@@ -1532,27 +1532,32 @@ static void test_16_anim_sync() {
 // 1.8: Level 52's rooms come from Blender tiles. Every room you can walk into from its hall (walls and furniture
 // counted, the way the game's own pathing counts them), every tile and every quarter turn turns up, and the pick only
 // depends on the seed.
-static void test_18_tiles() {
+static void test_18_tiles() { // 1.9: every tiled level (Level 52's school, Level 290's multiplex)
+    for (LevelId lv : {LevelId::L52, LevelId::L290}) {
     int used[16][4] = {{0}};
     int count = 0;
+    const int G = World(lv, 1).tile_grid_size(), HL = World(lv, 1).tile_hall();
+    CHECK(G > 0, "level %d isn't tiled", (int)lv);
+    if (G <= 0) continue;
     for (uint32_t seed = 1; seed <= 40; seed++) {
-        World w(LevelId::L52, seed);
+        World w(lv, seed);
         for (int bz = -3; bz < 3; bz++)
             for (int bx = -3; bx < 3; bx++) {
                 int t, r, cx0, cz0, n;
-                CHECK(w.tile_at(bx, bz, t, r, cx0, cz0, n), "L52 has no tile at %d,%d", bx, bz);
+                CHECK(w.tile_at(bx, bz, t, r, cx0, cz0, n), "level %d has no tile at %d,%d", (int)lv, bx, bz);
+                CHECK(n == G - HL, "level %d tile %d is %d cells, the block has room for %d", (int)lv, t, n, G - HL);
                 int t2, r2, a, b, c;
-                World w2(LevelId::L52, seed);
+                World w2(lv, seed);
                 w2.tile_at(bx, bz, t2, r2, a, b, c);
                 CHECK(t == t2 && r == r2, "tile pick isn't a function of the seed");
                 if (t >= 0 && t < 16) used[t][r & 3]++;
                 count = std::max(count, t + 1);
                 // flood the 3x3 blocks round it from every hall cell (a turned room's doors open onto its neighbours'
                 // halls), walls + furniture counted, then count the room cells of the middle block nobody reached
-                const int X0 = bx * 8 - 8, Z0 = bz * 8 - 8, M = 24;
+                const int X0 = bx * G - G, Z0 = bz * G - G, M = 3 * G;
                 std::vector<char> seen(M * M, 0);
                 std::vector<int> st;
-                for (int z = 0; z < M; z++) for (int x = 0; x < M; x++) if (x % 8 < 2 || z % 8 < 2) { seen[x + z * M] = 1; st.push_back(x + z * M); }
+                for (int z = 0; z < M; z++) for (int x = 0; x < M; x++) if (x % G < HL || z % G < HL) { seen[x + z * M] = 1; st.push_back(x + z * M); }
                 while (!st.empty()) {
                     int v = st.back(); st.pop_back();
                     int x = v % M, z = v / M;
@@ -1565,12 +1570,13 @@ static void test_18_tiles() {
                     }
                 }
                 int shut = 0;
-                for (int z = 10; z < 16; z++) for (int x = 10; x < 16; x++) if (!seen[x + z * M]) shut++;
-                CHECK(shut <= 2, "L52 seed %u block %d,%d (tile %d turn %d): %d cells you can't reach from the hall", seed, bx, bz, t, r, shut);
+                for (int z = G + HL; z < 2 * G; z++) for (int x = G + HL; x < 2 * G; x++) if (!seen[x + z * M]) shut++;
+                CHECK(shut <= 2, "level %d seed %u block %d,%d (tile %d turn %d): %d cells you can't reach from the hall", (int)lv, seed, bx, bz, t, r, shut);
             }
     }
     for (int t = 0; t < count; t++)
-        for (int r = 0; r < 4; r++) CHECK(used[t][r] > 0, "L52 tile %d turned %d never turns up", t, r);
+        for (int r = 0; r < 4; r++) CHECK(used[t][r] > 0, "level %d tile %d turned %d never turns up", (int)lv, t, r);
+    }
 }
 
 int main() {

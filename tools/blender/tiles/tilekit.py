@@ -48,8 +48,14 @@ def _box(x0, z0, x1, z1, y0, y1, m, name, bevel=0.0):
     return _adopt(o, name)
 
 _wallm = None
-def wall(x0, z0, x1, z1, h=3.0):
+WALL_H = [3.0]
+def wall_height(h):
+    """how tall walls are drawn in Blender (the game always runs them to its own ceiling)"""
+    WALL_H[0] = h
+
+def wall(x0, z0, x1, z1, h=None):
     """a wall along a grid line from (x0, z0) to (x1, z1) (one of x or z the same at both ends)"""
+    h = h or WALL_H[0]
     m = lib.mat("wallproxy", (.85, .82, .7))
     t = 0.08
     if abs(x0 - x1) < 1e-6: return _box(x0 - t, min(z0, z1), x0 + t, max(z0, z1), 0, h, m, "WALL")

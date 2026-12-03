@@ -4,7 +4,7 @@ Everything here is baked into generated headers that are committed, so a normal 
 
     python -m venv venv && venv/bin/pip install bpy     # Python 3.13 for bpy 5.3
     venv/bin/python tools/blender/bake.py               # props + dressing kit -> src/client/baked_models.h
-    venv/bin/python tools/blender/bake_tiles.py         # level tiles -> src/core/tiles_l52.h + src/client/tile_meshes_l52.h
+    venv/bin/python tools/blender/bake_tiles.py         # level tiles -> src/core/tiles_l<level>.h + src/client/tile_meshes_l<level>.h
 
 ## Props and the dressing kit
 
@@ -21,12 +21,17 @@ something fixed to the ceiling, which keeps the kit cheap.
 
 ## Level tiles
 
-A tile is a room modelled in Blender that the game places using the seed. Level 52 is the first level built this way:
-the 6 x 6 cell (15 m) room inside each school block is a tile, and the seed picks one per block and turns it a
-quarter turn at a time.
+A tile is a room modelled in Blender that the game places using the seed. A tiled level is a grid of blocks with
+generated halls along each block's west and north side, and the room inside is a tile. The seed picks one per block
+and turns it a quarter turn at a time.
 
-The tiles live in `tiles/L52_school.blend`, one collection per tile, named `L52.<name>`. Open it in Blender and the
-rooms are laid out side by side. In the top view, north is at the top. A tile's origin is the `ORIGIN` empty at its
+| Level | File | Block | Hall | Room (tile) |
+|---|---|---|---|---|
+| 52, the school | `tiles/L52_school.blend` | 8 cells | 2 cells | 6 x 6 cells, 15 m |
+| 290, the multiplex | `tiles/L290_multiplex.blend` | 10 cells | 2 cells | 8 x 8 cells, 20 m |
+
+Each file has one collection per tile, named `L<level>.<name>`. Open it in Blender and the rooms are laid out side by
+side. In the top view, north is at the top. A tile's origin is the `ORIGIN` empty at its
 north-west corner, and the grid is 2.5 m.
 
 What an object is comes from its name:
@@ -37,12 +42,12 @@ What an object is comes from its name:
 | `FURN_<Kind>` | A box that becomes a furniture piece of that `FurnKind` (see `src/core/world.h`), drawn with the game's own model. Custom properties: `solid`, `face_x`, `face_z`. |
 | `COL` | A box that blocks you but isn't drawn. Put one round any detail that should be solid. |
 | `LIGHT` | An empty: a ceiling light in the cell it's in. The seed still decides which lights are dead or flickering. |
-| `FLOOR` | A flat box over whole cells. Custom property `mat`: 0 classroom, 1 hall tiles, 2 canteen. |
+| `FLOOR` | A flat box over whole cells. Custom property `mat`: on Level 52, 0 classroom, 1 hall tiles, 2 canteen; on Level 290, 0 corridor carpet, 1 auditorium carpet, 2 lobby tiles. |
 | `DETAIL` | Any mesh, drawn as modelled in its material colours. It's walk-through unless a `COL` covers it. Custom property `lod = "pc"` leaves it out on the Vita. |
 | `ORIGIN` | An empty at the tile's north-west corner. Every tile needs exactly one. |
 
-Collection custom properties: `weight` sets how often the seed picks the tile, and `rotatable` says whether it may be
-turned.
+Collection custom properties: `weight` sets how often the seed picks the tile, `rotatable` says whether it may be
+turned, and `size` is the room's width in metres (it must match the level's room size in the table).
 
 To change a room, edit it in Blender, save, and run `bake_tiles.py`. To add a room, duplicate a collection, rename it
 `L52.<something>`, move it clear of the others and change it. The bake refuses a tile that breaks a rule and says
@@ -51,14 +56,21 @@ which object broke it:
 - a wall that isn't on a grid line
 - solid furniture that reaches more than a cell past the cell its centre is in (collision only looks one cell round)
 - a cell you can't walk to from a doorway in the outer wall
+- two faces that would flicker (z-fight): facing the same way, within 1.5 mm of each other and overlapping. Faces
+  lying flat on a wall and facing into it are fine, nobody sees them. Stand trim, signs and posters a few millimetres
+  off whatever is behind them, and keep them out of doorways.
 
 The bake snaps furniture to 5 cm, because door and container ids are hashed from positions and must come out the same
 on every machine. It also bakes ambient occlusion into the detail meshes with Cycles, which takes about 40 seconds;
 `--no-ao` skips that. Any change to a tile changes the level, so bump `IRIS_PROTOCOL_VERSION` in `src/core/config.h`
 when you ship one, or hosts and clients will disagree about where the walls are.
 
-`tiles/author_l52.py` is the script that wrote the first draft of the .blend. Running it again overwrites the .blend,
-so treat the .blend as the source once you've edited it.
+`tiles/author_l52.py` and `tiles/author_l290.py` are the scripts that wrote the first drafts of the .blend files.
+Running one again overwrites its .blend, so treat the .blend as the source once you've edited it.
 
-`tests/core_tests.cpp` (`test_18_tiles`) checks that every room on Level 52 can be walked into with furniture
-counted, and that every tile and every turn shows up.
+To tile another level, add its block size, hall width and tile table to `tile_grid()` in `src/core/world.cpp`, send
+its `wall_x`, `wall_z`, `light`, `floor_mat` and room furniture through the tile helpers the way Levels 52 and 290 do,
+and add its meshes to `src/client/tile_meshes.cpp`.
+
+`tests/core_tests.cpp` (`test_18_tiles`) checks, on every tiled level, that every room can be walked into with
+furniture counted, that every tile and every turn shows up, and that the tiles are the size the blocks leave room for.

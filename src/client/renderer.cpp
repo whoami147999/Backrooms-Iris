@@ -1527,8 +1527,9 @@ void Renderer::draw_world(const World& w, const Camera& cam, float time, float f
                             m.box({0, y1 - 0.12f - k * 0.04f, th + 0.001f}, {fw * 0.6f, 0.006f, 0.002f}, dark);
                         m.pop_pose();
                     } else if (lid) { // the lid off, leaning against the side
-                        m.box({0, H - 0.01f, -fdp}, {fw - 0.04f, 0.012f, fdp - 0.04f}, dark);
-                        m.push_pose({fw + 0.03f, 0, -fdp}, 0, 0, -1.25f);
+                        const float sh = f.kind == FurnKind::Boxes ? 0.48f : 1.0f; // (a stack of boxes narrows towards the top)
+                        m.box({0, H + 0.004f, -fdp}, {fw * sh - 0.04f, 0.003f, fdp * sh - 0.04f}, dark); // (just above the top: the model's top is at H)
+                        m.push_pose({fw + 0.03f, 0, -fdp}, 0, 0, 1.25f);
                         m.box({fw + 0.03f + fdp * 0.95f, 0.012f, -fdp}, {fdp * 0.95f, 0.012f, fw * 0.95f}, body);
                         m.pop_pose();
                     } else { // a drawer pulled out of the front, flush with it, the right size for the piece
